@@ -29,7 +29,7 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="scan"
+        name="scan_home"
         options={{
           tabBarIcon: ({ focused }) => (
             <View style={[styles.tabItem, focused && styles.tabItemActive]}>
@@ -40,23 +40,6 @@ export default function TabLayout() {
               />
               <Text style={focused ? styles.tabTextActive : styles.tabText}>
                 Scan
-              </Text>
-            </View>
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="collection"
-        options={{
-          tabBarIcon: ({ focused }) => (
-            <View style={[styles.tabItem, focused && styles.tabItemActive]}>
-              <Ionicons
-                name="sync-circle-outline"
-                size={24}
-                color={focused ? "#0A704F" : "#999"}
-              />
-              <Text style={focused ? styles.tabTextActive : styles.tabText}>
-                Collection
               </Text>
             </View>
           ),
@@ -85,7 +68,7 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   tabBar: {
-    height: 80, // Tăng chiều cao thanh tab
+    height: 80, 
     paddingBottom: 10,
     paddingTop: 10,
     borderTopLeftRadius: 24,
@@ -102,8 +85,8 @@ const styles = StyleSheet.create({
   tabItem: {
     alignItems: "center",
     justifyContent: "center",
-    minWidth: 65, // Đảm bảo đủ độ rộng không bị ép rớt chữ
-    height: 55, // Đảm bảo đủ chiều cao
+    minWidth: 65, 
+    height: 55, 
     borderRadius: 16,
   },
   tabItemActive: {
