@@ -1,5 +1,8 @@
+import axios from "axios";
 import { router } from "expo-router";
 import { useState } from "react";
+import { useProfileContext } from "@/contexts/profile-context";
+import { getApiBaseUrl } from "@/constants/api";
 import { loginAPI } from "../../services/auth.service";
 import { saveToken } from "../../utils/storage";
 import {
@@ -253,6 +256,7 @@ function IconEye({ hidden }: { hidden: boolean }) {
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
+  const { refreshProfile } = useProfileContext();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
@@ -281,13 +285,34 @@ export default function LoginScreen() {
 
       setLoading(false);
 
+      try {
+        await refreshProfile();
+      } catch (syncErr) {
+        console.warn("Đồng bộ hồ sơ sau đăng nhập:", syncErr);
+      }
+
       router.replace("/(tabs)");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.log("FULL ERROR:", err);
 
       setLoading(false);
 
-      Alert.alert("Lỗi", err.response?.data?.message || "Đăng nhập thất bại");
+      let msg = "Đăng nhập thất bại";
+      if (axios.isAxiosError(err)) {
+        const apiMsg = err.response?.data?.message;
+        if (typeof apiMsg === "string" && apiMsg.trim()) {
+          msg = apiMsg;
+        } else if (!err.response) {
+          msg =
+            `Không kết nối được máy chủ (${getApiBaseUrl()}). ` +
+            "Kiểm tra: backend đang chạy, IP/URL trong EcoSort-fe/.env (EXPO_PUBLIC_API_URL), " +
+            "thiết bị cùng Wi‑Fi, rồi khởi động lại Expo (npx expo start -c).";
+        }
+      } else if (err instanceof Error && err.message) {
+        msg = err.message;
+      }
+
+      Alert.alert("Lỗi", msg);
     }
   };
 
