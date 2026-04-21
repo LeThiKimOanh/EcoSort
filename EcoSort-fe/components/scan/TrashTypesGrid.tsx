@@ -13,11 +13,27 @@ interface WasteCategory {
   id: string;
   name: string;
   description: string;
-  items: Array<{
+  items: {
     id: string;
     name: string;
-    note: string;
-  }>;
+    note?: string;
+    is_recyclable: boolean;
+    ai_label?: string;
+    disposal_instruction?: string;
+    description?: string;
+    image_url?: string;
+  }[];
+}
+
+interface WasteItemDetail {
+  id: string;
+  name: string;
+  is_recyclable: boolean;
+  note?: string;
+  ai_label?: string;
+  disposal_instruction?: string;
+  description?: string;
+  image_url?: string;
 }
 
 interface TrashType {
@@ -30,6 +46,12 @@ interface TrashType {
   iconColor: string;
   bgColor: string;
   IconFamily: any;
+  fullData?: {
+    id: string;
+    name: string;
+    description?: string;
+    items: WasteItemDetail[];
+  };
 }
 
 
@@ -88,7 +110,11 @@ const generateIconAndColorForCategory = (index: number) => {
   return categoryIcons[index % categoryIcons.length];
 };
 
-const TrashTypesGrid = () => {
+interface TrashTypesGridProps {
+  onCategoryPress?: (category: TrashType) => void;
+}
+
+const TrashTypesGrid: React.FC<TrashTypesGridProps> = ({ onCategoryPress }) => {
   const [types, setTypes] = useState<TrashType[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -124,6 +150,12 @@ const TrashTypesGrid = () => {
               iconColor: iconData.iconColor,
               bgColor: iconData.bgColor,
               IconFamily: iconData.IconFamily,
+              fullData: {
+                id: String(category.id),
+                name: category.name,
+                description: category.description,
+                items: category.items || [],
+              },
             };
           });
 
@@ -162,7 +194,12 @@ const TrashTypesGrid = () => {
       ) : types.length > 0 ? (
         <View style={styles.gridContainer}>
           {types.map((item) => (
-            <View key={item.id} style={styles.gridCard}>
+            <TouchableOpacity
+              key={item.id}
+              style={styles.gridCard}
+              onPress={() => onCategoryPress?.(item)}
+              activeOpacity={0.7}
+            >
               <View style={[styles.iconBox, { backgroundColor: item.bgColor }]}>
                 <item.IconFamily
                   name={item.icon as any}
@@ -175,7 +212,7 @@ const TrashTypesGrid = () => {
                 <Text style={styles.cardDesc}>{item.categoryDesc}</Text>
               )}
               {item.desc && <Text style={styles.cardDesc}>{item.desc}</Text>}
-            </View>
+            </TouchableOpacity>
           ))}
         </View>
       ) : (
