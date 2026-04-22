@@ -178,14 +178,18 @@ exports.createWasteItem = async (req, res) => {
 exports.updateWasteItem = async (req, res) => {
   try {
     const itemId = req.params.id;
+
     const {
       name,
+      category_id, // 🔥 thêm
       is_recyclable,
       note,
       ai_label,
       disposal_instruction,
       description,
     } = req.body;
+
+    console.log("BODY:", req.body); // 🧪 debug
 
     const existingResult = await pool.query(
       `SELECT * FROM waste_items WHERE id = $1`,
@@ -200,33 +204,46 @@ exports.updateWasteItem = async (req, res) => {
     }
 
     const existing = existingResult.rows[0];
-    const updatedName = name || existing.name;
+
+    // ===== MERGE DATA =====
+    const updatedName = name ?? existing.name;
+
+    const updatedCategory =
+      typeof category_id === "undefined" ? existing.category_id : category_id;
+
     const updatedRecyclable =
       typeof is_recyclable === "undefined"
         ? existing.is_recyclable
         : is_recyclable === true || is_recyclable === "true";
+
     const updatedNote = typeof note === "undefined" ? existing.note : note;
+
     const updatedAiLabel =
       typeof ai_label === "undefined" ? existing.ai_label : ai_label;
+
     const updatedInstruction =
       typeof disposal_instruction === "undefined"
         ? existing.disposal_instruction
         : disposal_instruction;
+
     const updatedDescription =
       typeof description === "undefined" ? existing.description : description;
 
+    // ===== UPDATE DB =====
     const updateItem = await pool.query(
       `UPDATE waste_items
        SET name = $1,
-           is_recyclable = $2,
-           note = $3,
-           ai_label = $4,
-           disposal_instruction = $5,
-           description = $6
-       WHERE id = $7
+           category_id = $2, -- 🔥 thêm
+           is_recyclable = $3,
+           note = $4,
+           ai_label = $5,
+           disposal_instruction = $6,
+           description = $7
+       WHERE id = $8
        RETURNING *`,
       [
         updatedName,
+        updatedCategory,
         updatedRecyclable,
         updatedNote || null,
         updatedAiLabel || null,
@@ -236,15 +253,11 @@ exports.updateWasteItem = async (req, res) => {
       ],
     );
 
-    if (updateItem.rowCount === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Không tìm thấy mục rác.",
-      });
-    }
+    console.log("UPDATED ROW:", updateItem.rowCount); // 🧪 debug
 
     const item = updateItem.rows[0];
 
+    // ❗ Nếu KHÔNG upload ảnh → bỏ luôn đoạn này cũng được
     if (req.file && req.file.path) {
       await pool.query(
         `UPDATE waste_images SET is_primary = FALSE WHERE waste_item_id = $1`,
@@ -277,7 +290,9 @@ exports.deleteWasteItem = async (req, res) => {
   try {
     const itemId = req.params.id;
 
-    await pool.query(`DELETE FROM waste_images WHERE waste_item_id = $1`, [itemId]);
+    await pool.query(`DELETE FROM waste_images WHERE waste_item_id = $1`, [
+      itemId,
+    ]);
     const deleted = await pool.query(
       `DELETE FROM waste_items WHERE id = $1 RETURNING *`,
       [itemId],
