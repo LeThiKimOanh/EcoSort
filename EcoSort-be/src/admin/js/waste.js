@@ -477,30 +477,29 @@ async function handleEditWasteItemSubmit(event) {
 
   if (!editingItemId) return;
 
-  const form = document.getElementById("editWasteItemForm");
-  const formData = new FormData(form);
-  formData.set(
-    "is_recyclable",
-    document.getElementById("editWasteItemRecyclable").value,
-  );
-  formData.set(
-    "category_id",
-    document.getElementById("editWasteItemCategory").value,
-  );
+  const data = {
+    name: document.getElementById("editWasteItemName").value,
+    category_id: document.getElementById("editWasteItemCategory").value,
+    is_recyclable:
+      document.getElementById("editWasteItemRecyclable").value === "true",
+    ai_label: document.getElementById("editWasteItemAiLabel").value,
+    disposal_instruction: document.getElementById("editWasteItemInstruction")
+      .value,
+    description: document.getElementById("editWasteItemDescription").value,
+  };
 
   try {
-    const res = await API.WASTE.UPDATE_ITEM(editingItemId, formData);
+    const res = await API.WASTE.UPDATE_ITEM(editingItemId, data);
 
     if (res.success) {
-      alert("Cập nhật thông tin mục rác thành công!");
+      alert("Cập nhật thành công!");
       closeEditWasteItemModal();
       fetchAllData();
     } else {
-      alert("Cập nhật thất bại: " + (res.message || "Lỗi không xác định"));
+      alert("Cập nhật thất bại");
     }
   } catch (err) {
-    console.error("Lỗi cập nhật mục rác:", err);
-    alert("Cập nhật thất bại!");
+    console.error(err);
   }
 }
 
@@ -517,7 +516,9 @@ function viewItem(id) {
     item.category_name || "-";
   document.getElementById("viewWasteItemAiLabel").textContent =
     item.ai_label || "-";
-  const instructionElement = document.getElementById("viewWasteItemInstruction");
+  const instructionElement = document.getElementById(
+    "viewWasteItemInstruction",
+  );
   const instructionText = item.disposal_instruction || "";
   const instructionLines = instructionText
     .split(/\r?\n|•|‑|–|—|\u2022/)
@@ -527,9 +528,7 @@ function viewItem(id) {
   if (instructionLines.length > 0) {
     instructionElement.innerHTML = `
       <ul>
-        ${instructionLines
-          .map((line) => `<li>${line}</li>`)
-          .join("")}
+        ${instructionLines.map((line) => `<li>${line}</li>`).join("")}
       </ul>
     `;
   } else {

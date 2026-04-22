@@ -49,7 +49,7 @@ const API = {
     UPDATE_ITEM: (id, data) =>
       request(`${BASE_API}/waste/items/${id}`, {
         method: "PUT",
-        body: data,
+        body: JSON.stringify(data),
       }),
     DELETE_ITEM: (id) =>
       request(`${BASE_API}/waste/items/${id}`, { method: "DELETE" }),
