@@ -1,4 +1,3 @@
-
 import React, { useCallback } from "react";
 import { View, Text, TouchableOpacity, Image } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -9,15 +8,15 @@ import { useProfileContext } from "@/contexts/profile-context";
 import styles from "@/styles/home.styles";
 import { getProfileAPI } from "@/services/auth.service";
 
-
 const HeaderGreeting = () => {
   const router = useRouter();
-  const { profile, unreadNotificationCount, refreshUnreadCount } = useProfileContext();
+  const { profile, unreadNotificationCount, refreshUnreadCount } =
+    useProfileContext();
 
   useFocusEffect(
     useCallback(() => {
       refreshUnreadCount();
-    }, [refreshUnreadCount])
+    }, [refreshUnreadCount]),
   );
 
   const displayName = profile.fullName?.trim() || "bạn";
@@ -33,7 +32,7 @@ const HeaderGreeting = () => {
         </View>
 
         <TouchableOpacity
-          onPress={() => router.push("/notifications")}
+          onPress={() => router.push("/projects/notifications")}
           style={{ position: "relative" }}
           activeOpacity={0.8}
         >
@@ -63,7 +62,6 @@ const HeaderGreeting = () => {
 
       <View style={styles.greetingRow}>
         <View style={styles.greetingTextContainer}>
-
           <Text style={styles.welcomeTitle}>Xin chào, {displayName}! 👋</Text>
           <Text style={styles.welcomeSubtitle}>
             Hôm nay bạn muốn làm gì để cứu Trái Đất?
@@ -76,7 +74,6 @@ const HeaderGreeting = () => {
         >
           <Image source={{ uri: avatarUri }} style={styles.avatar} />
         </TouchableOpacity>
-
       </View>
     </View>
   );
