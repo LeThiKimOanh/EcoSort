@@ -1,0 +1,35 @@
+export type UserRole = "user" | "collector";
+
+export type CollectorStatus = "none" | "pending" | "approved" | "rejected";
+
+export interface ProfileData {
+  fullName: string;
+  email: string;
+  phone: string;
+  district: string;
+  avatarUrl: string;
+  dateOfBirth: string;
+  address: string;
+  role: UserRole;
+  collectorStatus: CollectorStatus;
+}
+
+export interface ProfileMenuItem {
+  key: string;
+  label: string;
+  icon: string;
+  action: "view" | "toggle" | "logout";
+}
+
+export interface ProfileStatItem {
+  key: string;
+  label: string;
+  value: string;
+}
+
+export interface ProfileActivityItem {
+  key: string;
+  title: string;
+  subtitle: string;
+  icon: string;
+}
