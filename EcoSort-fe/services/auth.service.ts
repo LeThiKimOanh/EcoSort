@@ -1,4 +1,5 @@
 import api from "../constants/api";
+import { getToken } from "../utils/storage";
 
 export const registerAPI = (data: {
   full_name: string;
@@ -11,4 +12,16 @@ export const registerAPI = (data: {
 
 export const loginAPI = (data: { email: string; password: string }) => {
   return api.post("/auth/login", data);
+};
+
+export const getProfileAPI = async () => {
+  const token = await getToken();
+  if (!token) {
+    throw new Error("No token found");
+  }
+  return api.get("/auth/profile", {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
 };

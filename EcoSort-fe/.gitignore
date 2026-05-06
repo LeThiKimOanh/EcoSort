@@ -42,3 +42,9 @@ app-example
 # generated native folders
 /ios
 /android
+
+venv/
+env/
+__pycache__/
+*.pyc
+EcoSort-fe/venv/

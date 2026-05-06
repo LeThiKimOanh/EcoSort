@@ -4,7 +4,10 @@ const multer = require("multer");
 const profileService = require("../services/profile.service");
 
 const publicBaseUrl = () =>
-  (process.env.PUBLIC_BASE_URL || `http://127.0.0.1:${process.env.PORT || 5000}`).replace(/\/$/, "");
+  (
+    process.env.PUBLIC_BASE_URL ||
+    `http://127.0.0.1:${process.env.PORT || 5000}`
+  ).replace(/\/$/, "");
 
 const avatarStorage = multer.diskStorage({
   destination: (_req, _file, cb) => {
@@ -29,7 +32,10 @@ const avatarUpload = multer({
 
 const getMe = async (req, res) => {
   try {
-    const profile = await profileService.getProfile(req.user.id, publicBaseUrl());
+    const profile = await profileService.getProfile(
+      req.user.id,
+      publicBaseUrl(),
+    );
     res.json(profile);
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -49,7 +55,7 @@ const patchMe = async (req, res) => {
     const profile = await profileService.updateBasicProfile(
       req.user.id,
       body,
-      publicBaseUrl()
+      publicBaseUrl(),
     );
     res.json(profile);
   } catch (error) {
@@ -60,13 +66,15 @@ const patchMe = async (req, res) => {
 const postAvatar = async (req, res) => {
   try {
     if (!req.file) {
-      return res.status(400).json({ message: "Thiếu file ảnh (field name: avatar)" });
+      return res
+        .status(400)
+        .json({ message: "Thiếu file ảnh (field name: avatar)" });
     }
     const relative = `/uploads/avatars/${req.file.filename}`;
     const profile = await profileService.updateAvatar(
       req.user.id,
       relative,
-      publicBaseUrl()
+      publicBaseUrl(),
     );
     res.json(profile);
   } catch (error) {
@@ -77,7 +85,10 @@ const postAvatar = async (req, res) => {
 const requestEmailChange = async (req, res) => {
   try {
     const { newEmail } = req.body;
-    const result = await profileService.requestEmailChange(req.user.id, newEmail);
+    const result = await profileService.requestEmailChange(
+      req.user.id,
+      newEmail,
+    );
     res.json(result);
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -87,7 +98,10 @@ const requestEmailChange = async (req, res) => {
 const requestPhoneChange = async (req, res) => {
   try {
     const { newPhone } = req.body;
-    const result = await profileService.requestPhoneChange(req.user.id, newPhone);
+    const result = await profileService.requestPhoneChange(
+      req.user.id,
+      newPhone,
+    );
     res.json(result);
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -101,7 +115,7 @@ const verifyContactChange = async (req, res) => {
       req.user.id,
       changeType,
       otp,
-      publicBaseUrl()
+      publicBaseUrl(),
     );
     res.json({ profile, message: "Cập nhật thành công" });
   } catch (error) {

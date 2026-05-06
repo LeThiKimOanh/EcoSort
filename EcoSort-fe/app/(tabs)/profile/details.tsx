@@ -23,10 +23,10 @@ export default function ProfileDetailsScreen() {
     profile.collectorStatus === "approved"
       ? "Đã được duyệt"
       : profile.collectorStatus === "pending"
-      ? "Đang chờ duyệt"
-      : profile.collectorStatus === "rejected"
-      ? "Đã bị từ chối"
-      : "Chưa đăng ký";
+        ? "Đang chờ duyệt"
+        : profile.collectorStatus === "rejected"
+          ? "Đã bị từ chối"
+          : "Chưa đăng ký";
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -40,7 +40,10 @@ export default function ProfileDetailsScreen() {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert("Quyền truy cập", "Vui lòng cho phép truy cập thư viện ảnh.");
+        Alert.alert(
+          "Quyền truy cập",
+          "Vui lòng cho phép truy cập thư viện ảnh.",
+        );
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -74,7 +77,11 @@ export default function ProfileDetailsScreen() {
       </View>
 
       <View style={styles.card}>
-        <Pressable onPress={pickAvatar} disabled={avatarBusy} style={styles.avatarWrap}>
+        <Pressable
+          onPress={pickAvatar}
+          disabled={avatarBusy}
+          style={styles.avatarWrap}
+        >
           <Image source={{ uri: avatarUri }} style={styles.avatar} />
           {avatarBusy ? (
             <View style={styles.avatarLoading}>

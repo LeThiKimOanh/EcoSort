@@ -1,7 +1,4 @@
-const crypto = require("crypto");
 const authService = require("../services/auth.service");
-const verifyModel = require("../models/verify.model");
-const { sendOTPEmail } = require("../services/mail.service");
 
 const register = async (req, res) => {
   try {
@@ -70,9 +67,28 @@ const resendOTP = async (req, res) => {
   }
 };
 
+const getProfile = async (req, res) => {
+  try {
+    const user = req.user;
+    res.json({
+      user: {
+        id: user.id,
+        full_name: user.full_name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        created_at: user.created_at,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
+
 module.exports = {
   register,
   login,
   verifyOTP,
   resendOTP,
+  getProfile,
 };
