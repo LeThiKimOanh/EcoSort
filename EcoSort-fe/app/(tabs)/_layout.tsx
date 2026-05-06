@@ -17,7 +17,7 @@ export default function TabLayout() {
           tabBarIcon: ({ focused }) => (
             <View style={[styles.tabItem, focused && styles.tabItemActive]}>
               <Feather
-                name="tv"
+                name="home"
                 size={20}
                 color={focused ? "#0A704F" : "#999"}
               />
@@ -29,7 +29,7 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="scan"
+        name="scan_home"
         options={{
           tabBarIcon: ({ focused }) => (
             <View style={[styles.tabItem, focused && styles.tabItemActive]}>
@@ -46,13 +46,13 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="collection"
+        name="collection_post"
         options={{
           tabBarIcon: ({ focused }) => (
             <View style={[styles.tabItem, focused && styles.tabItemActive]}>
-              <Ionicons
-                name="sync-circle-outline"
-                size={24}
+              <Feather
+                name="package"
+                size={22}
                 color={focused ? "#0A704F" : "#999"}
               />
               <Text style={focused ? styles.tabTextActive : styles.tabText}>
@@ -85,7 +85,7 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   tabBar: {
-    height: 80, // Tăng chiều cao thanh tab
+    height: 80,
     paddingBottom: 10,
     paddingTop: 10,
     borderTopLeftRadius: 24,
@@ -99,27 +99,33 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: -3 },
     shadowRadius: 10,
   },
+
   tabItem: {
     alignItems: "center",
     justifyContent: "center",
-    minWidth: 65, // Đảm bảo đủ độ rộng không bị ép rớt chữ
-    height: 55, // Đảm bảo đủ chiều cao
+    width: 70,
+    height: 55,
     borderRadius: 16,
+    flexDirection: "column",
   },
+
   tabItemActive: {
     backgroundColor: "#E4F5ED",
-    paddingHorizontal: 12,
   },
+
   tabText: {
     fontSize: 10,
     color: "#999",
-    marginTop: 4,
+    marginTop: 3,
     fontWeight: "500",
+    textAlign: "center",
   },
+
   tabTextActive: {
-    fontSize: 11,
+    fontSize: 10,
     color: "#0A704F",
     fontWeight: "700",
-    marginTop: 2,
+    marginTop: 3,
+    textAlign: "center",
   },
 });
