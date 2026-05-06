@@ -4,7 +4,7 @@ const userController = require("../controllers/user.controller");
 
 // GET ALL USERS
 router.get("/all", userController.getAllUsers);
-
+router.get("/:id", userController.getUserById);
 // UPDATE USER
 router.put("/:id", userController.updateUser);
 

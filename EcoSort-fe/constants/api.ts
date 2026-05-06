@@ -2,12 +2,8 @@ import axios from "axios";
 
 import { getToken } from "@/utils/storage";
 
-const baseURL =
-  process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, "") ??
-  "http://192.168.1.1:5000/api";
-
 const api = axios.create({
-  baseURL: "http://172.26.18.179:5000/api", //cmd ipconfig
+  baseURL: "http://192.168.1.9:3000/api", //cmd ipconfig
 
   headers: {
     "Content-Type": "application/json",
@@ -31,5 +27,3 @@ api.interceptors.request.use(async (config) => {
 });
 
 export default api;
-
-export const getApiBaseUrl = () => baseURL;

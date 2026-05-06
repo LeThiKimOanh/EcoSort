@@ -11,6 +11,7 @@ import ScannerFrame from "../components/camera/ScannerFrame";
 import CameraActions from "../components/camera/CameraActions";
 
 import { getWasteCategoriesAPI } from "../services/waste.service";
+import api from "@/constants/api";
 
 export default function CameraScreen() {
   const [permission, requestPermission] = useCameraPermissions();
@@ -34,7 +35,6 @@ export default function CameraScreen() {
     try {
       const res = await getWasteCategoriesAPI();
 
-   
       setCategories(res.data?.data || []);
     } catch (error) {
       console.error("Fetch categories error:", error);
@@ -60,23 +60,66 @@ export default function CameraScreen() {
     }
   };
 
-
-
   const takePicture = async () => {
     if (!cameraRef.current) return;
 
     try {
       setIsDetecting(true);
-      const photo = await cameraRef.current.takePictureAsync();
+
+      const photo = await cameraRef.current.takePictureAsync({
+        quality: 0.7,
+      });
 
       console.log("Captured:", photo.uri);
-    } catch {
-      Alert.alert("Error", "Failed to take picture");
+
+      const formData = new FormData();
+
+      formData.append("file", {
+        uri: photo.uri,
+        name: "image.jpg",
+        type: "image/jpeg",
+      } as any);
+
+      const aiRes = await fetch("http://192.168.1.9:5000/predict", {
+        method: "POST",
+        body: formData,
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
+
+      const aiData = await aiRes.json();
+      console.log("AI result:", aiData);
+
+      if (!aiData?.prediction) {
+        throw new Error("AI không trả về kết quả");
+      }
+
+      const scanRes = await api.post("/scan", {
+        userId: 1,
+        imageUrl: photo.uri,
+        label: aiData.prediction,
+        confidence: aiData.confidence,
+      });
+
+      console.log("SCAN RAW:", scanRes.data);
+
+      const scanData = scanRes.data.data;
+
+      router.push({
+        pathname: "/scan_result",
+        params: {
+          itemData: JSON.stringify(scanData),
+          imageUri: photo.uri,
+        },
+      });
+    } catch (error: any) {
+      console.error("SCAN ERROR:", error?.response?.data || error.message);
+      Alert.alert("Lỗi", "Không gọi được server hoặc AI");
     } finally {
       setIsDetecting(false);
     }
   };
-
   const pickImage = async () => {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({

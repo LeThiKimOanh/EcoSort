@@ -10,8 +10,53 @@ exports.getAllUsers = async (req, res) => {
       data: result.rows,
     });
   } catch (err) {
-    console.error("🔥 ERROR HERE:", err);
+    res.status(500).json({
+      success: false,
+      message: err.message,
+    });
+  }
+};
 
+
+// GET USER BY ID (FULL PROFILE)
+exports.getUserById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const result = await pool.query(
+      `SELECT 
+        id,
+        full_name,
+        email,
+        phone,
+        role,
+        collector_status,
+        avatar_url,
+        is_active,
+        is_verified,
+        created_at,
+        updated_at,
+        user_code,
+        date_of_birth,
+        district,
+        address
+      FROM users
+      WHERE id = $1`,
+      [id],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    res.json({
+      success: true,
+      data: result.rows[0],
+    });
+  } catch (err) {
     res.status(500).json({
       success: false,
       message: err.message,
@@ -31,8 +76,6 @@ exports.deleteUser = async (req, res) => {
       message: "Xóa thành công",
     });
   } catch (err) {
-    console.error("🔥 DELETE ERROR:", err);
-
     res.status(500).json({
       success: false,
       message: err.message,
@@ -46,21 +89,11 @@ exports.updateUser = async (req, res) => {
     const { id } = req.params;
     const { full_name, email, phone, role, is_active } = req.body;
 
-    // Check if user exists
-    const userCheck = await pool.query("SELECT id FROM users WHERE id = $1", [id]);
-    if (userCheck.rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Người dùng không tồn tại",
-      });
-    }
-
-    // Update user
     await pool.query(
       `UPDATE users
        SET full_name = $1, email = $2, phone = $3, role = $4, is_active = $5, updated_at = CURRENT_TIMESTAMP
        WHERE id = $6`,
-      [full_name, email, phone, role, is_active, id]
+      [full_name, email, phone, role, is_active, id],
     );
 
     res.json({
@@ -68,16 +101,6 @@ exports.updateUser = async (req, res) => {
       message: "Cập nhật thành công",
     });
   } catch (err) {
-    console.error("🔥 UPDATE ERROR:", err);
-
-    // Handle unique constraint violation for email
-    if (err.code === '23505') {
-      return res.status(400).json({
-        success: false,
-        message: "Email đã được sử dụng bởi tài khoản khác",
-      });
-    }
-
     res.status(500).json({
       success: false,
       message: err.message,

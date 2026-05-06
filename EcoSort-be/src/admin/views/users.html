@@ -185,7 +185,71 @@
         </form>
       </div>
     </div>
+    <div id="userProfileModal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>User Profile</h2>
 
+          <button class="modal-close" onclick="closeUserProfile()">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div class="profile-body">
+          <div class="profile-grid">
+            <div class="profile-item">
+              <span class="label">Name</span>
+              <span id="p-name" class="value"></span>
+            </div>
+
+            <div class="profile-item">
+              <span class="label">Email</span>
+              <span id="p-email" class="value"></span>
+            </div>
+
+            <div class="profile-item">
+              <span class="label">Phone</span>
+              <span id="p-phone" class="value"></span>
+            </div>
+
+            <div class="profile-item">
+              <span class="label">Role</span>
+              <span id="p-role" class="value badge"></span>
+            </div>
+
+            <div class="profile-item">
+              <span class="label">Status</span>
+              <span id="p-status" class="value badge status"></span>
+            </div>
+
+            <div class="profile-item">
+              <span class="label">User Code</span>
+              <span id="p-code" class="value"></span>
+            </div>
+
+            <div class="profile-item">
+              <span class="label">Date of Birth</span>
+              <span id="p-dob" class="value"></span>
+            </div>
+
+            <div class="profile-item">
+              <span class="label">District</span>
+              <span id="p-district" class="value"></span>
+            </div>
+
+            <div class="profile-item full">
+              <span class="label">Address</span>
+              <span id="p-address" class="value"></span>
+            </div>
+
+            <div class="profile-item">
+              <span class="label">Collector Status</span>
+              <span id="p-collector" class="value badge"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
     <script src="../js/api.js"></script>
     <script src="../js/navbar.js"></script>
     <script src="../js/user.js"></script>

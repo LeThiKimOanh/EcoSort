@@ -72,9 +72,10 @@ function renderUserRow(u, index) {
   const statusClass = u.is_active ? "status-active" : "status-inactive";
   const statusText = u.is_active ? "Hoạt động" : "Bị khóa";
   const shortId = generateShortUserId(index);
+
   return `
     <tr>
-      <td class="id-cell">${shortId}</td>
+      <td>${shortId}</td>
       <td>${u.full_name || u.username || "-"}</td>
       <td>${u.email}</td>
       <td>${u.phone || "-"}</td>
@@ -82,12 +83,19 @@ function renderUserRow(u, index) {
       <td><span class="${statusClass}">${statusText}</span></td>
       <td>
         <div class="action-buttons">
-          <button class="btn-edit" onclick="openEditModal('${shortId}')" title="Sửa">
+
+        <button class="btn-icon btn-view" onclick="openUserProfile('${shortId}')">
+  <i class="fa-solid fa-eye"></i>
+</button>
+
+          <button class="btn-edit" onclick="openEditModal('${shortId}')">
             <i class="fa-solid fa-pen"></i>
           </button>
-          <button class="btn-delete" onclick="deleteUser('${shortId}')" title="Xóa">
+
+          <button class="btn-delete" onclick="deleteUser('${shortId}')">
             <i class="fa-solid fa-trash"></i>
           </button>
+
         </div>
       </td>
     </tr>
@@ -177,3 +185,51 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 });
+async function openUserProfile(shortId) {
+  const userId = getOriginalId(shortId);
+
+  try {
+    const res = await API.USERS.GET_BY_ID(userId);
+
+    if (!res.success) {
+      alert("Không tìm thấy user");
+      return;
+    }
+
+    const user = res.data;
+
+    // BASIC INFO
+    document.getElementById("p-name").innerText = user.full_name || "-";
+    document.getElementById("p-email").innerText = user.email || "-";
+    document.getElementById("p-phone").innerText = user.phone || "-";
+    document.getElementById("p-role").innerText = user.role || "-";
+    document.getElementById("p-status").innerText = user.is_active
+      ? "Active"
+      : "Inactive";
+
+    // FULL INFO (NEW TABLE FIELDS)
+    document.getElementById("p-code").innerText = user.user_code || "-";
+    document.getElementById("p-dob").innerText = user.date_of_birth || "-";
+    document.getElementById("p-district").innerText = user.district || "-";
+    document.getElementById("p-address").innerText = user.address || "-";
+    document.getElementById("p-collector").innerText =
+      user.collector_status || "-";
+
+    // SHOW MODAL
+    document.getElementById("userProfileModal").style.display = "flex";
+  } catch (err) {
+    console.error(err);
+    alert("Lỗi load profile");
+  }
+}
+function closeUserProfile() {
+  document.getElementById("userProfileModal").style.display = "none";
+}
+window.addEventListener("click", (e) => {
+  const modal = document.getElementById("userProfileModal");
+  if (e.target === modal) {
+    closeUserProfile();
+  }
+});
+window.openUserProfile = openUserProfile;
+window.closeUserProfile = closeUserProfile;

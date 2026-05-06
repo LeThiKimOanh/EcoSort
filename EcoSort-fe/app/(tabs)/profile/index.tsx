@@ -124,7 +124,7 @@ export default function ProfileScreen() {
         </View>
 
         <View style={styles.activitiesCard}>
-          <Text style={styles.cardTitle}>Theo đề tài của bạn</Text>
+          <Text style={styles.cardTitle}>Lịch sử</Text>
           {activities.map((activity) => (
             <TouchableOpacity key={activity.key} style={styles.activityRow}>
               <View style={styles.activityIcon}>

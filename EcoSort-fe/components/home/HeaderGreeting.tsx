@@ -6,7 +6,6 @@ import { useFocusEffect } from "@react-navigation/native";
 
 import { useProfileContext } from "@/contexts/profile-context";
 import styles from "@/styles/home.styles";
-import { getProfileAPI } from "@/services/auth.service";
 
 const HeaderGreeting = () => {
   const router = useRouter();
@@ -19,12 +18,21 @@ const HeaderGreeting = () => {
     }, [refreshUnreadCount]),
   );
 
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return "Chào buổi sáng";
+    if (hour < 18) return "Chào buổi chiều";
+    return "Chào buổi tối";
+  };
+
   const displayName = profile.fullName?.trim() || "bạn";
+
   const avatarUri =
     profile.avatarUrl?.trim() || "https://i.pravatar.cc/150?u=ecosort";
 
   return (
     <View style={styles.headerContainer}>
+      {/* TOP BAR */}
       <View style={styles.topBar}>
         <View style={styles.logoContainer}>
           <Ionicons name="leaf-outline" size={24} color="#0A704F" />
@@ -37,7 +45,8 @@ const HeaderGreeting = () => {
           activeOpacity={0.8}
         >
           <Ionicons name="notifications-outline" size={24} color="#0A704F" />
-          {unreadNotificationCount > 0 ? (
+
+          {unreadNotificationCount > 0 && (
             <View
               style={{
                 position: "absolute",
@@ -56,13 +65,17 @@ const HeaderGreeting = () => {
                 {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
               </Text>
             </View>
-          ) : null}
+          )}
         </TouchableOpacity>
       </View>
 
+      {/* GREETING */}
       <View style={styles.greetingRow}>
         <View style={styles.greetingTextContainer}>
-          <Text style={styles.welcomeTitle}>Xin chào, {displayName}! 👋</Text>
+          <Text style={styles.welcomeTitle}>
+            {getGreeting()}, {displayName} 👋
+          </Text>
+
           <Text style={styles.welcomeSubtitle}>
             Hôm nay bạn muốn làm gì để cứu Trái Đất?
           </Text>

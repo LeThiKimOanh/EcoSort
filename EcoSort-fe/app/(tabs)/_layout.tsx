@@ -17,7 +17,7 @@ export default function TabLayout() {
           tabBarIcon: ({ focused }) => (
             <View style={[styles.tabItem, focused && styles.tabItemActive]}>
               <Feather
-                name="tv"
+                name="home"
                 size={20}
                 color={focused ? "#0A704F" : "#999"}
               />
@@ -46,6 +46,23 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="collection_post"
+        options={{
+          tabBarIcon: ({ focused }) => (
+            <View style={[styles.tabItem, focused && styles.tabItemActive]}>
+              <Feather
+                name="package"
+                size={22}
+                color={focused ? "#0A704F" : "#999"}
+              />
+              <Text style={focused ? styles.tabTextActive : styles.tabText}>
+                Collection
+              </Text>
+            </View>
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           tabBarIcon: ({ focused }) => (
@@ -65,10 +82,9 @@ export default function TabLayout() {
     </Tabs>
   );
 }
-
 const styles = StyleSheet.create({
   tabBar: {
-    height: 80, 
+    height: 80,
     paddingBottom: 10,
     paddingTop: 10,
     borderTopLeftRadius: 24,
@@ -82,27 +98,34 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: -3 },
     shadowRadius: 10,
   },
+
   tabItem: {
     alignItems: "center",
     justifyContent: "center",
-    minWidth: 65, 
-    height: 55, 
+    width: 70, // FIX: cố định width để không wrap
+    height: 55,
     borderRadius: 16,
+    flexDirection: "column",
   },
+
   tabItemActive: {
     backgroundColor: "#E4F5ED",
-    paddingHorizontal: 12,
+    // ❌ không dùng paddingHorizontal nữa (gây vỡ layout)
   },
+
   tabText: {
     fontSize: 10,
     color: "#999",
-    marginTop: 4,
+    marginTop: 3,
     fontWeight: "500",
+    textAlign: "center",
   },
+
   tabTextActive: {
-    fontSize: 11,
+    fontSize: 10, // giữ same size để không nhảy layout
     color: "#0A704F",
     fontWeight: "700",
-    marginTop: 2,
+    marginTop: 3,
+    textAlign: "center",
   },
 });

@@ -66,13 +66,23 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
       contentContainerStyle={styles.listContent}
     >
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: categoryBgColor }]}>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: categoryBgColor || "#E8F6F1" },
+        ]}
+      >
         <View style={styles.headerContent}>
           {categoryIcon && (
-            <View style={[styles.iconContainer, { backgroundColor: categoryBgColor }]}>
+            <View
+              style={[
+                styles.iconContainer,
+                { backgroundColor: categoryBgColor },
+              ]}
+            >
               <categoryIcon.IconFamily
                 name={categoryIcon.icon}
-                size={40}
+                size={36}
                 color={categoryIcon.iconColor}
               />
             </View>
@@ -82,9 +92,14 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             {category.description && (
               <Text style={styles.categoryDesc}>{category.description}</Text>
             )}
-            <Text style={styles.itemCount}>
-              {category.items.length} mục rác
-            </Text>
+            <View style={styles.badgeWrapper}>
+              <View style={styles.countBadge}>
+                <Ionicons name="cube-outline" size={12} color={COLORS.primary} />
+                <Text style={styles.itemCount}>
+                  {category.items.length} mục rác
+                </Text>
+              </View>
+            </View>
           </View>
         </View>
       </View>
@@ -97,11 +112,15 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             <TouchableOpacity
               key={item.id}
               style={styles.itemListCard}
+              activeOpacity={0.7}
               onPress={() => handleSelectItem(item)}
             >
               <View style={styles.itemListContent}>
+                <View style={[styles.cardLeftIcon, { backgroundColor: categoryBgColor || "#E8F6F1" }]}>
+                  <Ionicons name="leaf-outline" size={18} color={categoryIconColor || COLORS.primary} />
+                </View>
                 <View style={styles.itemNameContainer}>
-                  <Text style={styles.itemName}>{item.name}</Text>
+                  <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
                   {item.is_recyclable && (
                     <View style={styles.recyclableBadge}>
                       <MaterialCommunityIcons
@@ -113,15 +132,17 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                     </View>
                   )}
                 </View>
-                {item.ai_label && (
-                  <Text style={styles.aiLabel}>AI: {item.ai_label}</Text>
-                )}
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#999" />
+              <View style={styles.chevronWrapper}>
+                <Ionicons name="chevron-forward" size={16} color={COLORS.primary} />
+              </View>
             </TouchableOpacity>
           ))
         ) : (
-          <Text style={styles.emptyText}>Không có mục rác nào</Text>
+          <View style={styles.emptyWrapper}>
+            <Ionicons name="alert-circle-outline" size={36} color="#94A3B8" />
+            <Text style={styles.emptyText}>Không có mục rác nào</Text>
+          </View>
         )}
       </View>
     </ScrollView>
@@ -133,11 +154,8 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
       contentContainerStyle={styles.detailContent}
     >
       {/* Back Button */}
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={handleBackToList}
-      >
-        <Ionicons name="chevron-back" size={24} color="#0A704F" />
+      <TouchableOpacity style={styles.backButton} onPress={handleBackToList}>
+        <Ionicons name="chevron-back" size={18} color="#0A704F" />
         <Text style={styles.backButtonText}>Quay lại</Text>
       </TouchableOpacity>
 
@@ -147,29 +165,19 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
           <Text style={styles.itemDetailTitle}>{selectedItem?.name}</Text>
           {selectedItem?.is_recyclable && (
             <View style={styles.recyclableBadgeDetail}>
-              <MaterialCommunityIcons
-                name="recycle"
-                size={14}
-                color="#fff"
-              />
+              <MaterialCommunityIcons name="recycle" size={14} color="#fff" />
               <Text style={styles.recyclableTextDetail}>Tái chế được</Text>
             </View>
           )}
         </View>
-        {selectedItem?.ai_label && (
-          <View style={styles.aiLabelContainer}>
-            <Ionicons name="sparkles" size={16} color="#FF9500" />
-            <Text style={styles.aiLabelDetail}>{selectedItem.ai_label}</Text>
-          </View>
-        )}
       </View>
 
       {/* Image */}
-      {selectedItem?.image_url && (
+      {selectedItem?.image_url ? (
         <View style={styles.imageContainer}>
           {imageLoading && (
             <View style={styles.imageLoading}>
-              <ActivityIndicator size="large" color="#0A704F" />
+              <ActivityIndicator size="small" color="#0A704F" />
             </View>
           )}
           <Image
@@ -180,12 +188,19 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             onError={() => setImageLoading(false)}
           />
         </View>
+      ) : (
+        <View style={styles.emptyImageContainer}>
+          <Ionicons name="image-outline" size={36} color="#94A3B8" />
+          <Text style={styles.emptyImageText}>Không có hình ảnh minh họa</Text>
+        </View>
       )}
 
       {/* Description */}
       {selectedItem?.description && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Mô tả</Text>
+          <Text style={styles.sectionTitle}>
+            <Ionicons name="document-text-outline" size={15} color={COLORS.primary} /> Mô tả
+          </Text>
           <Text style={styles.sectionContent}>{selectedItem.description}</Text>
         </View>
       )}
@@ -193,7 +208,9 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
       {/* Disposal Instruction */}
       {selectedItem?.disposal_instruction && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Hướng dẫn xử lý</Text>
+          <Text style={styles.sectionTitle}>
+            <Ionicons name="construct-outline" size={15} color={COLORS.primary} /> Hướng dẫn xử lý
+          </Text>
           {selectedItem.disposal_instruction
             .split(/\r?\n|•|‑|–|—|\u2022/)
             .map((line, index) => line.trim())
@@ -212,14 +229,18 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
       {/* Note */}
       {selectedItem?.note && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Ghi chú</Text>
+          <Text style={styles.sectionTitle}>
+            <Ionicons name="information-circle-outline" size={15} color={COLORS.primary} /> Ghi chú
+          </Text>
           <Text style={styles.sectionContent}>{selectedItem.note}</Text>
         </View>
       )}
 
       {/* Category Info */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Thuộc danh mục</Text>
+        <Text style={styles.sectionTitle}>
+          <Ionicons name="folder-open-outline" size={15} color={COLORS.primary} /> Thuộc danh mục
+        </Text>
         <View style={styles.categoryBadge}>
           <Text style={styles.categoryBadgeText}>{category?.name}</Text>
         </View>
@@ -245,10 +266,11 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
           <TouchableOpacity
             onPress={selectedItem ? handleBackToList : onClose}
             style={styles.closeButton}
+            activeOpacity={0.7}
           >
             <Ionicons
               name={selectedItem ? "chevron-back" : "close"}
-              size={24}
+              size={20}
               color="#1A1A1A"
             />
           </TouchableOpacity>
@@ -261,211 +283,267 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   );
 };
 
+const COLORS = {
+  primary: "#0A704F",
+  secondary: "#4ECDC4",
+  background: "#F8FAFC",
+  white: "#FFFFFF",
+  textPrimary: "#0F172A",
+  textSecondary: "#475569",
+  lightGreen: "#E8F6F1",
+};
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8F9FA",
+    backgroundColor: COLORS.background,
   },
+
+  // HEADER
   modalHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    backgroundColor: "#fff",
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    backgroundColor: COLORS.white,
     borderBottomWidth: 1,
-    borderBottomColor: "#EFEFEF",
+    borderBottomColor: "#F1F5F9",
   },
   modalHeaderTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: "#1A1A1A",
+    fontSize: 16,
+    fontWeight: "700",
+    color: COLORS.textPrimary,
   },
   closeButton: {
-    padding: 8,
+    padding: 6,
+    borderRadius: 10,
+    backgroundColor: "#F1F5F9",
   },
-  
-  // List View Styles
+
+  // LIST
   listContent: {
-    paddingTop: 0,
-    paddingBottom: 20,
+    paddingBottom: 40,
   },
   header: {
-    padding: 20,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    padding: 22,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+    shadowColor: "#000",
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
   },
   headerContent: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
   },
   iconContainer: {
     width: 60,
     height: 60,
-    borderRadius: 30,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 16,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+    backgroundColor: "#fff",
   },
   headerText: {
     flex: 1,
   },
   categoryTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#1A1A1A",
+    fontSize: 19,
+    fontWeight: "800",
+    color: COLORS.textPrimary,
     marginBottom: 4,
   },
   categoryDesc: {
-    fontSize: 13,
-    color: "#666",
+    fontSize: 12,
+    color: "#334155",
+    lineHeight: 16,
     marginBottom: 8,
   },
-  itemCount: {
-    fontSize: 12,
-    color: "#999",
-    fontWeight: "500",
+  badgeWrapper: {
+    flexDirection: "row",
   },
+  countBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.75)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  itemCount: {
+    fontSize: 11,
+    color: COLORS.primary,
+    fontWeight: "600",
+    marginLeft: 6,
+  },
+
+  // ITEMS
   itemsContainer: {
     paddingHorizontal: 16,
-    marginTop: 20,
+    marginTop: 22,
   },
   itemsLabel: {
     fontSize: 14,
-    fontWeight: "600",
-    color: "#1A1A1A",
+    fontWeight: "700",
     marginBottom: 12,
+    color: COLORS.textPrimary,
   },
   itemListCard: {
-    backgroundColor: "#fff",
+    backgroundColor: COLORS.white,
     borderRadius: 16,
-    padding: 14,
+    padding: 12,
     marginBottom: 10,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
     shadowColor: "#000",
-    shadowOpacity: 0.03,
+    shadowOpacity: 0.02,
+    shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
   itemListContent: {
     flex: 1,
-  },
-  itemNameContainer: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 4,
+  },
+  cardLeftIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+  },
+  itemNameContainer: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingRight: 6,
   },
   itemName: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#1A1A1A",
+    fontSize: 13.5,
+    fontWeight: "700",
+    color: COLORS.textPrimary,
     flex: 1,
+  },
+  chevronWrapper: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    backgroundColor: "#F1F5F9",
+    justifyContent: "center",
+    alignItems: "center",
   },
   recyclableBadge: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#4ECDC4",
+    backgroundColor: COLORS.primary,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
     marginLeft: 8,
   },
   recyclableText: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: "600",
     color: "#fff",
-    marginLeft: 4,
+    marginLeft: 3,
   },
-  aiLabel: {
-    fontSize: 12,
-    color: "#FF9500",
-    fontWeight: "500",
+  emptyWrapper: {
+    padding: 32,
+    alignItems: "center",
+    justifyContent: "center",
   },
   emptyText: {
-    fontSize: 14,
-    color: "#999",
     textAlign: "center",
-    marginVertical: 20,
+    color: "#64748B",
+    marginTop: 8,
+    fontSize: 13,
   },
 
-  // Detail View Styles
+  // DETAIL
   detailContent: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
+    padding: 16,
     paddingBottom: 40,
   },
   backButton: {
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 16,
+    backgroundColor: "#E2E8F0",
     paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    alignSelf: "flex-start",
   },
   backButtonText: {
-    fontSize: 16,
+    marginLeft: 6,
     fontWeight: "600",
-    color: "#0A704F",
-    marginLeft: 4,
+    color: COLORS.primary,
+    fontSize: 12,
   },
   itemHeader: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
+    backgroundColor: COLORS.white,
+    borderRadius: 20,
     padding: 16,
     marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
     shadowColor: "#000",
     shadowOpacity: 0.03,
+    shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
   itemHeaderTop: {
     flexDirection: "row",
-    alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 8,
+    alignItems: "center",
   },
   itemDetailTitle: {
-    fontSize: 22,
-    fontWeight: "bold",
-    color: "#1A1A1A",
+    fontSize: 18,
+    fontWeight: "800",
+    color: COLORS.textPrimary,
     flex: 1,
   },
   recyclableBadgeDetail: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#4ECDC4",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 12,
     marginLeft: 8,
   },
   recyclableTextDetail: {
-    fontSize: 11,
-    fontWeight: "600",
     color: "#fff",
+    fontSize: 10,
+    fontWeight: "600",
     marginLeft: 4,
   },
-  aiLabelContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 8,
-  },
-  aiLabelDetail: {
-    fontSize: 13,
-    color: "#FF9500",
-    fontWeight: "600",
-    marginLeft: 6,
-  },
+
+  // IMAGE
   imageContainer: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
+    height: 190,
+    borderRadius: 20,
     overflow: "hidden",
     marginBottom: 16,
-    height: 280,
-    shadowColor: "#000",
-    shadowOpacity: 0.03,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    backgroundColor: "#F1F5F9",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
   },
   itemImage: {
     width: "100%",
@@ -474,68 +552,89 @@ const styles = StyleSheet.create({
   },
   imageLoading: {
     ...StyleSheet.absoluteFillObject,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.75)",
+  },
+  emptyImageContainer: {
+    height: 140,
+    borderRadius: 16,
+    backgroundColor: "#F8FAFC",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#F5F5F5",
-  },
-  section: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 16,
     marginBottom: 16,
+    borderWidth: 1.5,
+    borderColor: "#CBD5E1",
+    borderStyle: "dashed",
+  },
+  emptyImageText: {
+    marginTop: 6,
+    color: COLORS.textSecondary,
+    fontSize: 12,
+  },
+
+  // SECTION
+  section: {
+    backgroundColor: COLORS.white,
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
     shadowColor: "#000",
     shadowOpacity: 0.03,
+    shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
   sectionTitle: {
-    fontSize: 15,
-    fontWeight: "bold",
-    color: "#1A1A1A",
-    marginBottom: 12,
+    fontSize: 13,
+    fontWeight: "700",
+    marginBottom: 10,
+    color: COLORS.textPrimary,
   },
   sectionContent: {
-    fontSize: 14,
-    color: "#555",
-    lineHeight: 22,
+    color: COLORS.textSecondary,
+    lineHeight: 20,
+    fontSize: 13,
   },
+
+  // INSTRUCTION
   instructionItem: {
     flexDirection: "row",
-    marginBottom: 12,
-    alignItems: "flex-start",
+    marginBottom: 10,
+    alignItems: "center",
   },
   instructionBullet: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#E8F6F1",
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: COLORS.primary,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 12,
-    marginTop: 2,
+    marginRight: 10,
   },
   bulletNumber: {
-    fontSize: 12,
-    fontWeight: "bold",
-    color: "#0A704F",
+    color: "#fff",
+    fontSize: 9,
+    fontWeight: "700",
   },
   instructionText: {
-    fontSize: 14,
-    color: "#555",
-    lineHeight: 22,
     flex: 1,
+    color: COLORS.textSecondary,
+    fontSize: 12.5,
   },
   categoryBadge: {
-    backgroundColor: "#E8F6F1",
+    backgroundColor: COLORS.lightGreen,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 5,
     borderRadius: 12,
     alignSelf: "flex-start",
   },
   categoryBadgeText: {
-    fontSize: 13,
+    color: COLORS.primary,
     fontWeight: "600",
-    color: "#0A704F",
+    fontSize: 11,
   },
   bottomSpacer: {
     height: 20,
