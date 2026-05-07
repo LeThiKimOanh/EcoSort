@@ -11,6 +11,9 @@ const userRoutes = require("./src/routes/user.routes"); // OK
 const authRoutes = require("./src/routes/auth.routes");
 const wasteRoutes = require("./src/routes/waste.routes");
 const scanRoutes = require("./src/routes/scan.routes");
+const wasteActionRoutes = require("./src/routes/waste_action.routes");
+const collectionPostRoutes = require("./src/routes/collectionPost.routes");
+const uploadRoutes = require("./src/routes/upload.routes");
 
 const app = express();
 
@@ -31,5 +34,8 @@ app.use("/api/user", userRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/waste", wasteRoutes);
 app.use("/api/scan", scanRoutes);
+app.use("/api/waste-action", wasteActionRoutes);
+app.use("/api/collection-posts", collectionPostRoutes);
+app.use("/api/upload", uploadRoutes);
 
 module.exports = app;

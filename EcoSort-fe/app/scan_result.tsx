@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -7,9 +7,12 @@ import {
   ScrollView,
   TouchableOpacity,
   Dimensions,
+  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import WasteBinSuggestion from "../components/scan/WasteBinSuggestion";
+import { binWaste, postWaste } from "../services/waste_action.service";
 
 const { width } = Dimensions.get("window");
 
@@ -38,6 +41,9 @@ type ScanResult = {
 export default function ScanResultScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
+  const scanId = Array.isArray(params.scanId)
+    ? Number(params.scanId[0])
+    : Number(params.scanId);
 
   let itemData: ScanResult | null = null;
 
@@ -48,6 +54,11 @@ export default function ScanResultScreen() {
   }
 
   const imageUri = params.imageUri as string;
+  const [status, setStatus] = useState<"pending" | "done" | "posted">(
+    "pending",
+  );
+  const [points, setPoints] = useState(0);
+  const [loading, setLoading] = useState(false);
 
   if (!itemData) {
     return (
@@ -56,7 +67,43 @@ export default function ScanResultScreen() {
       </SafeAreaView>
     );
   }
+  const handleBin = async () => {
+    try {
+      setLoading(true);
 
+      console.log("CLICK BIN");
+      console.log("scanId:", scanId);
+
+      const result = await binWaste(scanId);
+
+      console.log("BIN RESULT:", result);
+
+      setStatus("done");
+      setPoints(result.points);
+
+      Alert.alert("Thành công", `Bạn đã nhận ${result.points} điểm xanh 🌱`);
+    } catch (err: any) {
+      console.log("BIN ERROR:", err?.response?.data || err.message);
+
+      Alert.alert("Lỗi", "Không thể xử lý");
+    } finally {
+      setLoading(false);
+    }
+  };
+  const handlePost = async () => {
+    try {
+      setLoading(true);
+
+      const result = await postWaste(scanId);
+
+      setStatus("posted");
+      setPoints(result.points);
+    } catch (err) {
+      console.log(err);
+    } finally {
+      setLoading(false);
+    }
+  };
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <ScrollView
@@ -82,14 +129,18 @@ export default function ScanResultScreen() {
         <View style={styles.contentWrapper}>
           {/* HEADER: TITLE & CATEGORY */}
           <View style={styles.section}>
-            <Text style={styles.title}>{itemData.name}</Text>
+            <Text style={styles.title}>{itemData.name?.toUpperCase()}</Text>
 
             <View style={styles.tagsContainer}>
               <View style={[styles.tag, styles.tagCategory]}>
-                <Text style={styles.tagCategoryText}>{itemData.category}</Text>
+                <Text style={styles.tagCategoryText}>
+                  {itemData.category?.toUpperCase()}
+                </Text>
               </View>
               <View style={[styles.tag, styles.tagType]}>
-                <Text style={styles.tagTypeText}>{itemData.type}</Text>
+                <Text style={styles.tagTypeText}>
+                  {itemData.type?.toUpperCase()}
+                </Text>
               </View>
             </View>
           </View>
@@ -97,7 +148,9 @@ export default function ScanResultScreen() {
           {/* IMPACT HIGHLIGHT (Tại sao phải tái chế) */}
           <View style={[styles.section, styles.impactCard]}>
             <View style={styles.impactHeader}>
-              <Text style={styles.sectionTitle}>🌍 Giá trị môi trường</Text>
+              <Text style={styles.sectionTitle}>
+                🌍 Giá trị xanh cho môi trường
+              </Text>
               <Text style={styles.impactSubtitle}>
                 Tại sao bạn nên phân loại đúng cách?
               </Text>
@@ -151,17 +204,57 @@ export default function ScanResultScreen() {
                 ))}
             </View>
           </View>
+          <WasteBinSuggestion category={itemData.category} />
         </View>
       </ScrollView>
-
-      {/* FLOATING ACTION BUTTON */}
+      {/* FLOATING ACTION AREA */}
       <View style={styles.bottomBar}>
-        <TouchableOpacity
-          style={styles.btnPrimary}
-          onPress={() => router.back()}
-        >
-          <Text style={styles.btnText}>QUÉT LẠI MÓN KHÁC</Text>
-        </TouchableOpacity>
+        {/* ACTION CHÍNH */}
+        {status === "done" ? (
+          <View style={styles.successBox}>
+            <Text style={styles.successTitle}>
+              ✅ Đã bỏ vào thùng đúng cách
+            </Text>
+
+            <Text style={styles.successPoints}>+{points} điểm xanh 🌱</Text>
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={styles.primaryButton}
+            onPress={handleBin}
+            disabled={loading}
+          >
+            <Text style={styles.primaryButtonText}>
+              {loading ? "Đang xử lý..." : "🗑️ Bỏ vào thùng"}
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {/* ACTION PHỤ */}
+        <View style={styles.secondaryRow}>
+          <TouchableOpacity
+            style={styles.secondaryButton}
+            onPress={() =>
+              router.push({
+                pathname: "/create_post",
+                params: {
+                  scanId: String(scanId),
+                  itemData: JSON.stringify(itemData),
+                  imageUri,
+                },
+              })
+            }
+          >
+            <Text style={styles.secondaryButtonText}>📢 Tạo bài đăng</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.secondaryButton}
+            onPress={() => router.back()}
+          >
+            <Text style={styles.secondaryButtonText}>🔄 Quét lại</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -182,7 +275,7 @@ const styles = StyleSheet.create({
     fontFamily: "System",
   },
   scrollContent: {
-    paddingBottom: 100,
+    paddingBottom: 220,
   },
 
   /* IMAGE AREA */
@@ -235,6 +328,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     lineHeight: 34,
   },
+
   tagsContainer: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -354,34 +448,87 @@ const styles = StyleSheet.create({
     color: COLORS.textDark,
   },
 
-  /* BOTTOM ACTION BAR */
   bottomBar: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     paddingTop: 16,
-    paddingBottom: 32,
+    paddingBottom: 42,
     backgroundColor: COLORS.background,
     borderTopWidth: 1,
-    borderColor: "rgba(0,0,0,0.03)",
+    borderColor: "rgba(0,0,0,0.05)",
+    gap: 14,
   },
-  btnPrimary: {
+
+  /* PRIMARY ACTION */
+  primaryButton: {
     backgroundColor: COLORS.primary,
     paddingVertical: 18,
-    borderRadius: 16,
+    borderRadius: 18,
     alignItems: "center",
+    justifyContent: "center",
     shadowColor: COLORS.primary,
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.25,
     shadowRadius: 12,
-    elevation: 8,
+    elevation: 6,
   },
-  btnText: {
-    color: COLORS.cardBg,
+
+  primaryButtonText: {
+    color: "#FFF",
     fontSize: 16,
     fontWeight: "800",
-    letterSpacing: 0.5,
+    letterSpacing: 0.3,
+  },
+
+  /* SECONDARY ROW */
+  secondaryRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
+
+  secondaryButton: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  secondaryButtonText: {
+    color: COLORS.textDark,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+
+  /* SUCCESS STATE */
+  successBox: {
+    backgroundColor: "#E6F4EF",
+    borderRadius: 18,
+    paddingVertical: 18,
+    paddingHorizontal: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#008A5E",
+  },
+
+  successTitle: {
+    color: "#008A5E",
+    fontSize: 15,
+    fontWeight: "800",
+    marginBottom: 6,
+    textAlign: "center",
+  },
+
+  successPoints: {
+    color: COLORS.textDark,
+    fontSize: 14,
+    fontWeight: "700",
   },
 });
