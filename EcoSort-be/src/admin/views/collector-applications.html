@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin - Duyệt đăng ký người thu gom</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <link rel="stylesheet" href="../css/style.css" />
+    <style>
+      .admin-session-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        background: linear-gradient(135deg, #ecfdf5, #fff);
+        border: 1px solid #86efac;
+        border-radius: 14px;
+        padding: 14px 16px;
+        margin-bottom: 22px;
+      }
+      .admin-session-bar span {
+        font-size: 14px;
+        color: #166534;
+      }
+      .admin-session-bar button {
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        padding: 8px 14px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 13px;
+        color: #334155;
+      }
+      .muted {
+        color: #64748b;
+        font-size: 13px;
+        margin-top: 8px;
+      }
+      .collector-table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--border-color, #e5e7eb);
+        border-radius: 14px;
+        background: #fff;
+      }
+      .collector-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      .collector-table th,
+      .collector-table td {
+        padding: 12px 14px;
+        text-align: left;
+        border-bottom: 1px solid #eef2f6;
+        vertical-align: top;
+      }
+      .collector-table th {
+        background: #f8fafc;
+        font-weight: 600;
+        color: #334155;
+      }
+      .collector-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .btn-green {
+        background: #059669 !important;
+        color: #fff !important;
+        border: none;
+        padding: 8px 14px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 12px;
+      }
+      .btn-red-outline {
+        background: #fff;
+        border: 1px solid #f87171;
+        color: #b91c1c;
+        padding: 8px 14px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 12px;
+      }
+      .badge-pending {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #fef9c3;
+        color: #854d0e;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .cats-preview {
+        max-width: 220px;
+        font-size: 12px;
+        color: #475569;
+        word-break: break-word;
+      }
+      /* modal */
+      .modal-mask {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.45);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 99999;
+      }
+      .modal-mask.visible {
+        display: flex;
+      }
+      .modal-box {
+        background: #fff;
+        padding: 22px;
+        border-radius: 16px;
+        max-width: 420px;
+        width: calc(100% - 40px);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+      }
+      .modal-box textarea {
+        width: 100%;
+        min-height: 100px;
+        margin-top: 10px;
+        padding: 12px;
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        font-family: inherit;
+        font-size: 14px;
+      }
+      .modal-actions {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        margin-top: 16px;
+      }
+      .btn-modal-secondary {
+        background: #f1f5f9;
+        border: 1px solid #cbd5e1;
+        padding: 10px 18px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 13px;
+        color: #334155;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-container">
+      <div class="dashboard-wrapper">
+        <div id="navbarContainer"></div>
+
+        <main class="main-content">
+          <div id="topbarContainer"></div>
+
+          <div class="page-header">
+            <div class="page-title">
+              <h1>Duyệt đăng ký người thu gom</h1>
+              <p>Xem đơn đang chờ và duyệt hoặc từ chối (EcoSort).</p>
+            </div>
+            <button type="button" class="btn-primary" id="btnReload">
+              <i class="fa-solid fa-rotate"></i> Tải lại danh sách
+            </button>
+          </div>
+
+          <div class="admin-session-bar" id="adminSessionBar">
+            <span id="adminSessionText">Đã đăng nhập quản trị.</span>
+            <div style="display: flex; gap: 10px">
+              <button type="button" id="btnAdminLoginAgain">Đổi tài khoản</button>
+              <button type="button" id="btnAdminLogout">Đăng xuất</button>
+            </div>
+          </div>
+
+          <div class="collector-table-wrap">
+            <table class="collector-table">
+              <thead>
+                <tr>
+                  <th>ID đơn</th>
+                  <th>Người nộp</th>
+                  <th>Liên hệ</th>
+                  <th>Khu vực / xe</th>
+                  <th>Loại nhận (id)</th>
+                  <th>Ngày gửi</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="collectorBody">
+                <tr>
+                  <td colspan="7" class="text-center">Đang tải...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p class="muted" style="margin-top: 14px">
+            Phiên JWT chỉ trong session tab này. Hết hạn thì đăng nhập lại tại
+            <a href="portal.html?next=collector-applications.html">Cổng quản trị</a>.
+          </p>
+        </main>
+      </div>
+    </div>
+
+    <div class="modal-mask" id="rejectModal">
+      <div class="modal-box">
+        <h3 style="margin: 0 0 4px">Từ chối đơn #<span id="rejectModalId"></span></h3>
+        <label for="rejectReason">Lý do (bắt buộc, tối thiểu 5 ký tự)</label>
+        <textarea id="rejectReason" placeholder="VD: Thông tin chưa đủ, không thu trong khu vực đó…"></textarea>
+        <div class="modal-actions">
+          <button type="button" class="btn-modal-secondary" id="rejectCancel">Hủy</button>
+          <button type="button" class="btn-primary" style="background: #b91c1c" id="rejectConfirm">
+            Xác nhận từ chối
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script src="../js/api.js"></script>
+    <script src="../js/admin-guard.js"></script>
+    <script src="../js/navbar.js"></script>
+    <script src="../js/collector-applications.js"></script>
+  </body>
+</html>

@@ -17,6 +17,7 @@ export const PROFILE_MOCK: Record<UserRole, ProfileData> = {
     address: "Jl. Sudirman 123, Kecamatan Cibungbulang, Desa Cibatok",
     role: "user",
     collectorStatus: "none",
+    collectorRejectionReason: null,
   },
   collector: {
     fullName: "Fajar Firmansyah",
@@ -28,6 +29,7 @@ export const PROFILE_MOCK: Record<UserRole, ProfileData> = {
     address: "Jl. Sudirman 123, Kecamatan Cibungbulang, Desa Cibatok",
     role: "collector",
     collectorStatus: "approved",
+    collectorRejectionReason: null,
   },
 };
 

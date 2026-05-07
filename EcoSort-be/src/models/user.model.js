@@ -71,6 +71,36 @@ const updateAvatarUrl = async (id, avatar_url) => {
   return result.rows[0];
 };
 
+const updateCollectorState = async (clientOrPool, id, patch) => {
+  const db = clientOrPool || pool;
+  const sets = [];
+  const vals = [];
+  let i = 1;
+
+  if (patch.collector_status !== undefined) {
+    sets.push(`collector_status = $${i++}`);
+    vals.push(patch.collector_status);
+  }
+  if (patch.role !== undefined) {
+    sets.push(`role = $${i++}`);
+    vals.push(patch.role);
+  }
+  if (patch.collector_rejection_reason !== undefined) {
+    sets.push(`collector_rejection_reason = $${i++}`);
+    vals.push(patch.collector_rejection_reason);
+  }
+  if (!sets.length) {
+    const r = await db.query(`SELECT * FROM users WHERE id = $1`, [id]);
+    return r.rows[0];
+  }
+  vals.push(id);
+  const result = await db.query(
+    `UPDATE users SET ${sets.join(", ")}, updated_at = NOW() WHERE id = $${i} RETURNING *`,
+    vals,
+  );
+  return result.rows[0];
+};
+
 module.exports = {
   createUser,
   findUserByEmail,
@@ -80,4 +110,5 @@ module.exports = {
   updateEmail,
   updatePhone,
   updateAvatarUrl,
+  updateCollectorState,
 };

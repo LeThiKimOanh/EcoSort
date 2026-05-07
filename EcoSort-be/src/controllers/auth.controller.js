@@ -1,7 +1,4 @@
-const crypto = require("crypto");
 const authService = require("../services/auth.service");
-const verifyModel = require("../models/verify.model");
-const { sendOTPEmail } = require("../services/mail.service");
 
 const register = async (req, res) => {
   try {

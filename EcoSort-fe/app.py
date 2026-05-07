@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from flask import Flask, request, jsonify
 from ultralytics import YOLO
 
@@ -21,6 +23,7 @@ yolo_model = YOLO(
 interpreter = tf.lite.Interpreter(
     model_path="D:/DO AN/DACN3/EcoSort/Model_train/model.tflite"
 )
+
 
 interpreter.allocate_tensors()
 
@@ -74,6 +77,7 @@ def predict():
             "error": "No file uploaded"
         }), 400
 
+
     file = request.files["file"]
 
     # =====================
@@ -88,7 +92,9 @@ def predict():
     # =====================
     results = yolo_model(image_np)
 
+
     detections = []
+
 
     # =====================
     # LOOP BBOX
