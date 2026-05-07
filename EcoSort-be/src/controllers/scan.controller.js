@@ -41,18 +41,21 @@ exports.scan = async (req, res) => {
 
     const category = categoryResult.rows[0];
 
-    await pool.query(
+    const result = await pool.query(
       `INSERT INTO scan_history (user_id, item_id, image_url, confidence)
-       VALUES ($1, $2, $3, $4)`,
-      [req.body.userId || null, item.id, imageUrl, confidence],
+   VALUES ($1, $2, $3, $4)
+   RETURNING id`,
+      [req.user.id, item.id, imageUrl, confidence],
     );
 
+    const scanId = result.rows[0].id;
     res.json({
       success: true,
+      scanId,
       data: {
         name: item.name,
         category: category.name,
-        type: item.is_recyclable ? "TÁI CHẾ" : "KHÔNG TÁI CHẾ",
+        type: item.is_recyclable ? "CÓ THỂ TÁI CHẾ" : "KHÔNG THỂ TÁI CHẾ",
         action: item.disposal_instruction,
         imageUrl,
         matchPercentage: Math.round(confidence * 100),
