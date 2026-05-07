@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Image,
   Pressable,
   SafeAreaView,
   StyleSheet,
@@ -13,6 +12,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 
+import UserAvatar from "@/components/UserAvatar";
 import { useProfileContext } from "@/contexts/profile-context";
 
 export default function ProfileDetailsScreen() {
@@ -63,8 +63,7 @@ export default function ProfileDetailsScreen() {
     }
   };
 
-  const avatarUri =
-    profile.avatarUrl?.trim() || "https://i.pravatar.cc/200?u=ecosort";
+  const avatarUri = profile.avatarUrl?.trim() || "";
 
   return (
     <SafeAreaView style={styles.container}>
@@ -82,16 +81,24 @@ export default function ProfileDetailsScreen() {
           disabled={avatarBusy}
           style={styles.avatarWrap}
         >
-          <Image source={{ uri: avatarUri }} style={styles.avatar} />
-          {avatarBusy ? (
-            <View style={styles.avatarLoading}>
-              <ActivityIndicator color="#fff" />
-            </View>
-          ) : (
-            <View style={styles.avatarBadge}>
-              <Ionicons name="camera" size={14} color="#fff" />
-            </View>
-          )}
+          <View style={styles.avatarFrame}>
+            <UserAvatar
+              uri={avatarUri}
+              fallbackName={profile.fullName}
+              size={88}
+              borderWidth={2}
+              borderColor="#E5E7EB"
+            />
+            {avatarBusy ? (
+              <View style={styles.avatarLoading}>
+                <ActivityIndicator color="#fff" />
+              </View>
+            ) : (
+              <View style={styles.avatarBadge}>
+                <Ionicons name="camera" size={14} color="#fff" />
+              </View>
+            )}
+          </View>
         </Pressable>
         <Text style={styles.avatarHint}>Chạm để đổi ảnh đại diện</Text>
         <Text style={styles.name}>{profile.fullName}</Text>
@@ -206,12 +213,10 @@ const styles = StyleSheet.create({
     marginTop: -56,
     marginBottom: 4,
   },
-  avatar: {
+  avatarFrame: {
     width: 88,
     height: 88,
-    borderRadius: 44,
-    borderWidth: 2,
-    borderColor: "#E5E7EB",
+    position: "relative",
   },
   avatarLoading: {
     ...StyleSheet.absoluteFillObject,

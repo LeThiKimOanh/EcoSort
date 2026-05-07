@@ -1,0 +1,5 @@
+-- Admin web dùng bảng `admins` (xem Database/schema_admins.sql), không gán role qua app.
+--
+-- 1) Chạy migration: schema_admins.sql trên PostgreSQL.
+-- 2) Mở http://localhost:PORT/admin/views/portal.html → Đăng ký → nhập OTP email → Đăng nhập.
+-- 3) Sau đăng nhập: /admin/views/dashboard.html và các trang quản lý.

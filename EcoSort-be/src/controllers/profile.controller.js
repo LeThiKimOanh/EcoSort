@@ -3,11 +3,22 @@ const multer = require("multer");
 
 const profileService = require("../services/profile.service");
 
-const publicBaseUrl = () =>
-  (
-    process.env.PUBLIC_BASE_URL ||
-    `http://127.0.0.1:${process.env.PORT || 5000}`
-  ).replace(/\/$/, "");
+/** URL gốc để ghép /uploads/... — ưu tiên env; nếu không có thì lấy từ Host của request (đúng trên điện thoại/LAN). */
+const publicBaseUrl = (req) => {
+  const fromEnv = (process.env.PUBLIC_BASE_URL || "").trim().replace(/\/$/, "");
+  if (fromEnv) return fromEnv;
+
+  const host =
+    req?.headers?.["x-forwarded-host"]?.split(",")[0]?.trim() ||
+    req?.headers?.host;
+  if (host) {
+    let proto = req.headers?.["x-forwarded-proto"]?.split(",")[0]?.trim();
+    if (!proto) proto = req.secure ? "https" : "http";
+    return `${proto}://${host}`.replace(/\/$/, "");
+  }
+
+  return `http://127.0.0.1:${process.env.PORT || 3000}`.replace(/\/$/, "");
+};
 
 const avatarStorage = multer.diskStorage({
   destination: (_req, _file, cb) => {
@@ -34,7 +45,7 @@ const getMe = async (req, res) => {
   try {
     const profile = await profileService.getProfile(
       req.user.id,
-      publicBaseUrl(),
+      publicBaseUrl(req),
     );
     res.json(profile);
   } catch (error) {
@@ -55,7 +66,7 @@ const patchMe = async (req, res) => {
     const profile = await profileService.updateBasicProfile(
       req.user.id,
       body,
-      publicBaseUrl(),
+      publicBaseUrl(req),
     );
     res.json(profile);
   } catch (error) {
@@ -74,7 +85,7 @@ const postAvatar = async (req, res) => {
     const profile = await profileService.updateAvatar(
       req.user.id,
       relative,
-      publicBaseUrl(),
+      publicBaseUrl(req),
     );
     res.json(profile);
   } catch (error) {
@@ -115,7 +126,7 @@ const verifyContactChange = async (req, res) => {
       req.user.id,
       changeType,
       otp,
-      publicBaseUrl(),
+      publicBaseUrl(req),
     );
     res.json({ profile, message: "Cập nhật thành công" });
   } catch (error) {

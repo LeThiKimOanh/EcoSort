@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin — Hồ sơ</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <link rel="stylesheet" href="../css/style.css" />
+    <style>
+      .profile-shell {
+        max-width: 520px;
+      }
+      .avatar-row {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        flex-wrap: wrap;
+        margin-bottom: 22px;
+      }
+      .avatar-row img {
+        width: 88px;
+        height: 88px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2px solid var(--border-color);
+      }
+      .fld {
+        margin-bottom: 14px;
+      }
+      .fld label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        color: #334155;
+        margin-bottom: 6px;
+      }
+      .fld input {
+        width: 100%;
+        max-width: 400px;
+        padding: 11px 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        font-size: 14px;
+        box-sizing: border-box;
+      }
+      #profileMsg {
+        display: none;
+        padding: 10px 12px;
+        border-radius: 10px;
+        font-size: 13px;
+        margin-bottom: 14px;
+      }
+      #profileMsg.err {
+        display: block;
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #991b1b;
+      }
+      #profileMsg.ok {
+        display: block;
+        background: #ecfdf5;
+        border: 1px solid #86efac;
+        color: #166534;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-container">
+      <div class="dashboard-wrapper">
+        <div id="navbarContainer"></div>
+
+        <main class="main-content">
+          <div id="topbarContainer"></div>
+
+          <div class="page-header">
+            <div class="page-title">
+              <h1>Hồ sơ quản trị</h1>
+              <p>Thông tin lưu trong bảng <code>admins</code>, tách với người dùng app.</p>
+            </div>
+          </div>
+
+          <div class="profile-shell">
+            <div id="profileMsg"></div>
+
+            <div class="avatar-row">
+              <img
+                id="admAvatarImg"
+                alt="Avatar"
+                src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='88'%3E%3Crect fill='%23ecfdf5' width='88' height='88'/%3E%3Ctext x='50%25' y='52%25' dominant-baseline='middle' text-anchor='middle' fill='%23047857' font-family='sans-serif' font-size='28'%3EA%3C/text%3E%3C/svg%3E"
+              />
+              <div>
+                <input type="file" id="admAvatarInput" accept="image/*" style="display: none" />
+                <button type="button" class="btn-primary" id="admAvatarPick">
+                  <i class="fa-solid fa-camera"></i> Đổi ảnh
+                </button>
+              </div>
+            </div>
+
+            <form id="admProfileForm">
+              <div class="fld">
+                <label for="admFullName">Họ tên</label>
+                <input id="admFullName" type="text" required minlength="2" />
+              </div>
+              <div class="fld">
+                <label for="admEmail">Email đăng nhập</label>
+                <input id="admEmail" type="email" required autocomplete="email" />
+              </div>
+              <div class="fld">
+                <label for="admPhone">Số điện thoại</label>
+                <input id="admPhone" type="tel" autocomplete="tel" />
+              </div>
+              <button type="submit" class="btn-primary" id="admSaveBtn">
+                <i class="fa-solid fa-floppy-disk"></i> Lưu thông tin
+              </button>
+            </form>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <script src="../js/api.js"></script>
+    <script src="../js/admin-guard.js"></script>
+    <script src="../js/navbar.js"></script>
+    <script src="../js/admin-profile.js"></script>
+  </body>
+</html>
