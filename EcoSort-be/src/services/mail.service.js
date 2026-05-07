@@ -80,4 +80,32 @@ const sendContactChangeOTPEmail = async (to, otp, { subject, heading, detail }) 
   }
 };
 
-module.exports = { sendOTPEmail, sendContactChangeOTPEmail };
+const sendAdminPanelOTPEmail = async (to, otp) => {
+  try {
+    const { transporter, user } = buildMailTransport();
+    await transporter.sendMail({
+      from: `"EcoSort Admin" <${user}>`,
+      to,
+      subject: "Mã OTP xác thực tài khoản quản trị EcoSort",
+      html: `
+        <div style="font-family: Arial; text-align: center;">
+          <h2>Xác thực đăng ký quản trị</h2>
+          <p>Mã OTP của bạn là:</p>
+          <h1 style="color: #0a704f;">${otp}</h1>
+          <p>Có hiệu lực trong 5 phút.</p>
+          <p style="font-size:12px;color:#64748b;">Nếu không phải bạn, bỏ qua email này.</p>
+        </div>
+      `,
+    });
+  } catch (error) {
+    if (error.message && error.message.includes("Chưa cấu hình gửi email")) {
+      throw error;
+    }
+    console.error("Lỗi gửi mail admin OTP:", error.message);
+    throw new Error(
+      "Không thể gửi email xác thực. Kiểm tra EMAIL_USER và EMAIL_PASS trong .env của EcoSort-be.",
+    );
+  }
+};
+
+module.exports = { sendOTPEmail, sendContactChangeOTPEmail, sendAdminPanelOTPEmail };

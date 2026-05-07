@@ -16,9 +16,8 @@ export const loginAPI = (data: { email: string; password: string }) => {
 
 export const getProfileAPI = async () => {
   const token = await getToken();
-  console.log('Token:', token);
   if (!token) {
-    throw new Error('No token found');
+    throw new Error("No token found");
   }
   return api.get("/auth/profile", {
     headers: {

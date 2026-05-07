@@ -10,9 +10,119 @@ import CameraHeader from "../components/camera/CameraHeader";
 import ScannerFrame from "../components/camera/ScannerFrame";
 import CameraActions from "../components/camera/CameraActions";
 
+import axios from "axios";
+import Constants from "expo-constants";
+import { Platform } from "react-native";
+
 import { getWasteCategoriesAPI } from "../services/waste.service";
 import { uploadImage } from "../services/upload.service";
 import api from "@/constants/api";
+
+/** Flask ML: emulator/simulator dùng IP đặc biệt; máy thật dùng LAN trong .env */
+function resolveMlBaseUrl(): string {
+  const strip = (s: string) => s.trim().replace(/\/$/, "");
+  const isEmulator = Constants.isDevice === false;
+
+  if (Platform.OS === "android" && isEmulator) {
+    return (
+      strip(process.env.EXPO_PUBLIC_ML_API_URL_EMULATOR ?? "") ||
+      "http://10.0.2.2:5000"
+    );
+  }
+  if (Platform.OS === "ios" && isEmulator) {
+    return (
+      strip(process.env.EXPO_PUBLIC_ML_API_URL_IOS_SIM ?? "") ||
+      "http://127.0.0.1:5000"
+    );
+  }
+
+  const explicit = strip(process.env.EXPO_PUBLIC_ML_API_URL ?? "");
+  if (explicit) return explicit;
+
+  const apiUrl = strip(process.env.EXPO_PUBLIC_API_URL ?? "");
+  if (apiUrl) {
+    try {
+      const u = new URL(apiUrl.replace(/\/$/, ""));
+      return `${u.protocol}//${u.hostname}:5000`;
+    } catch {
+      /* ignore */
+    }
+  }
+  return "http://192.168.1.11:5000";
+}
+
+const mlBaseUrl = resolveMlBaseUrl();
+
+/** RN fetch (whatwg-fetch) có timeout cứng ~60s; axios cho phép chờ model lâu hơn. */
+const mlTimeoutMs = Math.max(
+  15000,
+  Number(process.env.EXPO_PUBLIC_ML_TIMEOUT_MS) || 180000,
+);
+
+const mlHealthTimeoutMs = Math.min(
+  20000,
+  Number(process.env.EXPO_PUBLIC_ML_HEALTH_TIMEOUT_MS) || 12000,
+);
+
+/** Fail nhanh nếu không có Flask / sai IP / firewall (không chờ 180s). */
+async function ensureMlReachable(): Promise<void> {
+  try {
+    await axios.get(`${mlBaseUrl}/health`, {
+      timeout: mlHealthTimeoutMs,
+    });
+  } catch (e: unknown) {
+    if (axios.isAxiosError(e)) {
+      const timedOut =
+        e.code === "ECONNABORTED" || /timeout/i.test(e.message);
+      throw new Error(
+        timedOut
+          ? `Không thấy Flask (${mlBaseUrl}) sau ${mlHealthTimeoutMs / 1000}s.\n\n• Đã chạy: python app.py (Flask 0.0.0.0:5000)?\n• Điện thoại thật: EXPO_PUBLIC_ML_API_URL = http://<IPv4 từ ipconfig>:5000, cùng Wi‑Fi.\n• Android emulator: app dùng http://10.0.2.2:5000 (không dùng IP LAN).\n• Trên PC thử trình duyệt: http://127.0.0.1:5000/health`
+          : `Không kết nối Flask (${mlBaseUrl}). ${e.message}`,
+      );
+    }
+    throw e;
+  }
+}
+
+async function postPredict(formData: FormData): Promise<{
+  prediction?: string;
+  confidence?: number;
+}> {
+  try {
+    const res = await axios.post<{ prediction?: string; confidence?: number }>(
+      `${mlBaseUrl}/predict`,
+      formData,
+      {
+        timeout: mlTimeoutMs,
+      },
+    );
+    return res.data;
+  } catch (e: unknown) {
+    if (axios.isAxiosError(e)) {
+      const timedOut =
+        e.code === "ECONNABORTED" ||
+        /timeout/i.test(e.message) ||
+        /timed out/i.test(String(e.cause ?? ""));
+      if (timedOut) {
+        throw new Error(
+          `Hết thời gian chờ model (${mlTimeoutMs / 1000}s). Flask có chạy nhưng /predict không trả lời — xem terminal Flask có log "invoke xong" không; model có thể treo hoặc ảnh quá lớn.`,
+        );
+      }
+      const status = e.response?.status;
+      const body = e.response?.data;
+      const detail =
+        typeof body === "string"
+          ? body.slice(0, 200)
+          : JSON.stringify(body ?? "").slice(0, 200);
+      throw new Error(
+        status
+          ? `AI lỗi HTTP ${status}: ${detail}`
+          : `Không kết nối được Flask (${mlBaseUrl}). Bật app.py, cùng Wi‑Fi, đúng IP.`,
+      );
+    }
+    throw e;
+  }
+}
 
 export default function CameraScreen() {
   const [permission, requestPermission] = useCameraPermissions();
@@ -27,6 +137,7 @@ export default function CameraScreen() {
   const router = useRouter();
 
   useEffect(() => {
+    console.log("[camera] Flask ML URL:", mlBaseUrl);
     requestCameraPermission();
     requestMediaLibraryPermission();
     fetchCategories();
@@ -86,15 +197,8 @@ export default function CameraScreen() {
         type: "image/jpeg",
       } as any);
 
-      const aiRes = await fetch("http://192.168.1.9:5000/predict", {
-        method: "POST",
-        body: formData,
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      });
-
-      const aiData = await aiRes.json();
+      await ensureMlReachable();
+      const aiData = await postPredict(formData);
       console.log("AI result:", aiData);
 
       if (!aiData?.prediction) {
@@ -120,8 +224,12 @@ export default function CameraScreen() {
         },
       });
     } catch (error: any) {
-      console.error("SCAN ERROR:", error?.response?.data || error.message);
-      Alert.alert("Lỗi", "Không gọi được server hoặc AI");
+      const msg =
+        error?.response?.data?.message ||
+        error?.message ||
+        "Không gọi được server hoặc AI";
+      console.error("SCAN ERROR:", error?.response?.data || error);
+      Alert.alert("Lỗi quét", msg);
     } finally {
       setIsDetecting(false);
     }

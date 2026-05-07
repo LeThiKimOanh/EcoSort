@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
 import {
-  Image,
   Modal,
   Pressable,
   SafeAreaView,
@@ -21,6 +20,7 @@ import {
   MENU_BY_ROLE,
   STATS_BY_ROLE,
 } from "@/constants/profile.mock";
+import UserAvatar from "@/components/UserAvatar";
 import { useProfileContext } from "@/contexts/profile-context";
 import { removeToken } from "@/utils/storage";
 
@@ -86,11 +86,11 @@ export default function ProfileScreen() {
           activeOpacity={0.85}
           onPress={() => router.push("/(tabs)/profile/details")}
         >
-          <Image
-            source={{
-              uri: profile.avatarUrl?.trim() || "https://i.pravatar.cc/200?u=ecosort",
-            }}
-            style={styles.avatar}
+          <UserAvatar
+            uri={profile.avatarUrl}
+            fallbackName={profile.fullName}
+            size={56}
+            style={{ marginRight: 12 }}
           />
           <View style={styles.profileTextWrap}>
             <Text style={styles.fullName}>{profile.fullName}</Text>
@@ -124,9 +124,18 @@ export default function ProfileScreen() {
         </View>
 
         <View style={styles.activitiesCard}>
-          <Text style={styles.cardTitle}>Lịch sử</Text>
+          <Text style={styles.cardTitle}>Theo đề tài của bạn</Text>
           {activities.map((activity) => (
-            <TouchableOpacity key={activity.key} style={styles.activityRow}>
+            <TouchableOpacity
+              key={activity.key}
+              style={styles.activityRow}
+              activeOpacity={0.85}
+              onPress={() => {
+                if (activity.key === "collector-request") {
+                  router.push("/collector-register");
+                }
+              }}
+            >
               <View style={styles.activityIcon}>
                 <Ionicons
                   name={activity.icon as keyof typeof Ionicons.glyphMap}
@@ -327,12 +336,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#E5E7EB",
     padding: 12,
-  },
-  avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    marginRight: 12,
   },
   profileTextWrap: {
     flex: 1,

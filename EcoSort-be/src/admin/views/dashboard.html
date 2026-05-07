@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin — Trang chủ</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <link rel="stylesheet" href="../css/style.css" />
+    <style>
+      .dash-tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 16px;
+        margin-top: 8px;
+      }
+      .dash-tile {
+        display: block;
+        padding: 20px;
+        border-radius: 14px;
+        border: 1px solid var(--border-color);
+        background: var(--card-bg);
+        text-decoration: none;
+        color: inherit;
+        transition:
+          transform 0.15s ease,
+          box-shadow 0.15s ease;
+      }
+      .dash-tile:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+      }
+      .dash-tile i {
+        font-size: 22px;
+        color: var(--primary-green);
+        margin-bottom: 10px;
+      }
+      .dash-tile h3 {
+        font-size: 16px;
+        margin: 0 0 6px;
+      }
+      .dash-tile p {
+        font-size: 13px;
+        color: var(--text-muted);
+        margin: 0;
+        line-height: 1.45;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-container">
+      <div class="dashboard-wrapper">
+        <div id="navbarContainer"></div>
+
+        <main class="main-content">
+          <div id="topbarContainer"></div>
+
+          <div class="page-header">
+            <div class="page-title">
+              <h1>Bảng điều khiển</h1>
+              <p>Chọn mục quản lý. Đăng xuất sẽ đưa bạn về cổng đăng nhập.</p>
+            </div>
+          </div>
+
+          <div class="dash-tiles">
+            <a class="dash-tile" href="users.html">
+              <i class="fa-solid fa-users"></i>
+              <h3>Người dùng</h3>
+              <p>Xem và chỉnh sửa tài khoản người dùng app.</p>
+            </a>
+            <a class="dash-tile" href="waste.html">
+              <i class="fa-solid fa-layer-group"></i>
+              <h3>Rác &amp; danh mục</h3>
+              <p>Quản lý loại rác và mục trong hệ thống.</p>
+            </a>
+            <a class="dash-tile" href="collector-applications.html">
+              <i class="fa-solid fa-users-gear"></i>
+              <h3>Người thu gom</h3>
+              <p>Duyệt đơn đăng ký collector.</p>
+            </a>
+            <a class="dash-tile" href="admin-profile.html">
+              <i class="fa-solid fa-id-card"></i>
+              <h3>Hồ sơ quản trị</h3>
+              <p>Ảnh đại diện, họ tên, email, số điện thoại.</p>
+            </a>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <script src="../js/api.js"></script>
+    <script src="../js/admin-guard.js"></script>
+    <script src="../js/navbar.js"></script>
+  </body>
+</html>

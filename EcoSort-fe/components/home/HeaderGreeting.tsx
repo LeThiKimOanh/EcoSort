@@ -1,9 +1,10 @@
 import React, { useCallback } from "react";
-import { View, Text, TouchableOpacity, Image } from "react-native";
+import { View, Text, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useFocusEffect } from "@react-navigation/native";
 
+import UserAvatar from "@/components/UserAvatar";
 import { useProfileContext } from "@/contexts/profile-context";
 import styles from "@/styles/home.styles";
 
@@ -27,12 +28,10 @@ const HeaderGreeting = () => {
 
   const displayName = profile.fullName?.trim() || "bạn";
 
-  const avatarUri =
-    profile.avatarUrl?.trim() || "https://i.pravatar.cc/150?u=ecosort";
+  const avatarUri = profile.avatarUrl?.trim() || "";
 
   return (
     <View style={styles.headerContainer}>
-      {/* TOP BAR */}
       <View style={styles.topBar}>
         <View style={styles.logoContainer}>
           <Ionicons name="leaf-outline" size={24} color="#0A704F" />
@@ -40,7 +39,7 @@ const HeaderGreeting = () => {
         </View>
 
         <TouchableOpacity
-          onPress={() => router.push("/projects/notifications")}
+          onPress={() => router.push("/notifications")}
           style={{ position: "relative" }}
           activeOpacity={0.8}
         >
@@ -69,7 +68,6 @@ const HeaderGreeting = () => {
         </TouchableOpacity>
       </View>
 
-      {/* GREETING */}
       <View style={styles.greetingRow}>
         <View style={styles.greetingTextContainer}>
           <Text style={styles.welcomeTitle}>
@@ -85,7 +83,13 @@ const HeaderGreeting = () => {
           onPress={() => router.push("/(tabs)/profile")}
           activeOpacity={0.8}
         >
-          <Image source={{ uri: avatarUri }} style={styles.avatar} />
+          <UserAvatar
+            uri={avatarUri}
+            fallbackName={displayName}
+            size={48}
+            borderWidth={2}
+            borderColor="#E4F5ED"
+          />
         </TouchableOpacity>
       </View>
     </View>

@@ -82,6 +82,7 @@ export default function TabLayout() {
     </Tabs>
   );
 }
+
 const styles = StyleSheet.create({
   tabBar: {
     height: 80,
@@ -102,7 +103,7 @@ const styles = StyleSheet.create({
   tabItem: {
     alignItems: "center",
     justifyContent: "center",
-    width: 70, // FIX: cố định width để không wrap
+    width: 70,
     height: 55,
     borderRadius: 16,
     flexDirection: "column",
@@ -110,7 +111,6 @@ const styles = StyleSheet.create({
 
   tabItemActive: {
     backgroundColor: "#E4F5ED",
-    // ❌ không dùng paddingHorizontal nữa (gây vỡ layout)
   },
 
   tabText: {
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   },
 
   tabTextActive: {
-    fontSize: 10, // giữ same size để không nhảy layout
+    fontSize: 10,
     color: "#0A704F",
     fontWeight: "700",
     marginTop: 3,
