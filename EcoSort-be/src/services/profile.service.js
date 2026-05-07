@@ -13,6 +13,19 @@ const mapUserToProfile = (row, publicBaseUrl) => {
   let avatarUrl = row.avatar_url || "";
   if (avatarUrl && !avatarUrl.startsWith("http")) {
     avatarUrl = `${base}${avatarUrl.startsWith("/") ? "" : "/"}${avatarUrl}`;
+  } else if (avatarUrl && base) {
+    try {
+      const u = new URL(avatarUrl);
+      const h = u.hostname.toLowerCase();
+      if (h === "127.0.0.1" || h === "localhost" || h === "::1") {
+        const b = new URL(base);
+        u.protocol = b.protocol;
+        u.host = b.host;
+        avatarUrl = u.toString();
+      }
+    } catch {
+      /* giữ nguyên */
+    }
   }
   return {
     id: row.id,
@@ -25,6 +38,7 @@ const mapUserToProfile = (row, publicBaseUrl) => {
     avatarUrl,
     role: row.role || "user",
     collectorStatus: row.collector_status || "none",
+    collectorRejectionReason: row.collector_rejection_reason || null,
   };
 };
 

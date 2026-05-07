@@ -1,5 +1,6 @@
 import api from "@/constants/api";
 import { ProfileData, UserRole } from "@/types/profile";
+import { resolveAvatarDisplayUrl } from "@/utils/avatar-display-url";
 
 type ApiProfile = {
   id: number;
@@ -9,10 +10,18 @@ type ApiProfile = {
   dateOfBirth: string;
   district: string;
   address: string;
-  avatarUrl: string;
+  avatarUrl?: string | null;
+  avatar_url?: string | null;
   role: UserRole;
   collectorStatus: ProfileData["collectorStatus"];
+  collectorRejectionReason?: string | null;
 };
+
+function pickAvatarRaw(data: ApiProfile): string | null | undefined {
+  if (typeof data.avatarUrl === "string") return data.avatarUrl;
+  if (typeof data.avatar_url === "string") return data.avatar_url;
+  return undefined;
+}
 
 function mapApiToProfile(data: ApiProfile): ProfileData {
   return {
@@ -20,11 +29,12 @@ function mapApiToProfile(data: ApiProfile): ProfileData {
     email: data.email,
     phone: data.phone ?? "",
     district: data.district ?? "",
-    avatarUrl: data.avatarUrl || "https://i.pravatar.cc/200?u=ecosort",
+    avatarUrl: resolveAvatarDisplayUrl(pickAvatarRaw(data)),
     dateOfBirth: data.dateOfBirth ?? "",
     address: data.address ?? "",
     role: data.role ?? "user",
     collectorStatus: data.collectorStatus ?? "none",
+    collectorRejectionReason: data.collectorRejectionReason ?? null,
   };
 }
 

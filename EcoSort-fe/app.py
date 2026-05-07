@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from flask import Flask, request, jsonify
 import numpy as np
 from PIL import Image
@@ -5,10 +7,16 @@ import tensorflow as tf
 
 app = Flask(__name__)
 
-# Load TFLite model
-interpreter = tf.lite.Interpreter(
-    model_path="D:/DO AN/DACN3/EcoSort/Model_train/model.tflite"
+# Repo: EcoSort/Model_train/model.tflite (app.py nằm trong EcoSort-fe/)
+_MODEL_PATH = (
+    Path(__file__).resolve().parent.parent / "Model_train" / "model.tflite"
 )
+
+if not _MODEL_PATH.is_file():
+    raise FileNotFoundError(f"Không thấy model.tflite tại: {_MODEL_PATH}")
+
+# Load TFLite model
+interpreter = tf.lite.Interpreter(model_path=str(_MODEL_PATH))
 interpreter.allocate_tensors()
 
 input_details = interpreter.get_input_details()
@@ -19,8 +27,14 @@ print("OUTPUT:", output_details)
 
 class_names = ['cardboard','glass','metal','paper','plastic','trash']
 
+@app.route("/health", methods=["GET"])
+def health():
+    """Kiểm tra nhanh server + mạng (không chạy model)."""
+    return jsonify({"ok": True})
+
 @app.route("/predict", methods=["POST"])
 def predict():
+    print("/predict: nhận request", flush=True)
     file = request.files["file"]
 
 
@@ -30,7 +44,9 @@ def predict():
 
 
     interpreter.set_tensor(input_details[0]['index'], img_array)
+    print("/predict: đang invoke model...", flush=True)
     interpreter.invoke()
+    print("/predict: invoke xong", flush=True)
 
     pred = interpreter.get_tensor(output_details[0]['index'])[0]
 

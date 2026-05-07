@@ -12,6 +12,8 @@ export interface ProfileData {
   address: string;
   role: UserRole;
   collectorStatus: CollectorStatus;
+  /** Lý do từ chối (nếu collectorStatus === "rejected") */
+  collectorRejectionReason?: string | null;
 }
 
 export interface ProfileMenuItem {
