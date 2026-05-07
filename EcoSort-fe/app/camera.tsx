@@ -15,6 +15,7 @@ import Constants from "expo-constants";
 import { Platform } from "react-native";
 
 import { getWasteCategoriesAPI } from "../services/waste.service";
+import { uploadImage } from "../services/upload.service";
 import api from "@/constants/api";
 
 /** Flask ML: emulator/simulator dùng IP đặc biệt; máy thật dùng LAN trong .env */
@@ -182,6 +183,11 @@ export default function CameraScreen() {
       });
 
       console.log("Captured:", photo.uri);
+      console.log("Uploading image...");
+
+      const uploadedImageUrl = await uploadImage(photo.uri);
+
+      console.log("Uploaded URL:", uploadedImageUrl);
 
       const formData = new FormData();
 
@@ -200,12 +206,11 @@ export default function CameraScreen() {
       }
 
       const scanRes = await api.post("/scan", {
-        userId: 1,
-        imageUrl: photo.uri,
+        imageUrl: uploadedImageUrl,
         label: aiData.prediction,
         confidence: aiData.confidence,
       });
-
+      const { scanId, data } = scanRes.data;
       console.log("SCAN RAW:", scanRes.data);
 
       const scanData = scanRes.data.data;
@@ -213,8 +218,9 @@ export default function CameraScreen() {
       router.push({
         pathname: "/scan_result",
         params: {
+          scanId: String(scanId),
           itemData: JSON.stringify(scanData),
-          imageUri: photo.uri,
+          imageUri: uploadedImageUrl,
         },
       });
     } catch (error: any) {
@@ -285,7 +291,7 @@ export default function CameraScreen() {
             categories={categories}
           />
 
-          <CameraActions
+          <CameraActions　
             onTakePicture={takePicture}
             onPickImage={pickImage}
             onToggleFlash={toggleFlash}

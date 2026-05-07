@@ -1,154 +1,659 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useEffect, useState } from "react";
 
-import api from '@/constants/api';
-import { ThemedText } from '@/components/themed-text';
+import {
+  View,
+  Text,
+  FlatList,
+  StyleSheet,
+  Image,
+  TouchableOpacity,
+  ScrollView,
+  Alert,
+} from "react-native";
 
-type WasteItem = {
-  id: number;
-  name: string;
-  recyclable: boolean;
-  note: string | null;
-};
+import {
+  Heart,
+  MessageCircle,
+  Share2,
+  MapPin,
+  Clock3,
+  Package,
+  Truck,
+} from "lucide-react-native";
 
-type WasteCategory = {
-  id: number;
-  name: string;
-  description: string | null;
-  recyclable: boolean;
-  items: WasteItem[];
-};
+import { SafeAreaView } from "react-native-safe-area-context";
 
-export default function ExploreScreen() {
-  const [categories, setCategories] = useState<WasteCategory[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+import { useRouter } from "expo-router";
+
+import {
+  getCollectionPosts,
+  likeCollectionPost,
+  shareCollectionPost,
+} from "../../services/collection_post.service";
+
+import COLORS from "../../constants/colors";
+
+export default function CollectionPostsScreen() {
+  const router = useRouter();
+
+  const [posts, setPosts] = useState([]);
+  const [likedPosts, setLikedPosts] = useState<string[]>([]);
 
   useEffect(() => {
-    const fetchWaste = async () => {
-      try {
-        const response = await api.get('/waste/recyclable');
-        setCategories(response.data.data || []);
-      } catch (err) {
-        console.error(err);
-        setError('Không thể tải dữ liệu rác tái chế. Vui lòng thử lại.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchWaste();
+    fetchPosts();
   }, []);
 
-  return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <ThemedText type="title" style={styles.title}>
-        Quản lý rác tái chế
-      </ThemedText>
-      <ThemedText type="default" style={styles.subtitle}>
-        Danh sách nhóm và mục rác có thể tái chế từ cơ sở dữ liệu.
-      </ThemedText>
+  const fetchPosts = async () => {
+    try {
+      const res = await getCollectionPosts();
 
-      {loading ? (
-        <ActivityIndicator size="large" color="#0A704F" style={styles.spinner} />
-      ) : error ? (
-        <ThemedText type="default" style={styles.errorText}>
-          {error}
-        </ThemedText>
-      ) : (
-        categories.map((category) => (
-          <View key={category.id} style={styles.card}>
-            <View style={styles.cardHeader}>
-              <ThemedText type="titleMedium" style={styles.cardTitle}>
-                {category.name}
-              </ThemedText>
-              <ThemedText type="caption" style={styles.badge}>
-                TÁI CHẾ
-              </ThemedText>
-            </View>
-            <ThemedText type="default" style={styles.categoryDescription}>
-              {category.description || 'Không có mô tả'}
-            </ThemedText>
-            {category.items.length ? (
-              category.items.map((item) => (
-                <View key={item.id} style={styles.itemRow}>
-                  <ThemedText style={styles.itemName}>{item.name}</ThemedText>
-                  <ThemedText style={styles.itemNote}>{item.note || 'Không có ghi chú'}</ThemedText>
+      setPosts(res.data || []);
+    } catch (err) {
+      console.log(err);
+    }
+  };
+  const formatTimeAgo = (seconds: number) => {
+    if (!seconds) return "Vừa xong";
+
+    const minutes = Math.floor(seconds / 60);
+
+    const hours = Math.floor(minutes / 60);
+
+    const days = Math.floor(hours / 24);
+
+    if (days > 0) return `${days} ngày trước`;
+
+    if (hours > 0) return `${hours} giờ trước`;
+
+    if (minutes > 0) return `${minutes} phút trước`;
+
+    return "Vừa xong";
+  };
+  const handleAccept = (item: any) => {
+    router.push({
+      pathname: "/user_accept",
+
+      params: {
+        postId: item.id,
+
+        postData: JSON.stringify(item),
+      },
+    });
+  };
+
+  const renderImages = (images: string[], item: any) => {
+    if (!images?.length) return null;
+
+    const previewImages = images.slice(0, 3);
+
+    return (
+      <TouchableOpacity
+        activeOpacity={0.95}
+        onPress={() =>
+          router.push({
+            pathname: "/collection_post_detail",
+
+            params: {
+              id: item.id,
+
+              postData: JSON.stringify({
+                ...item,
+
+                images:
+                  Array.isArray(item.images) && item.images.length > 0
+                    ? item.images
+                    : item.images
+                      ? item.images.replace(/[{}]/g, "").split(",")
+                      : [item.image_url],
+              }),
+            },
+          })
+        }
+      >
+        <View style={styles.imageGrid}>
+          {previewImages.map((image: string, index: number) => (
+            <View key={index} style={styles.imageWrapper}>
+              <Image
+                source={{
+                  uri: image,
+                }}
+                style={styles.feedImage}
+              />
+
+              {index === 2 && images.length > 3 && (
+                <View style={styles.overlay}>
+                  <Text style={styles.overlayText}>+{images.length - 3}</Text>
                 </View>
-              ))
-            ) : (
-              <ThemedText type="default">Không có mục rác cho nhóm này.</ThemedText>
+              )}
+            </View>
+          ))}
+        </View>
+      </TouchableOpacity>
+    );
+  };
+  const handleLike = async (postId: string) => {
+    try {
+      const alreadyLiked = likedPosts.includes(postId);
+
+      if (alreadyLiked) return;
+
+      /* UI LIKE */
+      setLikedPosts([...likedPosts, postId]);
+
+      /* UPDATE COUNT LOCAL */
+      setPosts((prev: any) =>
+        prev.map((post: any) => {
+          if (post.id === postId) {
+            return {
+              ...post,
+
+              likes_count: (post.likes_count || 0) + 1,
+            };
+          }
+
+          return post;
+        }),
+      );
+
+      /* API */
+      await likeCollectionPost(postId);
+    } catch (err) {
+      console.log(err);
+    }
+  };
+
+  const handleComment = (item: any) => {
+    router.push({
+      pathname: "/collection_post_detail",
+
+      params: {
+        id: item.id,
+
+        postData: JSON.stringify(item),
+      },
+    });
+  };
+
+  const handleShare = async (item: any) => {
+    try {
+      /* UPDATE UI */
+      setPosts((prev: any) =>
+        prev.map((post: any) => {
+          if (post.id === item.id) {
+            return {
+              ...post,
+
+              shares_count: (post.shares_count || 0) + 1,
+            };
+          }
+
+          return post;
+        }),
+      );
+
+      /* API */
+      await shareCollectionPost(item.id);
+
+      Alert.alert("Chia sẻ", "Đã chia sẻ bài đăng");
+    } catch (err) {
+      console.log(err);
+    }
+  };
+  const parseImages = (images: any) => {
+    if (Array.isArray(images)) {
+      return images;
+    }
+
+    if (typeof images === "string") {
+      return images.replace(/[{}]/g, "").split(",");
+    }
+
+    return [];
+  };
+  const renderItem = ({ item }: any) => {
+    const liked = likedPosts.includes(item.id);
+
+    return (
+      <View style={styles.card}>
+        {/* USER */}
+        <View style={styles.userRow}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{item.full_name?.[0] || "U"}</Text>
+          </View>
+
+          <View style={styles.userInfo}>
+            <Text style={styles.userName}>
+              {item.full_name || "Người dùng"}
+            </Text>
+
+            <Text style={styles.postTime}>
+              {formatTimeAgo(Number(item.seconds_ago))}
+            </Text>
+          </View>
+        </View>
+
+        {/* CAPTION */}
+        {!!item.caption && <Text style={styles.caption}>{item.caption}</Text>}
+
+        {/* IMAGES */}
+        {renderImages(
+          Array.isArray(parseImages(item.images)) &&
+            parseImages(item.images).length > 0
+            ? parseImages(item.images)
+            : [item.image_url],
+          item,
+        )}
+
+        {/* INFO */}
+        <View style={styles.infoBox}>
+          <Text style={styles.title}>{item.title}</Text>
+
+          <View style={styles.metaRow}>
+            <Package size={16} color={COLORS.primary} />
+
+            <Text style={styles.metaText}>{item.waste_type}</Text>
+          </View>
+
+          <View style={styles.metaRow}>
+            <MapPin size={16} color={COLORS.textMuted} />
+
+            <Text style={styles.metaText}>{item.address}</Text>
+            {!!item.current_location_name && (
+              <View style={styles.metaRow}>
+                <MapPin size={16} color={COLORS.primary} />
+
+                <Text style={styles.metaText}>
+                  {item.current_location_name}
+                </Text>
+              </View>
             )}
           </View>
-        ))
-      )}
-    </ScrollView>
+
+          {!!item.start_date && (
+            <View style={styles.metaRow}>
+              <Clock3 size={16} color={COLORS.textMuted} />
+
+              <Text style={styles.metaText}>
+                {item.start_date} → {item.end_date}
+              </Text>
+            </View>
+          )}
+        </View>
+
+        {/* SOCIAL COUNT */}
+        <View style={styles.socialInfo}>
+          <Text style={styles.socialText}>❤️ {item.likes_count || 0}</Text>
+
+          <Text style={styles.socialText}>💬 {item.comments_count ?? 0}</Text>
+
+          <Text style={styles.socialText}>↗️ {item.shares_count || 0}</Text>
+        </View>
+
+        {/* ACTIONS */}
+        <View style={styles.actionRow}>
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={() => handleLike(item.id)}
+          >
+            <Heart
+              size={20}
+              color={liked ? "#FF3040" : COLORS.textDark}
+              fill={liked ? "#FF3040" : "transparent"}
+            />
+
+            <Text
+              style={[
+                styles.actionText,
+
+                liked && {
+                  color: "#FF3040",
+                },
+              ]}
+            >
+              Thích
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={() => handleComment(item)}
+          >
+            <MessageCircle size={20} color={COLORS.textDark} />
+
+            <Text style={styles.actionText}>Bình luận</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={() => handleShare(item)}
+          >
+            <Share2 size={20} color={COLORS.textDark} />
+
+            <Text style={styles.actionText}>Chia sẻ</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* ACCEPT */}
+        <TouchableOpacity
+          style={styles.acceptButton}
+          onPress={() => handleAccept(item)}
+        >
+          <Truck size={20} color="#FFF" />
+
+          <Text style={styles.acceptText}>Nhận thu gom</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      {/* HEADER */}
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>Cộng đồng thu gom</Text>
+
+        <Text style={styles.headerSubtitle}>
+          Kết nối người cần tái chế và người thu gom ♻️
+        </Text>
+      </View>
+
+      {/* POSTS */}
+      <FlatList
+        data={posts}
+        keyExtractor={(item: any) => item.id}
+        renderItem={renderItem}
+        contentContainerStyle={{
+          padding: 20,
+          gap: 22,
+          paddingBottom: 120,
+        }}
+        showsVerticalScrollIndicator={false}
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    padding: 20,
-    paddingBottom: 32,
+    flex: 1,
+    backgroundColor: COLORS.background,
   },
+
+  header: {
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 20,
+  },
+
+  headerTitle: {
+    fontSize: 30,
+    fontWeight: "800",
+    color: COLORS.textDark,
+    marginBottom: 6,
+  },
+
+  headerSubtitle: {
+    color: COLORS.textMuted,
+    lineHeight: 22,
+  },
+
+  card: {
+    backgroundColor: COLORS.cardBg,
+
+    borderRadius: 28,
+
+    paddingVertical: 18,
+
+    overflow: "hidden",
+  },
+
+  /* USER */
+  userRow: {
+    flexDirection: "row",
+
+    alignItems: "center",
+
+    paddingHorizontal: 18,
+
+    marginBottom: 16,
+  },
+
+  avatar: {
+    width: 52,
+
+    height: 52,
+
+    borderRadius: 26,
+
+    backgroundColor: COLORS.primary,
+
+    justifyContent: "center",
+
+    alignItems: "center",
+  },
+
+  avatarText: {
+    color: "#FFF",
+
+    fontWeight: "800",
+
+    fontSize: 18,
+  },
+
+  userInfo: {
+    marginLeft: 12,
+  },
+
+  userName: {
+    fontSize: 16,
+
+    fontWeight: "700",
+
+    color: COLORS.textDark,
+  },
+
+  postTime: {
+    color: COLORS.textMuted,
+
+    marginTop: 4,
+  },
+
+  /* CAPTION */
+  caption: {
+    paddingHorizontal: 18,
+
+    color: COLORS.textDark,
+
+    lineHeight: 24,
+
+    fontSize: 15,
+
+    marginBottom: 16,
+  },
+
+  /* IMAGES */
+  imageRow: {
+    flexDirection: "row",
+
+    gap: 12,
+  },
+
+  multiImage: {
+    width: 260,
+
+    height: 240,
+
+    borderRadius: 22,
+  },
+
+  /* INFO */
+  infoBox: {
+    paddingHorizontal: 18,
+
+    paddingTop: 18,
+  },
+
   title: {
+    fontSize: 20,
+
+    fontWeight: "800",
+
+    color: COLORS.textDark,
+
+    marginBottom: 10,
+  },
+
+  type: {
+    color: COLORS.primary,
+
+    fontWeight: "700",
+
     marginBottom: 8,
   },
-  subtitle: {
-    marginBottom: 20,
-    color: '#4A4A4A',
+
+  address: {
+    color: COLORS.textMuted,
+
+    marginBottom: 8,
+
+    lineHeight: 22,
   },
-  spinner: {
-    marginTop: 40,
+
+  meta: {
+    color: COLORS.textDark,
+
+    marginBottom: 6,
   },
-  errorText: {
-    marginTop: 20,
-    color: '#D32F2F',
+
+  /* ACTIONS */
+  actionRow: {
+    flexDirection: "row",
+
+    justifyContent: "space-around",
+
+    marginTop: 22,
+
+    borderTopWidth: 1,
+
+    borderBottomWidth: 1,
+
+    borderColor: COLORS.border,
+
+    paddingVertical: 14,
   },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    padding: 18,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 8,
-    elevation: 3,
+
+  actionText: {
+    color: COLORS.textDark,
+
+    fontWeight: "600",
   },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
+
+  /* ACCEPT */
+
+  acceptText: {
+    color: "#FFF",
+
+    fontWeight: "800",
+
+    fontSize: 16,
   },
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+  imageGrid: {
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    gap: 8,
   },
-  badge: {
-    fontSize: 12,
-    color: '#0A704F',
-    fontWeight: '700',
+
+  imageWrapper: {
+    position: "relative",
   },
-  categoryDescription: {
-    marginBottom: 12,
-    color: '#6B7280',
+
+  feedImage: {
+    width: 120,
+    height: 120,
+    borderRadius: 18,
   },
-  itemRow: {
-    marginBottom: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    backgroundColor: '#F3FDF7',
-    borderRadius: 14,
+
+  overlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+
+    backgroundColor: "rgba(0,0,0,0.45)",
+
+    justifyContent: "center",
+
+    alignItems: "center",
+
+    borderRadius: 18,
   },
-  itemName: {
-    fontSize: 15,
-    fontWeight: '600',
+
+  overlayText: {
+    color: "#FFF",
+
+    fontSize: 24,
+
+    fontWeight: "800",
   },
-  itemNote: {
-    marginTop: 4,
-    fontSize: 13,
-    color: '#4B5563',
+
+  metaRow: {
+    flexDirection: "row",
+
+    alignItems: "center",
+
+    marginBottom: 8,
+
+    gap: 8,
+  },
+
+  metaText: {
+    color: COLORS.textMuted,
+
+    flex: 1,
+
+    lineHeight: 22,
+  },
+
+  socialInfo: {
+    flexDirection: "row",
+
+    justifyContent: "space-between",
+
+    paddingHorizontal: 18,
+
+    marginTop: 18,
+  },
+
+  socialText: {
+    color: COLORS.textMuted,
+  },
+
+  actionButton: {
+    flexDirection: "row",
+
+    alignItems: "center",
+
+    gap: 6,
+  },
+
+  acceptButton: {
+    marginTop: 18,
+
+    marginHorizontal: 18,
+
+    backgroundColor: COLORS.primary,
+
+    paddingVertical: 18,
+
+    borderRadius: 18,
+
+    alignItems: "center",
+
+    justifyContent: "center",
+
+    flexDirection: "row",
+
+    gap: 10,
   },
 });
