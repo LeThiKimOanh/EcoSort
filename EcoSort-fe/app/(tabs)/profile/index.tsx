@@ -20,6 +20,7 @@ import {
   MENU_BY_ROLE,
   STATS_BY_ROLE,
 } from "@/constants/profile.mock";
+import { getCollectorSummary } from "@/services/collection_post.service";
 import UserAvatar from "@/components/UserAvatar";
 import { useProfileContext } from "@/contexts/profile-context";
 import { removeToken } from "@/utils/storage";
@@ -28,6 +29,11 @@ export default function ProfileScreen() {
   const router = useRouter();
   const tabBarHeight = useBottomTabBarHeight();
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+  const [collectorSummary, setCollectorSummary] = useState<{
+    totalAssigned: number;
+    totalCompleted: number;
+    ratingCount: number;
+  } | null>(null);
   const {
     profile,
     isDarkMode,
@@ -41,12 +47,40 @@ export default function ProfileScreen() {
   useFocusEffect(
     useCallback(() => {
       refreshUnreadCount();
-    }, [refreshUnreadCount])
+      if (profile.role === "collector" && profile.collectorStatus === "approved") {
+        getCollectorSummary()
+          .then((res) => {
+            setCollectorSummary(res?.data || null);
+          })
+          .catch(() => {
+            setCollectorSummary(null);
+          });
+      }
+    }, [profile.collectorStatus, profile.role, refreshUnreadCount])
   );
 
   const role = profile.role;
   const menuItems = MENU_BY_ROLE[role];
-  const stats = STATS_BY_ROLE[role];
+  const stats =
+    role === "collector" && collectorSummary
+      ? [
+          {
+            key: "received",
+            label: "Yêu cầu đã nhận",
+            value: String(collectorSummary.totalAssigned ?? 0),
+          },
+          {
+            key: "completed",
+            label: "Hoàn tất",
+            value: String(collectorSummary.totalCompleted ?? 0),
+          },
+          {
+            key: "rating",
+            label: "Đánh giá",
+            value: String(collectorSummary.ratingCount ?? 0),
+          },
+        ]
+      : STATS_BY_ROLE[role];
   const activities = ACTIVITY_BY_ROLE[role];
 
   const statusLabel = useMemo(() => {
@@ -133,6 +167,14 @@ export default function ProfileScreen() {
               onPress={() => {
                 if (activity.key === "collector-request") {
                   router.push("/collector-register");
+                  return;
+                }
+                if (activity.key === "collector-transactions") {
+                  router.push("/user_accept");
+                  return;
+                }
+                if (activity.key === "pickup-my-posts") {
+                  router.push("/my_pickup_posts");
                 }
               }}
             >
@@ -174,6 +216,10 @@ export default function ProfileScreen() {
                 }
                 if (item.key === "notification") {
                   router.push("/notifications");
+                  return;
+                }
+                if (item.key === "pickup") {
+                  router.push("/user_accept");
                   return;
                 }
                 if (isLogout) {

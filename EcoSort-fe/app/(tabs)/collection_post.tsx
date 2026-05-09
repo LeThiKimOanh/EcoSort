@@ -7,7 +7,6 @@ import {
   StyleSheet,
   Image,
   TouchableOpacity,
-  ScrollView,
   Alert,
 } from "react-native";
 
@@ -29,12 +28,40 @@ import {
   getCollectionPosts,
   likeCollectionPost,
   shareCollectionPost,
+  createCollectionOffer,
 } from "../../services/collection_post.service";
 
 import COLORS from "../../constants/colors";
+import { useProfileContext } from "@/contexts/profile-context";
+
+const STATUS_LABEL: Record<string, string> = {
+  OPEN: "Đơn đang mở",
+  PENDING_USER_CONFIRM: "Đang chờ người dân xác nhận",
+  ASSIGNED: "Đơn đã được chấp nhận",
+  COMPLETED: "Giao dịch đã hoàn tất",
+  CANCELLED: "Đơn đã hủy",
+};
+
+const statusColor = (status?: string) => {
+  switch (status) {
+    case "OPEN":
+      return { bg: "#DCFCE7", text: "#166534" };
+    case "PENDING_USER_CONFIRM":
+      return { bg: "#FEF3C7", text: "#92400E" };
+    case "ASSIGNED":
+      return { bg: "#DBEAFE", text: "#1D4ED8" };
+    case "COMPLETED":
+      return { bg: "#D1FAE5", text: "#047857" };
+    case "CANCELLED":
+      return { bg: "#FEE2E2", text: "#B91C1C" };
+    default:
+      return { bg: "#E5E7EB", text: "#374151" };
+  }
+};
 
 export default function CollectionPostsScreen() {
   const router = useRouter();
+  const { profile } = useProfileContext();
 
   const [posts, setPosts] = useState([]);
   const [likedPosts, setLikedPosts] = useState<string[]>([]);
@@ -69,16 +96,18 @@ export default function CollectionPostsScreen() {
 
     return "Vừa xong";
   };
-  const handleAccept = (item: any) => {
-    router.push({
-      pathname: "/user_accept",
+  const isApprovedCollector =
+    profile.role === "collector" && profile.collectorStatus === "approved";
+  const canSendOffer = isApprovedCollector;
 
-      params: {
-        postId: item.id,
-
-        postData: JSON.stringify(item),
-      },
-    });
+  const handleAccept = async (item: any) => {
+    try {
+      await createCollectionOffer(item.id);
+      Alert.alert("Thành công", "Đã gửi yêu cầu nhận đơn tới người dân.");
+      fetchPosts();
+    } catch (err: any) {
+      Alert.alert("Lỗi", err?.response?.data?.message || "Không gửi được yêu cầu nhận đơn");
+    }
   };
 
   const renderImages = (images: string[], item: any) => {
@@ -246,6 +275,25 @@ export default function CollectionPostsScreen() {
 
         {/* INFO */}
         <View style={styles.infoBox}>
+          <View
+            style={[
+              styles.statusBadge,
+              {
+                backgroundColor: statusColor(item.status).bg,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.statusBadgeText,
+                {
+                  color: statusColor(item.status).text,
+                },
+              ]}
+            >
+              {STATUS_LABEL[item.status] || "Trạng thái không xác định"}
+            </Text>
+          </View>
           <Text style={styles.title}>{item.title}</Text>
 
           <View style={styles.metaRow}>
@@ -334,14 +382,16 @@ export default function CollectionPostsScreen() {
         </View>
 
         {/* ACCEPT */}
-        <TouchableOpacity
-          style={styles.acceptButton}
-          onPress={() => handleAccept(item)}
-        >
-          <Truck size={20} color="#FFF" />
+        {canSendOffer && item.status === "OPEN" ? (
+          <TouchableOpacity
+            style={styles.acceptButton}
+            onPress={() => handleAccept(item)}
+          >
+            <Truck size={20} color="#FFF" />
 
-          <Text style={styles.acceptText}>Nhận thu gom</Text>
-        </TouchableOpacity>
+            <Text style={styles.acceptText}>Gửi yêu cầu nhận thu gom</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     );
   };
@@ -355,6 +405,11 @@ export default function CollectionPostsScreen() {
         <Text style={styles.headerSubtitle}>
           Kết nối người cần tái chế và người thu gom ♻️
         </Text>
+        {isApprovedCollector ? (
+          <Text style={styles.collectorHint}>
+            Chỉ có thể gửi yêu cầu ở các bài có trạng thái "Đơn đang mở".
+          </Text>
+        ) : null}
       </View>
 
       {/* POSTS */}
@@ -395,6 +450,12 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     color: COLORS.textMuted,
     lineHeight: 22,
+  },
+  collectorHint: {
+    marginTop: 12,
+    color: "#64748B",
+    fontSize: 12,
+    fontWeight: "500",
   },
 
   card: {
@@ -491,6 +552,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
 
     paddingTop: 18,
+  },
+  statusBadge: {
+    alignSelf: "flex-start",
+    borderRadius: 999,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    marginBottom: 10,
+  },
+  statusBadgeText: {
+    fontSize: 11,
+    fontWeight: "700",
   },
 
   title: {

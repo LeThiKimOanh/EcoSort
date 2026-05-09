@@ -145,6 +145,9 @@ ${place.city || ""}
       }
 
       setLoading(true);
+      const normalizedStartDate = startDate?.trim() ? startDate : null;
+      const normalizedEndDate = endDate?.trim() ? endDate : null;
+      const normalizedDescription = description?.trim() ? description : null;
 
       const payload = {
         scanId: Number(params.scanId),
@@ -153,7 +156,7 @@ ${place.city || ""}
 
         caption,
 
-        description,
+        description: normalizedDescription,
 
         wasteType,
 
@@ -171,9 +174,9 @@ ${place.city || ""}
 
         longitude,
 
-        startDate,
+        startDate: normalizedStartDate,
 
-        endDate,
+        endDate: normalizedEndDate,
 
         contactPhone,
 
@@ -189,8 +192,8 @@ ${place.city || ""}
       router.replace("/collection_post");
     } catch (err: any) {
       console.log("CREATE POST ERROR:", err?.response?.data || err.message);
-
-      Alert.alert("Lỗi", "Không thể tạo bài đăng");
+      const message = err?.response?.data?.message || "Không thể tạo bài đăng";
+      Alert.alert("Lỗi", message);
     } finally {
       setLoading(false);
     }
