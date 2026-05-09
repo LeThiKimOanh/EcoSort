@@ -1,8 +1,9 @@
-CREATE TABLE public.waste_actions (
+CREATE TABLE IF NOT EXISTS public.waste_actions (
     id SERIAL PRIMARY KEY,
+
     scan_id INTEGER NOT NULL,
-    user_id INTEGER,
-    
+    user_id UUID,
+
     action_type VARCHAR(20) NOT NULL,
     -- BINNED | POSTED | COLLECTED
 
@@ -14,8 +15,11 @@ CREATE TABLE public.waste_actions (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT fk_scan
-        FOREIGN KEY (scan_id)
-        REFERENCES public.scan_history(id)
-        ON DELETE CASCADE
+    CONSTRAINT fk_scan FOREIGN KEY (scan_id)
+        REFERENCES public.scan_history (id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_waste_actions_user FOREIGN KEY (user_id)
+        REFERENCES public.users (id)
+        ON DELETE SET NULL
 );

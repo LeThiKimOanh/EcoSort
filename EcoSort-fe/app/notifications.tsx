@@ -38,6 +38,54 @@ export default function NotificationsScreen() {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [itemSheet, setItemSheet] = useState<NotificationItem | null>(null);
 
+  const handleMetadataNavigation = (item: NotificationItem) => {
+    const metadata =
+      item.metadata && typeof item.metadata === "object"
+        ? (item.metadata as Record<string, unknown>)
+        : null;
+    const action = typeof metadata?.action === "string" ? metadata.action : "";
+
+    if (action === "view_offer" && metadata?.offerId) {
+      router.push({
+        pathname: "/offer_review",
+        params: { offerId: String(metadata.offerId) },
+      });
+      return;
+    }
+
+    if (action === "view_assigned_post") {
+      router.push({
+        pathname: "/user_accept",
+        params: {
+          postId: metadata?.postId ? String(metadata.postId) : "",
+        },
+      });
+      return;
+    }
+
+    if (action === "view_owner_transactions") {
+      router.push({
+        pathname: "/my_pickup_posts",
+        params: {
+          postId: metadata?.postId ? String(metadata.postId) : "",
+        },
+      });
+    }
+  };
+
+  const hasViewAction = (item: NotificationItem) => {
+    const metadata =
+      item.metadata && typeof item.metadata === "object"
+        ? (item.metadata as Record<string, unknown>)
+        : null;
+    const action = typeof metadata?.action === "string" ? metadata.action : "";
+    return (
+      action === "view_offer" ||
+      action === "view_assigned_post" ||
+      action === "view_owner_transactions"
+    );
+  };
+
   const load = useCallback(async () => {
     try {
       const data = await fetchNotifications({ limit: 50 });
@@ -98,6 +146,7 @@ export default function NotificationsScreen() {
         /* ignore */
       }
     }
+    handleMetadataNavigation(item);
   };
 
   const onMarkAllReadFromMenu = async () => {
@@ -303,6 +352,11 @@ export default function NotificationsScreen() {
                     <Text style={styles.rowBody} numberOfLines={3}>
                       {item.body}
                     </Text>
+                  ) : null}
+                  {hasViewAction(item) ? (
+                    <Pressable style={styles.viewBtn} onPress={() => onPressRow(item)}>
+                      <Text style={styles.viewBtnText}>Xem</Text>
+                    </Pressable>
                   ) : null}
                   <Text style={styles.rowTime}>
                     {new Date(item.createdAt).toLocaleString("vi-VN")}
@@ -568,6 +622,19 @@ const styles = StyleSheet.create({
     marginTop: 6,
     fontSize: 11,
     color: "#94A3B8",
+  },
+  viewBtn: {
+    marginTop: 8,
+    alignSelf: "flex-start",
+    borderRadius: 999,
+    paddingVertical: 5,
+    paddingHorizontal: 12,
+    backgroundColor: "#0A704F",
+  },
+  viewBtnText: {
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "700",
   },
   menuModalRoot: {
     flex: 1,

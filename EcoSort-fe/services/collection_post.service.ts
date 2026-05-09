@@ -75,3 +75,67 @@ export const shareCollectionPost = async (id: string) => {
 
   return res.data;
 };
+
+export const createCollectionOffer = async (postId: string, message?: string) => {
+  const res = await api.post(`/collection-posts/${postId}/offers`, {
+    message: message ?? "",
+  });
+  return res.data;
+};
+
+export const getPostOffersForOwner = async (postId: string) => {
+  const res = await api.get(`/collection-posts/${postId}/offers`);
+  return res.data;
+};
+
+export const getOfferDetailForOwner = async (offerId: string) => {
+  const res = await api.get(`/collection-posts/offers/${offerId}`);
+  return res.data;
+};
+
+export const acceptCollectionOffer = async (offerId: string, payload?: {
+  contactPhone?: string;
+  paymentMethod?: string;
+}) => {
+  const res = await api.post(`/collection-posts/offers/${offerId}/accept`, payload ?? {});
+  return res.data;
+};
+
+export const cancelMyCollectionPost = async (postId: string, reason?: string) => {
+  const res = await api.post(`/collection-posts/${postId}/cancel`, {
+    reason: reason ?? "",
+  });
+  return res.data;
+};
+
+export const getCollectorAssignedPosts = async () => {
+  const res = await api.get("/collection-posts/collector/assigned");
+  return res.data;
+};
+
+export const getCollectorHistory = async (status?: string) => {
+  const res = await api.get("/collection-posts/collector/history", {
+    params: status ? { status } : undefined,
+  });
+  return res.data;
+};
+
+export const getCollectorSummary = async () => {
+  const res = await api.get("/collection-posts/collector/summary");
+  return res.data;
+};
+
+export const collectorCompletePost = async (postId: string) => {
+  const res = await api.post(`/collection-posts/${postId}/collector-complete`);
+  return res.data;
+};
+
+export const getOwnerTransactions = async () => {
+  const res = await api.get("/collection-posts/me/transactions");
+  return res.data;
+};
+
+export const ownerConfirmCompleted = async (postId: string) => {
+  const res = await api.post(`/collection-posts/${postId}/confirm-complete`);
+  return res.data;
+};
