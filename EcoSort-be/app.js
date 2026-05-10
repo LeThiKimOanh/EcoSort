@@ -18,6 +18,8 @@ const uploadRoutes = require("./src/routes/upload.routes");
 const collectorRoutes = require("./src/routes/collector.routes");
 const adminRoutes = require("./src/routes/admin.routes");
 const adminAuthRoutes = require("./src/routes/admin_auth.routes");
+const homeRoutes = require("./src/routes/home.routes");
+const adminCollectionPostRoutes = require("./src/routes/adminCollectionPost.routes");
 
 const app = express();
 
@@ -55,5 +57,7 @@ app.use("/api/upload", uploadRoutes);
 app.use("/api/collector", collectorRoutes);
 app.use("/api/admin-auth", adminAuthRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/home", homeRoutes);
+app.use("/api/admin/collection-posts", adminCollectionPostRoutes);
 
 module.exports = app;

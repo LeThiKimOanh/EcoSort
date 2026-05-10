@@ -1,180 +1,163 @@
-from pathlib import Path
-
 from flask import Flask, request, jsonify
 from ultralytics import YOLO
 
-import tensorflow as tf
-import numpy as np
 from PIL import Image
-import cv2
+import numpy as np
 
 app = Flask(__name__)
 
 # =========================
 # LOAD YOLO MODEL
 # =========================
-yolo_model = YOLO(
-    "D:/DO AN/DACN3/EcoSort/Model_train/best.pt"
+model = YOLO(
+    "D:/DO AN/DACN3/EcoSort/Model_train/best1.pt"
 )
 
 # =========================
-# LOAD TFLITE MODEL
+# CLASS INFO
 # =========================
-interpreter = tf.lite.Interpreter(
-    model_path="D:/DO AN/DACN3/EcoSort/Model_train/model.tflite"
-)
+CLASS_INFO = {
+    "plastic": {
+        "category": "plastic",
+        "item_name": "Plastic"
+    },
 
+    "metal": {
+        "category": "metal",
+        "item_name": "Metal"
+    },
 
-interpreter.allocate_tensors()
+    "paper": {
+        "category": "paper",
+        "item_name": "Paper"
+    },
 
-input_details = interpreter.get_input_details()
-output_details = interpreter.get_output_details()
+    "glass": {
+        "category": "glass",
+        "item_name": "Glass"
+    },
 
-# =========================
-# CLASS NAMES
-# =========================
-class_names = [
-    'cardboard',
-    'glass',
-    'metal',
-    'paper',
-    'plastic',
-    'trash'
-]
-
-# =========================
-# MAP CATEGORY
-# =========================
-CLASS_TO_CATEGORY = {
-    "plastic": "plastic",
-    "metal": "metal",
-    "paper": "paper",
-    "cardboard": "paper",
-    "glass": "glass",
-    "trash": "other"
+    "other": {
+        "category": "other",
+        "item_name": "Other Waste"
+    }
 }
 
 # =========================
-# MAP ITEM
+# HEALTH CHECK
 # =========================
-CLASS_TO_ITEM = {
-    "plastic": "plastic bottle",
-    "metal": "drink can",
-    "paper": "paper",
-    "cardboard": "cardboard",
-    "glass": "glass bottle",
-    "trash": "mixed trash"
-}
+@app.route("/health", methods=["GET"])
+def health():
+    return jsonify({
+        "status": "ok",
+        "message": "EcoSort API running"
+    })
 
 # =========================
-# PREDICT API
+# HOME
+# =========================
+@app.route("/", methods=["GET"])
+def home():
+    return jsonify({
+        "message": "EcoSort Waste Detection API"
+    })
+
+# =========================
+# PREDICT
 # =========================
 @app.route("/predict", methods=["POST"])
 def predict():
 
-    if "file" not in request.files:
+    try:
+
+        if "file" not in request.files:
+            return jsonify({
+                "success": False,
+                "error": "No file uploaded"
+            }), 400
+
+        file = request.files["file"]
+
+        # =====================
+        # READ IMAGE
+        # =====================
+        image = Image.open(file.stream).convert("RGB")
+
+        image_np = np.array(image)
+
+        # =====================
+        # YOLO INFERENCE
+        # =====================
+        results = model(image_np)
+
+        detections = []
+
+        result = results[0]
+
+        # =====================
+        # LOOP DETECTIONS
+        # =====================
+        for box in result.boxes:
+
+            # BBOX
+            x1, y1, x2, y2 = map(
+                int,
+                box.xyxy[0]
+            )
+
+            # CONFIDENCE
+            confidence = float(box.conf[0])
+
+            # CLASS ID
+            class_id = int(box.cls[0])
+
+            # CLASS NAME
+            prediction = result.names[class_id]
+
+            # CATEGORY INFO
+            info = CLASS_INFO.get(
+                prediction,
+                {
+                    "category": "other",
+                    "item_name": prediction
+                }
+            )
+
+            detections.append({
+                "bbox": [x1, y1, x2, y2],
+
+                "prediction": prediction,
+
+                "category": info["category"],
+
+                "item_name": info["item_name"],
+
+                "confidence": round(confidence, 4)
+            })
+
+        # =====================
+        # RESPONSE
+        # =====================
         return jsonify({
-            "error": "No file uploaded"
-        }), 400
+            "success": True,
 
+            "count": len(detections),
 
-    file = request.files["file"]
-
-    # =====================
-    # READ IMAGE
-    # =====================
-    image = Image.open(file.stream).convert("RGB")
-
-    image_np = np.array(image)
-
-    # =====================
-    # YOLO DETECT
-    # =====================
-    results = yolo_model(image_np)
-
-
-    detections = []
-
-
-    # =====================
-    # LOOP BBOX
-    # =====================
-    for box in results[0].boxes:
-
-        x1, y1, x2, y2 = map(
-            int,
-            box.xyxy[0]
-        )
-
-        # crop object
-        crop = image_np[y1:y2, x1:x2]
-
-        if crop.size == 0:
-            continue
-
-        # =================
-        # TFLITE PREPROCESS
-        # =================
-        crop_pil = Image.fromarray(crop)
-
-        crop_pil = crop_pil.resize((224, 224))
-
-        img_array = np.array(crop_pil)
-
-        img_array = img_array / 255.0
-
-        img_array = np.expand_dims(
-            img_array,
-            axis=0
-        ).astype(np.float32)
-
-        # =================
-        # RUN TFLITE
-        # =================
-        interpreter.set_tensor(
-            input_details[0]["index"],
-            img_array
-        )
-
-        interpreter.invoke()
-
-        pred = interpreter.get_tensor(
-            output_details[0]["index"]
-        )[0]
-
-        pred_index = int(np.argmax(pred))
-
-        pred_class = class_names[pred_index]
-
-        confidence = float(np.max(pred))
-
-        # =================
-        # MAP RESULT
-        # =================
-        category = CLASS_TO_CATEGORY[pred_class]
-
-        item_name = CLASS_TO_ITEM[pred_class]
-
-        detections.append({
-            "bbox": [x1, y1, x2, y2],
-            "prediction": pred_class,
-            "category": category,
-            "item_name": item_name,
-            "confidence": round(confidence, 4)
+            "detections": detections
         })
 
-    # =====================
-    # RESPONSE
-    # =====================
-    return jsonify({
-        "count": len(detections),
-        "detections": detections
-    })
+    except Exception as e:
+
+        return jsonify({
+            "success": False,
+            "error": str(e)
+        }), 500
 
 # =========================
 # RUN SERVER
 # =========================
 if __name__ == "__main__":
+
     app.run(
         host="0.0.0.0",
         port=5000,

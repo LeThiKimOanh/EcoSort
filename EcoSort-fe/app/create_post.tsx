@@ -38,6 +38,7 @@ import DescriptionSection from "../components/post/DescriptionSection";
 import GreenImpactCard from "../components/post/GreenImpactCard";
 
 import SubmitPostButton from "../components/post/SubmitPostButton";
+import { uploadImage } from "../services/upload.service";
 
 export default function CreatePostScreen() {
   const router = useRouter();
@@ -78,6 +79,9 @@ export default function CreatePostScreen() {
   const [contactPhone, setContactPhone] = useState("");
 
   const [description, setDescription] = useState(itemData?.action || "");
+  const [title, setTitle] = useState(
+    itemData?.name ? `Cần thu gom ${itemData.name}` : "",
+  );
 
   useEffect(() => {
     getCurrentLocation();
@@ -146,14 +150,30 @@ ${place.city || ""}
 
       setLoading(true);
 
+      /* UPLOAD ALL IMAGES */
+      const uploadedImages = await Promise.all(
+        images.map(async (img) => {
+          /* already uploaded */
+          if (img.startsWith("http")) {
+            return img;
+          }
+
+          return await uploadImage(img);
+        }),
+      );
+
+      console.log("UPLOADED IMAGES:", uploadedImages);
+
       const payload = {
         scanId: Number(params.scanId),
 
-        title: `Cần thu gom ${itemData?.name || ""}`,
+        title: itemData?.name
+          ? `Cần thu gom ${itemData.name?.toUpperCase()}`
+          : `Bài đăng thu gom ${itemData.name?.toUpperCase()}`,
 
         caption,
 
-        description,
+        description: description || "Không có mô tả",
 
         wasteType,
 
@@ -161,9 +181,9 @@ ${place.city || ""}
 
         quantityUnit: unit,
 
-        images,
+        images: uploadedImages,
 
-        imageUrl: images?.[0] || "",
+        imageUrl: uploadedImages?.[0] || "",
 
         address,
 

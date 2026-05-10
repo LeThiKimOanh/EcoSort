@@ -35,26 +35,62 @@ export const PROFILE_MOCK: Record<UserRole, ProfileData> = {
 
 export const MENU_BY_ROLE: Record<UserRole, ProfileMenuItem[]> = {
   user: [
-    { key: "edit", label: "Chỉnh sửa hồ sơ", icon: "create-outline", action: "view" },
+    {
+      key: "edit",
+      label: "Chỉnh sửa hồ sơ",
+      icon: "create-outline",
+      action: "view",
+    },
     {
       key: "notification",
       label: "Thông báo",
       icon: "notifications-outline",
       action: "view",
     },
-    { key: "darkmode", label: "Chế độ tối", icon: "moon-outline", action: "toggle" },
-    { key: "logout", label: "Đăng xuất", icon: "log-out-outline", action: "logout" },
+    {
+      key: "darkmode",
+      label: "Chế độ tối",
+      icon: "moon-outline",
+      action: "toggle",
+    },
+    {
+      key: "logout",
+      label: "Đăng xuất",
+      icon: "log-out-outline",
+      action: "logout",
+    },
   ],
   collector: [
-    { key: "edit", label: "Chỉnh sửa hồ sơ", icon: "create-outline", action: "view" },
+    {
+      key: "edit",
+      label: "Chỉnh sửa hồ sơ",
+      icon: "create-outline",
+      action: "view",
+    },
     {
       key: "pickup",
       label: "Yêu cầu thu gom",
       icon: "archive-outline",
       action: "view",
     },
-    { key: "darkmode", label: "Chế độ tối", icon: "moon-outline", action: "toggle" },
-    { key: "logout", label: "Đăng xuất", icon: "log-out-outline", action: "logout" },
+    {
+      key: "darkmode",
+      label: "Chế độ tối",
+      icon: "moon-outline",
+      action: "toggle",
+    },
+    {
+      key: "logout",
+      label: "Đăng xuất",
+      icon: "log-out-outline",
+      action: "logout",
+    },
+    {
+      key: "post-history",
+      label: "Lịch sử bài đăng",
+      icon: "time-outline",
+      action: "view",
+    },
   ],
 };
 
@@ -85,6 +121,7 @@ export const ACTIVITY_BY_ROLE: Record<UserRole, ProfileActivityItem[]> = {
       subtitle: "Theo dõi trạng thái chờ nhận, đang thu gom, đã hoàn tất.",
       icon: "newspaper-outline",
     },
+
     {
       key: "collector-request",
       title: "Đăng ký trở thành người thu gom",

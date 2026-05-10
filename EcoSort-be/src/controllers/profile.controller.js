@@ -2,6 +2,7 @@ const path = require("path");
 const multer = require("multer");
 
 const profileService = require("../services/profile.service");
+const profileModel = require("../models/profile.model");
 
 /** URL gốc để ghép /uploads/... — ưu tiên env; nếu không có thì lấy từ Host của request (đúng trên điện thoại/LAN). */
 const publicBaseUrl = (req) => {
@@ -142,7 +143,22 @@ const handleAvatarUpload = (req, res, next) => {
     next();
   });
 };
+const getStats = async (req, res) => {
+  try {
+    const stats = await profileModel.getStats(req.user.id);
 
+    res.json({
+      success: true,
+      data: stats,
+    });
+  } catch (err) {
+    console.error("GET PROFILE STATS ERROR:", err);
+
+    res.status(500).json({
+      message: err.message,
+    });
+  }
+};
 module.exports = {
   getMe,
   patchMe,
@@ -151,4 +167,5 @@ module.exports = {
   requestPhoneChange,
   verifyContactChange,
   handleAvatarUpload,
+  getStats,
 };

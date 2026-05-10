@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 
 import {
   View,
@@ -19,6 +20,7 @@ import {
   Clock3,
   Package,
   Truck,
+  Plus,
 } from "lucide-react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -39,9 +41,11 @@ export default function CollectionPostsScreen() {
   const [posts, setPosts] = useState([]);
   const [likedPosts, setLikedPosts] = useState<string[]>([]);
 
-  useEffect(() => {
-    fetchPosts();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      fetchPosts();
+    }, []),
+  );
 
   const fetchPosts = async () => {
     try {
@@ -81,6 +85,32 @@ export default function CollectionPostsScreen() {
     });
   };
 
+  const normalizeImages = (images: any, imageUrl?: string) => {
+    let parsed: string[] = [];
+
+    /* ARRAY */
+    if (Array.isArray(images)) {
+      parsed = images;
+    } else if (typeof images === "string") {
+      /* STRING */
+      try {
+        parsed = JSON.parse(images);
+      } catch {
+        parsed = images.replace(/[{}]/g, "").split(",");
+      }
+    }
+
+    parsed = parsed.filter(
+      (img) =>
+        typeof img === "string" && img.trim() !== "" && img.startsWith("http"),
+    );
+
+    if (parsed.length === 0 && imageUrl) {
+      parsed = [imageUrl];
+    }
+
+    return parsed;
+  };
   const renderImages = (images: string[], item: any) => {
     if (!images?.length) return null;
 
@@ -99,12 +129,7 @@ export default function CollectionPostsScreen() {
               postData: JSON.stringify({
                 ...item,
 
-                images:
-                  Array.isArray(item.images) && item.images.length > 0
-                    ? item.images
-                    : item.images
-                      ? item.images.replace(/[{}]/g, "").split(",")
-                      : [item.image_url],
+                images: normalizeImages(item.images, item.image_url),
               }),
             },
           })
@@ -199,17 +224,7 @@ export default function CollectionPostsScreen() {
       console.log(err);
     }
   };
-  const parseImages = (images: any) => {
-    if (Array.isArray(images)) {
-      return images;
-    }
 
-    if (typeof images === "string") {
-      return images.replace(/[{}]/g, "").split(",");
-    }
-
-    return [];
-  };
   const renderItem = ({ item }: any) => {
     const liked = likedPosts.includes(item.id);
 
@@ -236,13 +251,7 @@ export default function CollectionPostsScreen() {
         {!!item.caption && <Text style={styles.caption}>{item.caption}</Text>}
 
         {/* IMAGES */}
-        {renderImages(
-          Array.isArray(parseImages(item.images)) &&
-            parseImages(item.images).length > 0
-            ? parseImages(item.images)
-            : [item.image_url],
-          item,
-        )}
+        {renderImages(normalizeImages(item.images, item.image_url), item)}
 
         {/* INFO */}
         <View style={styles.infoBox}>
@@ -369,6 +378,16 @@ export default function CollectionPostsScreen() {
         }}
         showsVerticalScrollIndicator={false}
       />
+      {/* CREATE POST FAB */}
+      <TouchableOpacity
+        style={styles.fab}
+        activeOpacity={0.9}
+        onPress={() => router.push("/create_post")}
+      >
+        <Plus size={26} color="#FFF" />
+
+        <Text style={styles.fabText}>Tạo bài đăng</Text>
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
@@ -655,5 +674,47 @@ const styles = StyleSheet.create({
     flexDirection: "row",
 
     gap: 10,
+  },
+  fab: {
+    position: "absolute",
+
+    right: 20,
+
+    bottom: 100,
+
+    backgroundColor: COLORS.primary,
+
+    flexDirection: "row",
+
+    alignItems: "center",
+
+    paddingHorizontal: 18,
+
+    paddingVertical: 16,
+
+    borderRadius: 999,
+
+    gap: 10,
+
+    shadowColor: "#000",
+
+    shadowOpacity: 0.18,
+
+    shadowRadius: 10,
+
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+
+    elevation: 8,
+  },
+
+  fabText: {
+    color: "#FFF",
+
+    fontWeight: "800",
+
+    fontSize: 15,
   },
 });

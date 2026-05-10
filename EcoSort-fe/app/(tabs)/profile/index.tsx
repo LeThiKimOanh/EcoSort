@@ -15,19 +15,35 @@ import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 
-import {
-  ACTIVITY_BY_ROLE,
-  MENU_BY_ROLE,
-  STATS_BY_ROLE,
-} from "@/constants/profile.mock";
+import { ACTIVITY_BY_ROLE, MENU_BY_ROLE } from "@/constants/profile.mock";
 import UserAvatar from "@/components/UserAvatar";
 import { useProfileContext } from "@/contexts/profile-context";
 import { removeToken } from "@/utils/storage";
+import { getMyStats } from "@/services/profile.service";
 
 export default function ProfileScreen() {
   const router = useRouter();
   const tabBarHeight = useBottomTabBarHeight();
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+  const [stats, setStats] = useState([
+    {
+      key: "ai-scans",
+      label: "Lần phân loại AI",
+      value: "0",
+    },
+
+    {
+      key: "green-score",
+      label: "Điểm xanh",
+      value: "0",
+    },
+
+    {
+      key: "pickup-posts",
+      label: "Bài đăng thu gom",
+      value: "0",
+    },
+  ]);
   const {
     profile,
     isDarkMode,
@@ -37,16 +53,50 @@ export default function ProfileScreen() {
     unreadNotificationCount,
     refreshUnreadCount,
   } = useProfileContext();
+  const loadStats = async () => {
+    try {
+      const res = await getMyStats();
 
+      console.log("STATS:", res);
+
+      const data = res?.data || res;
+
+      setStats([
+        {
+          key: "ai-scans",
+          label: "Lần phân loại AI",
+          value: String(data.ai_scans || 0),
+        },
+
+        {
+          key: "green-score",
+          label: "Điểm xanh",
+          value: String(data.green_score || 0),
+        },
+
+        {
+          key: "pickup-posts",
+          label: "Bài đăng thu gom",
+          value: String(data.pickup_posts || 0),
+        },
+      ]);
+    } catch (err) {
+      console.log(err);
+    }
+  };
   useFocusEffect(
     useCallback(() => {
       refreshUnreadCount();
-    }, [refreshUnreadCount])
+    }, [refreshUnreadCount]),
   );
-
+  useFocusEffect(
+    useCallback(() => {
+      loadStats();
+    }, []),
+  );
   const role = profile.role;
   const menuItems = MENU_BY_ROLE[role];
-  const stats = STATS_BY_ROLE[role];
+
   const activities = ACTIVITY_BY_ROLE[role];
 
   const statusLabel = useMemo(() => {
@@ -156,8 +206,8 @@ export default function ProfileScreen() {
           const isLogout = item.action === "logout";
           const isToggle = item.action === "toggle";
           const isNotification = item.key === "notification";
-          const notifyHighlight =
-            isNotification && unreadNotificationCount > 0;
+          const notifyHighlight = isNotification && unreadNotificationCount > 0;
+
           return (
             <Pressable
               key={item.key}
@@ -168,14 +218,22 @@ export default function ProfileScreen() {
               ]}
               onPress={() => {
                 if (isToggle) return;
+
+                if (item.key === "post-history") {
+                  router.push("/(tabs)/profile/post_history");
+                  return;
+                }
+
                 if (item.key === "edit") {
                   router.push("/(tabs)/profile/edit");
                   return;
                 }
+
                 if (item.key === "notification") {
                   router.push("/notifications");
                   return;
                 }
+
                 if (isLogout) {
                   setIsLogoutModalOpen(true);
                 }

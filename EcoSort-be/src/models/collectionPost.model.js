@@ -1,5 +1,38 @@
 const pool = require("../config/db");
 
+const normalizeImages = (images, imageUrl) => {
+  let parsed = [];
+
+  /* PostgreSQL ARRAY */
+  if (Array.isArray(images)) {
+    parsed = images;
+  } else if (typeof images === "string") {
+    /* STRING */
+    try {
+      /* JSON STRING */
+      parsed = JSON.parse(images);
+    } catch {
+      /* PG ARRAY STRING */
+      parsed = images.replace(/[{}]/g, "").split(",");
+    }
+  }
+
+  /* FILTER INVALID */
+  parsed = parsed.filter(
+    (img) =>
+      typeof img === "string" &&
+      img.trim() !== "" &&
+      img !== "null" &&
+      img.startsWith("http"),
+  );
+
+  /* FALLBACK */
+  if (parsed.length === 0 && imageUrl) {
+    parsed = [imageUrl];
+  }
+
+  return parsed;
+};
 /* =========================
    CREATE POST
 ========================= */
@@ -27,6 +60,18 @@ const createPost = async (data) => {
     contactPhone,
     ecoPoints,
   } = data;
+  const finalImages = Array.isArray(images)
+    ? images.filter(
+        (img) =>
+          typeof img === "string" &&
+          img.trim() !== "" &&
+          img.startsWith("http"),
+      )
+    : [];
+
+  if (finalImages.length === 0 && imageUrl) {
+    finalImages.push(imageUrl);
+  }
 
   const result = await pool.query(
     `
@@ -51,14 +96,16 @@ const createPost = async (data) => {
         pickup_time_from,
         pickup_time_to,
         contact_phone,
-        eco_points
+        eco_points,
+       approval_status,
+       collection_status
       )
       VALUES (
         $1,$2,$3,$4,$5,
         $6,$7,$8,$9,$10,
         $11,$12,$13,$14,$15,
         $16,$17,$18,$19,$20,
-        $21
+        $21,$22,$23
       )
       RETURNING *
       `,
@@ -71,8 +118,8 @@ const createPost = async (data) => {
       wasteType,
       quantityValue,
       quantityUnit,
-      imageUrl,
-      images,
+      finalImages?.[0] || null,
+      finalImages,
       address,
       currentLocationName,
       latitude,
@@ -84,6 +131,10 @@ const createPost = async (data) => {
       pickupTimeTo,
       contactPhone,
       ecoPoints,
+
+      "PENDING",
+
+      "WAITING_COLLECTOR",
     ],
   );
 
@@ -109,14 +160,21 @@ const getAllPosts = async () => {
         ) AS seconds_ago
 
       FROM collection_posts cp
+      
 
       JOIN users u
         ON cp.user_id = u.id
 
+      WHERE cp.approval_status = 'APPROVED'
       ORDER BY cp.created_at DESC
+    
     `);
 
-  return result.rows;
+  return result.rows.map((post) => ({
+    ...post,
+
+    images: normalizeImages(post.images, post.image_url),
+  }));
 };
 
 /* =========================
@@ -148,7 +206,15 @@ const getPostById = async (id) => {
     [id],
   );
 
-  return result.rows[0];
+  const post = result.rows[0];
+
+  if (!post) return null;
+
+  return {
+    ...post,
+
+    images: normalizeImages(post.images, post.image_url),
+  };
 };
 
 /* =========================
@@ -182,7 +248,11 @@ const getMyPosts = async (userId) => {
     [userId],
   );
 
-  return result.rows;
+  return result.rows.map((post) => ({
+    ...post,
+
+    images: normalizeImages(post.images, post.image_url),
+  }));
 };
 
 /* =========================
@@ -359,6 +429,115 @@ const getComments = async (postId) => {
 
   return result.rows;
 };
+const approvePost = async (postId) => {
+  const result = await pool.query(
+    `
+    UPDATE collection_posts
+    SET approval_status = 'APPROVED'
+    WHERE id = $1
+    RETURNING *
+    `,
+    [postId],
+  );
+
+  return result.rows[0];
+};
+const rejectPost = async (postId) => {
+  const result = await pool.query(
+    `
+    UPDATE collection_posts
+    SET approval_status = 'REJECTED'
+    WHERE id = $1
+    RETURNING *
+    `,
+    [postId],
+  );
+
+  return result.rows[0];
+};
+const deletePost = async (postId) => {
+  const result = await pool.query(
+    `
+    DELETE FROM collection_posts
+    WHERE id = $1
+    RETURNING *
+    `,
+    [postId],
+  );
+
+  return result.rows[0];
+};
+const getAllPostsForAdmin = async () => {
+  const result = await pool.query(`
+    SELECT
+      cp.*,
+      u.full_name,
+      u.email
+
+    FROM collection_posts cp
+
+    JOIN users u
+      ON cp.user_id = u.id
+
+    ORDER BY cp.created_at DESC
+  `);
+
+  return result.rows.map((post) => ({
+    ...post,
+    images: normalizeImages(post.images, post.image_url),
+  }));
+};
+const getNearbyPosts = async (latitude, longitude) => {
+  const result = await pool.query(
+    `
+    SELECT
+      cp.*,
+
+      u.full_name,
+
+      (
+        6371 *
+        acos(
+          cos(radians($1))
+          *
+          cos(radians(cp.latitude))
+          *
+          cos(
+            radians(cp.longitude)
+            - radians($2)
+          )
+          +
+          sin(radians($1))
+          *
+          sin(radians(cp.latitude))
+        )
+      ) AS distance
+
+    FROM collection_posts cp
+
+    JOIN users u
+      ON cp.user_id = u.id
+
+    WHERE
+      cp.approval_status = 'APPROVED'
+
+      AND cp.latitude IS NOT NULL
+
+      AND cp.longitude IS NOT NULL
+
+    ORDER BY distance ASC
+
+    LIMIT 20
+    `,
+    [latitude, longitude],
+  );
+
+  return result.rows.map((post) => ({
+    ...post,
+
+    images: normalizeImages(post.images, post.image_url),
+  }));
+};
 module.exports = {
   createPost,
 
@@ -375,4 +554,9 @@ module.exports = {
   createComment,
 
   getComments,
+  approvePost,
+  rejectPost,
+  deletePost,
+  getAllPostsForAdmin,
+  getNearbyPosts,
 };
