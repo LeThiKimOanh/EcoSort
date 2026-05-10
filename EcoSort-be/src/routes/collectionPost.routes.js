@@ -9,7 +9,58 @@ const { adminJwtRequired } = require("../middleware/admin.middleware");
 
 router.post("/", authRequired, collectionPostController.createPost);
 router.get("/me", authRequired, collectionPostController.getMyPosts);
+
 router.get("/nearby", authRequired, collectionPostController.getNearbyPosts);
+router.get(
+  "/collector/assigned",
+  authRequired,
+  collectionPostController.getCollectorAssignedPosts,
+);
+router.get(
+  "/collector/history",
+  authRequired,
+  collectionPostController.getCollectorHistory,
+);
+router.get(
+  "/collector/summary",
+  authRequired,
+  collectionPostController.getCollectorSummary,
+);
+router.get(
+  "/me/transactions",
+  authRequired,
+  collectionPostController.getOwnerTransactions,
+);
+
+router.post("/:id/offers", authRequired, collectionPostController.createOffer);
+router.get(
+  "/:id/offers",
+  authRequired,
+  collectionPostController.getOffersForMyPost,
+);
+router.get(
+  "/offers/:offerId",
+  authRequired,
+  collectionPostController.getOfferDetailForOwner,
+);
+router.post(
+  "/offers/:offerId/accept",
+  authRequired,
+  collectionPostController.acceptOffer,
+);
+
+router.post(
+  "/:id/collector-complete",
+  authRequired,
+  collectionPostController.collectorCompletePost,
+);
+
+router.post(
+  "/:id/confirm-complete",
+  authRequired,
+  collectionPostController.ownerConfirmCompleted,
+);
+router.post("/:id/cancel", authRequired, collectionPostController.cancelMyPost);
 router.post("/:id/like", authRequired, collectionPostController.likePost);
 router.post("/:id/comment", authRequired, collectionPostController.commentPost);
 router.get("/:id/comments", collectionPostController.getComments);

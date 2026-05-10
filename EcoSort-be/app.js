@@ -10,16 +10,20 @@ const notificationRoutes = require("./src/routes/notification.routes");
 const userRoutes = require("./src/routes/user.routes");
 const wasteRoutes = require("./src/routes/waste.routes");
 const scanRoutes = require("./src/routes/scan.routes");
-
 const wasteActionRoutes = require("./src/routes/waste_action.routes");
 const collectionPostRoutes = require("./src/routes/collectionPost.routes");
 const uploadRoutes = require("./src/routes/upload.routes");
-
 const collectorRoutes = require("./src/routes/collector.routes");
 const adminRoutes = require("./src/routes/admin.routes");
 const adminAuthRoutes = require("./src/routes/admin_auth.routes");
 const homeRoutes = require("./src/routes/home.routes");
 const adminCollectionPostRoutes = require("./src/routes/adminCollectionPost.routes");
+const collectorRoutes = require("./src/routes/collector.routes");
+const adminRoutes = require("./src/routes/admin.routes");
+const adminAuthRoutes = require("./src/routes/admin_auth.routes");
+const wasteActionRoutes = require("./src/routes/waste_action.routes");
+const collectionPostRoutes = require("./src/routes/collectionPost.routes");
+const uploadRoutes = require("./src/routes/upload.routes");
 
 const app = express();
 
@@ -49,15 +53,19 @@ app.use("/api/user", userRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/waste", wasteRoutes);
 app.use("/api/scan", scanRoutes);
-
 app.use("/api/waste-action", wasteActionRoutes);
 app.use("/api/collection-posts", collectionPostRoutes);
 app.use("/api/upload", uploadRoutes);
-
 app.use("/api/collector", collectorRoutes);
 app.use("/api/admin-auth", adminAuthRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/home", homeRoutes);
 app.use("/api/admin/collection-posts", adminCollectionPostRoutes);
+app.use("/api/collector", collectorRoutes);
+app.use("/api/admin-auth", adminAuthRoutes);
+app.use("/api/admin", adminRoutes);
+app.use("/api/waste-action", wasteActionRoutes);
+app.use("/api/collection-posts", collectionPostRoutes);
+app.use("/api/upload", uploadRoutes);
 
 module.exports = app;
