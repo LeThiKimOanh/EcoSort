@@ -14,8 +14,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect } from "@react-navigation/native";
 import { useRouter } from "expo-router";
-
-import { ACTIVITY_BY_ROLE, MENU_BY_ROLE } from "@/constants/profile.mock";
+import {
+  ACTIVITY_BY_ROLE,
+  MENU_BY_ROLE,
+  STATS_BY_ROLE,
+} from "@/constants/profile.mock";
+import { getCollectorSummary } from "@/services/collection_post.service";
 import UserAvatar from "@/components/UserAvatar";
 import { useProfileContext } from "@/contexts/profile-context";
 import { removeToken } from "@/utils/storage";
@@ -44,6 +48,12 @@ export default function ProfileScreen() {
       value: "0",
     },
   ]);
+
+  const [collectorSummary, setCollectorSummary] = useState<{
+    totalAssigned: number;
+    totalCompleted: number;
+    ratingCount: number;
+  } | null>(null);
   const {
     profile,
     isDarkMode,
@@ -89,13 +99,58 @@ export default function ProfileScreen() {
       refreshUnreadCount();
     }, [refreshUnreadCount]),
   );
+
   useFocusEffect(
     useCallback(() => {
       loadStats();
     }, []),
   );
+  useFocusEffect(
+    useCallback(() => {
+      const loadCollector = async () => {
+        try {
+          if (
+            profile.role === "collector" &&
+            profile.collectorStatus === "approved"
+          ) {
+            const res = await getCollectorSummary();
+
+            setCollectorSummary(res?.data || null);
+          }
+        } catch (err) {
+          console.log(err);
+
+          setCollectorSummary(null);
+        }
+      };
+
+      loadCollector();
+    }, [profile.role, profile.collectorStatus]),
+  );
+
   const role = profile.role;
   const menuItems = MENU_BY_ROLE[role];
+
+  const displayStats =
+    role === "collector" && collectorSummary
+      ? [
+          {
+            key: "received",
+            label: "Yêu cầu đã nhận",
+            value: String(collectorSummary.totalAssigned ?? 0),
+          },
+          {
+            key: "completed",
+            label: "Hoàn tất",
+            value: String(collectorSummary.totalCompleted ?? 0),
+          },
+          {
+            key: "rating",
+            label: "Đánh giá",
+            value: String(collectorSummary.ratingCount ?? 0),
+          },
+        ]
+      : stats;
 
   const activities = ACTIVITY_BY_ROLE[role];
 
@@ -164,7 +219,7 @@ export default function ProfileScreen() {
             <Ionicons name="leaf-outline" size={18} color="#16A34A" />
           </View>
           <View style={styles.statsRow}>
-            {stats.map((stat) => (
+            {displayStats.map((stat) => (
               <View key={stat.key} style={styles.statItem}>
                 <Text style={styles.statValue}>{stat.value}</Text>
                 <Text style={styles.statLabel}>{stat.label}</Text>
@@ -183,6 +238,14 @@ export default function ProfileScreen() {
               onPress={() => {
                 if (activity.key === "collector-request") {
                   router.push("/collector-register");
+                  return;
+                }
+                if (activity.key === "collector-transactions") {
+                  router.push("/user_accept");
+                  return;
+                }
+                if (activity.key === "pickup-my-posts") {
+                  router.push("/my_pickup_posts");
                 }
               }}
             >
@@ -234,6 +297,10 @@ export default function ProfileScreen() {
                   return;
                 }
 
+                if (item.key === "pickup") {
+                  router.push("/user_accept");
+                  return;
+                }
                 if (isLogout) {
                   setIsLogoutModalOpen(true);
                 }
