@@ -43,7 +43,9 @@ const STATUS_LABEL: Record<string, string> = {
 export default function MyPickupPostsScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ postId?: string | string[] }>();
-  const focusPostId = Array.isArray(params.postId) ? params.postId[0] : params.postId;
+  const focusPostId = Array.isArray(params.postId)
+    ? params.postId[0]
+    : params.postId;
 
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<OwnerTransaction[]>([]);
@@ -64,11 +66,15 @@ export default function MyPickupPostsScreen() {
 
   const sortedItems = useMemo(() => {
     if (!focusPostId) return items;
-    return [...items].sort((a, b) => (a.id === focusPostId ? -1 : b.id === focusPostId ? 1 : 0));
+    return [...items].sort((a, b) =>
+      a.id === focusPostId ? -1 : b.id === focusPostId ? 1 : 0,
+    );
   }, [focusPostId, items]);
 
   const canConfirm = (item: OwnerTransaction) =>
-    item.status === "ASSIGNED" && !!item.collector_completed_at && !item.resident_confirmed_at;
+    item.status === "ASSIGNED" &&
+    !!item.collector_completed_at &&
+    !item.resident_confirmed_at;
 
   const onConfirm = async (postId: string) => {
     try {
@@ -77,7 +83,10 @@ export default function MyPickupPostsScreen() {
       Alert.alert("Thành công", "Bạn đã xác nhận hoàn tất giao dịch thu gom.");
       await load();
     } catch (err: any) {
-      Alert.alert("Lỗi", err?.response?.data?.message || "Không thể xác nhận hoàn tất");
+      Alert.alert(
+        "Lỗi",
+        err?.response?.data?.message || "Không thể xác nhận hoàn tất",
+      );
     } finally {
       setConfirmingId("");
     }
@@ -101,34 +110,49 @@ export default function MyPickupPostsScreen() {
           data={sortedItems}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
-          ListEmptyComponent={<Text style={styles.empty}>Bạn chưa có giao dịch thu gom nào.</Text>}
+          ListEmptyComponent={
+            <Text style={styles.empty}>Bạn chưa có giao dịch thu gom nào.</Text>
+          }
           renderItem={({ item }) => (
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>{item.title || "Đơn thu gom"}</Text>
+              <Text style={styles.cardTitle}>
+                {item.title || "Đơn thu gom"}
+              </Text>
               <Text style={styles.row}>
                 Trạng thái: {STATUS_LABEL[item.status] || item.status}
               </Text>
-              <Text style={styles.row}>Người thu gom: {item.collector_full_name || "-"}</Text>
-              <Text style={styles.row}>SĐT người thu gom: {item.collector_phone || "-"}</Text>
               <Text style={styles.row}>
-                Loại rác: {item.waste_type || "-"} - {item.quantity_value ?? "-"}{" "}
-                {item.quantity_unit || ""}
+                Người thu gom: {item.collector_full_name || "-"}
+              </Text>
+              <Text style={styles.row}>
+                SĐT người thu gom: {item.collector_phone || "-"}
+              </Text>
+              <Text style={styles.row}>
+                Loại rác: {item.waste_type || "-"} -{" "}
+                {item.quantity_value ?? "-"} {item.quantity_unit || ""}
               </Text>
               <Text style={styles.row}>Địa chỉ: {item.address || "-"}</Text>
               {item.collector_completed_at ? (
                 <Text style={styles.pending}>
                   Người thu gom đã báo hoàn tất lúc{" "}
-                  {new Date(item.collector_completed_at).toLocaleString("vi-VN")}
+                  {new Date(item.collector_completed_at).toLocaleString(
+                    "vi-VN",
+                  )}
                 </Text>
               ) : null}
               {canConfirm(item) ? (
                 <Pressable
-                  style={[styles.confirmBtn, confirmingId === item.id && styles.btnDisabled]}
+                  style={[
+                    styles.confirmBtn,
+                    confirmingId === item.id && styles.btnDisabled,
+                  ]}
                   onPress={() => onConfirm(item.id)}
                   disabled={confirmingId === item.id}
                 >
                   <Text style={styles.confirmText}>
-                    {confirmingId === item.id ? "Đang xác nhận..." : "Xác nhận hoàn tất"}
+                    {confirmingId === item.id
+                      ? "Đang xác nhận..."
+                      : "Xác nhận hoàn tất"}
                   </Text>
                 </Pressable>
               ) : null}
@@ -170,7 +194,12 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 14,
   },
-  cardTitle: { fontSize: 15, fontWeight: "700", color: "#0F172A", marginBottom: 8 },
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#0F172A",
+    marginBottom: 8,
+  },
   row: { fontSize: 13, color: "#334155", lineHeight: 20, marginBottom: 4 },
   pending: { marginTop: 4, fontSize: 12, color: "#B45309", fontWeight: "600" },
   confirmBtn: {

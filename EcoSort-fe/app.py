@@ -10,7 +10,7 @@ app = Flask(__name__)
 # LOAD YOLO MODEL
 # =========================
 model = YOLO(
-    "D:/DO AN/DACN3/EcoSort/Model_train/best1.pt"
+    "D:/DO AN/DACN3/EcoSort/Model_train/best.pt"
 )
 
 # =========================

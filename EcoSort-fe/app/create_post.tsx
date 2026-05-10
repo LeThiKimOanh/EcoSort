@@ -168,17 +168,16 @@ ${place.city || ""}
       console.log("UPLOADED IMAGES:", uploadedImages);
 
       const payload = {
-        scanId: Number(params.scanId),
+        scanId: params.scanId ? Number(params.scanId) : null,
 
-        title: itemData?.name
-          ? `Cần thu gom ${itemData.name?.toUpperCase()}`
-          : `Bài đăng thu gom ${itemData.name?.toUpperCase()}`,
+        title:
+          title?.trim() ||
+          (itemData?.name
+            ? `Cần thu gom ${itemData.name.toUpperCase()}`
+            : "Bài đăng thu gom"),
 
         caption,
 
-// <<<<<<< HEAD
-//         description: description || "Không có mô tả",
-// =======
         description: normalizedDescription,
 
         wasteType,

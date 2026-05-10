@@ -402,22 +402,17 @@ exports.createOffer = async (req, res) => {
         .status(400)
         .json({ message: "Không thể nhận bài của chính bạn" });
     }
-    if (post.status !== "OPEN") {
+    if (post.collection_status !== "WAITING_COLLECTOR") {
       await client.query("ROLLBACK");
       return res
         .status(400)
-        .json({ message: "Bài đăng không còn ở trạng thái OPEN" });
+        .json({ message: "Bài đăng không còn ở trạng thái chờ người nhận" });
     }
 
     const offer = await collectionPostModel.createOffer(client, {
       postId,
       collectorId,
       message,
-    });
-
-    await collectionPostModel.updatePostStatus(client, {
-      postId,
-      status: "PENDING_USER_CONFIRM",
     });
 
     await client.query("COMMIT");
@@ -496,15 +491,14 @@ exports.getOfferDetailForOwner = async (req, res) => {
         post: {
           id: row.post_id,
           title: row.post_title,
-          status: row.post_status,
+          collectionStatus: row.post_status,
           wasteType: row.waste_type,
           quantityValue: row.quantity_value,
           quantityUnit: row.quantity_unit,
           address: row.address,
           contactPhone: row.contact_phone,
           paymentMethod: row.payment_method || "cash",
-          imageUrl: row.image_url,
-          images: row.images,
+          images: normalizeImages(row.images, row.image_url),
           caption: row.caption,
           description: row.description,
           latitude: row.latitude,
@@ -536,7 +530,7 @@ exports.acceptOffer = async (req, res) => {
 
     const rowResult = await client.query(
       `
-        SELECT o.*, cp.user_id AS post_owner_id, cp.status AS post_status
+        SELECT o.*, cp.user_id AS post_owner_id, cp.collection_status AS post_status
         FROM collection_post_offers o
         JOIN collection_posts cp ON cp.id = o.post_id
         WHERE o.id = $1::uuid
@@ -563,10 +557,7 @@ exports.acceptOffer = async (req, res) => {
         .status(400)
         .json({ message: "Yêu cầu này không còn ở trạng thái chờ" });
     }
-    if (
-      row.post_status !== "PENDING_USER_CONFIRM" &&
-      row.post_status !== "OPEN"
-    ) {
+    if (row.post_status !== "WAITING_COLLECTOR") {
       await client.query("ROLLBACK");
       return res
         .status(400)
@@ -581,15 +572,29 @@ exports.acceptOffer = async (req, res) => {
 
     const postUpdated = await client.query(
       `
-        UPDATE collection_posts
-        SET status = 'ASSIGNED',
-            collector_id = $2::uuid,
-            contact_phone = COALESCE($3::text, contact_phone),
-            payment_method = COALESCE($4::varchar, payment_method),
-            updated_at = NOW()
-        WHERE id = $1::uuid
-        RETURNING *
-      `,
+    UPDATE collection_posts
+
+    SET
+      collection_status = 'COLLECTING',
+
+      collector_id = $2::uuid,
+
+      contact_phone = COALESCE(
+        $3::text,
+        contact_phone
+      ),
+
+      payment_method = COALESCE(
+        $4::varchar,
+        payment_method
+      ),
+
+      updated_at = NOW()
+
+    WHERE id = $1::uuid
+
+    RETURNING *
+  `,
       [
         row.post_id,
         row.collector_id,
@@ -643,7 +648,10 @@ exports.cancelMyPost = async (req, res) => {
         .status(403)
         .json({ message: "Bạn không có quyền hủy bài này" });
     }
-    if (post.status === "COMPLETED" || post.status === "CANCELLED") {
+    if (
+      post.collection_status === "COMPLETED" ||
+      post.collection_status === "CANCELLED"
+    ) {
       await client.query("ROLLBACK");
       return res
         .status(400)
@@ -748,7 +756,7 @@ exports.collectorCompletePost = async (req, res) => {
         await client.query("ROLLBACK");
         return res.status(400).json({
           message:
-            "Không thể cập nhật. Đơn phải ở trạng thái ASSIGNED và chưa đánh dấu hoàn tất",
+            "Không thể cập nhật. Đơn phải ở trạng thái COLLECTING và chưa đánh dấu hoàn tất",
         });
       }
       await client.query("COMMIT");
@@ -796,7 +804,7 @@ exports.ownerConfirmCompleted = async (req, res) => {
       await client.query("ROLLBACK");
       return res.status(400).json({
         message:
-          "Không thể xác nhận. Đơn cần ở trạng thái ASSIGNED và đã được người thu gom báo hoàn tất",
+          "Không thể xác nhận. Đơn cần ở trạng thái COLLECTING và đã được người thu gom báo hoàn tất",
       });
     }
     await client.query("COMMIT");
