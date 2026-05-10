@@ -22,7 +22,8 @@ function resolveBaseApi() {
 
   const staticPorts = new Set(["5500", "5501", "8080", "5173", "4173"]);
 
-  const backendPort = String(window.ECOSORT_BACKEND_PORT || "3000").trim() || "3000";
+  const backendPort =
+    String(window.ECOSORT_BACKEND_PORT || "3000").trim() || "3000";
 
   if (
     staticPorts.has(effectivePort) &&
@@ -51,7 +52,8 @@ function setStoredAdminJwt(token, emailHint) {
   try {
     if (token && String(token).trim()) {
       sessionStorage.setItem(ADMIN_JWT_STORAGE, String(token).trim());
-      if (emailHint) sessionStorage.setItem(ADMIN_EMAIL_STORAGE, String(emailHint));
+      if (emailHint)
+        sessionStorage.setItem(ADMIN_EMAIL_STORAGE, String(emailHint));
     } else {
       sessionStorage.removeItem(ADMIN_JWT_STORAGE);
       sessionStorage.removeItem(ADMIN_EMAIL_STORAGE);
@@ -241,6 +243,24 @@ const API = {
       adminRequest(`/collector-applications/${id}/reject`, {
         method: "POST",
         body: JSON.stringify({ reason }),
+      }),
+  },
+  ADMIN_COLLECTION_POSTS: {
+    LIST: () => adminRequest("/collection-posts/all"),
+
+    APPROVE: (id) =>
+      adminRequest(`/collection-posts/${id}/approve`, {
+        method: "PUT",
+      }),
+
+    REJECT: (id) =>
+      adminRequest(`/collection-posts/${id}/reject`, {
+        method: "PUT",
+      }),
+
+    DELETE: (id) =>
+      adminRequest(`/collection-posts/${id}`, {
+        method: "DELETE",
       }),
   },
 };

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Quản lý bài đăng</title>
+ <link rel="stylesheet" href="../css/style.css" />
+    <link rel="stylesheet" href="../css/collection.css" />
+     
+
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+    />
+  </head>
+
+  <body>
+    <div class="app-container">
+      <div class="dashboard-wrapper">
+        <div id="navbarContainer"></div>
+
+        <main class="main-content">
+          <div id="topbarContainer"></div>
+
+          
+    <div class="collection-post-page">
+  <div class="page-header">
+    <h1>Collection Posts</h1>
+
+    <div class="filters">
+      <input type="text" id="searchInput" placeholder="Search..." />
+
+      <select id="statusFilter">
+        <option value="">All Status</option>
+        <option value="Pending">Pending</option>
+        <option value="Approved">Approved</option>
+        <option value="Rejected">Rejected</option>
+        <option value="Completed">Completed</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="dashboard-cards">
+    <div class="card">
+      <h3>Total Posts</h3>
+      <span id="totalPosts">0</span>
+    </div>
+
+    <div class="card">
+      <h3>Pending</h3>
+      <span id="pendingPosts">0</span>
+    </div>
+
+    <div class="card">
+      <h3>Completed</h3>
+      <span id="completedPosts">0</span>
+    </div>
+  </div>
+<div class="post-table-wrapper">
+  <table class="post-table">
+    <thead>
+  <tr>
+    <th>Ảnh</th>
+    <th>Tiêu đề</th>
+    <th>Loại</th>
+    <th>Người đăng</th>
+    <th>Email</th>
+    <th>Trạng thái</th>
+    <th>Số lượng</th>
+    <th>Thu gom</th>
+    <th>Ngày tạo</th>
+    <th>Hành động</th>
+  </tr>
+</thead>
+
+    <tbody id="postTableBody"></tbody>
+  </table>
+  </div>
+</div>
+    <!-- JS -->
+
+    <script src="../js/api.js"></script>
+    <script src="../js/admin-guard.js"></script>
+    <script src="../js/admin-profile.js"></script>
+    <script src="../js/navbar.js"></script>
+    <script src="../js/collection-posts.js"></script>
+  </body>
+</html>

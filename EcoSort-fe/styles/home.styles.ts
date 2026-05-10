@@ -179,7 +179,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 1,
   },
-  trashImage: { width: 60, height: 60, borderRadius: 10, marginRight: 12 },
   trashInfo: { flex: 1 },
   trashTagRow: { flexDirection: "row", alignItems: "center", marginBottom: 6 },
   tagBlue: {
@@ -191,21 +190,6 @@ const styles = StyleSheet.create({
   },
   tagTextBlue: { color: "#0066FF", fontSize: 10, fontWeight: "bold" },
   timeText: { fontSize: 11, color: "#999" },
-  trashTitle: {
-    fontSize: 15,
-    fontWeight: "bold",
-    color: "#1A1A1A",
-    marginBottom: 4,
-  },
-  trashLocation: { fontSize: 12, color: "#666" },
-  receiveButton: {
-    backgroundColor: "#0A704F",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-    marginLeft: 8,
-  },
-  receiveButtonText: { color: "#fff", fontWeight: "bold", fontSize: 13 },
   tipsSection: { marginBottom: 30 },
   tipsScrollContent: { paddingHorizontal: 20, paddingBottom: 10 },
   tipCard: {
@@ -247,6 +231,131 @@ const styles = StyleSheet.create({
     shadowRadius: 5,
     elevation: 8,
     zIndex: 999,
+  },
+  sectionSubTitle: {
+    fontSize: 13,
+    color: "#6B7280",
+    marginTop: 2,
+  },
+
+  seeAllBtn: {
+    backgroundColor: "#EEF2FF",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+
+  trashCard: {
+    width: 280,
+    backgroundColor: "#fff",
+    borderRadius: 24,
+    marginRight: 16,
+    overflow: "hidden",
+
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+
+    elevation: 4,
+  },
+
+  trashImage: {
+    width: "100%",
+    height: 180,
+  },
+
+  typeBadge: {
+    position: "absolute",
+    top: 14,
+    left: 14,
+
+    backgroundColor: "#2563EB",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+
+  typeBadgeText: {
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "700",
+    textTransform: "capitalize",
+  },
+
+  trashContent: {
+    padding: 16,
+  },
+
+  trashTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#111827",
+    lineHeight: 22,
+  },
+
+  locationRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 10,
+  },
+
+  trashLocation: {
+    marginLeft: 6,
+    color: "#6B7280",
+    flex: 1,
+    fontSize: 13,
+  },
+
+  footerRow: {
+    marginTop: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+
+  distanceBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#EFF6FF",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+
+  distanceText: {
+    marginLeft: 4,
+    color: "#2563EB",
+    fontWeight: "600",
+    fontSize: 12,
+  },
+
+  receiveButton: {
+    backgroundColor: "#16A34A",
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 999,
+  },
+
+  receiveButtonText: {
+    color: "#fff",
+    fontWeight: "700",
+    fontSize: 13,
+  },
+
+  emptyContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 40,
+  },
+
+  emptyText: {
+    marginTop: 10,
+    color: "#6B7280",
+    fontSize: 14,
   },
 });
 

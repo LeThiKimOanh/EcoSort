@@ -20,36 +20,23 @@ export const getCollectionPosts = async () => {
   return res.data;
 };
 
-/* =========================
-   GET DETAIL
-========================= */
 export const getCollectionPostById = async (id: string) => {
   const res = await api.get(`/collection-posts/${id}`);
 
   return res.data;
 };
 
-/* =========================
-   GET MY POSTS
-========================= */
 export const getMyCollectionPosts = async () => {
   const res = await api.get("/collection-posts/me");
 
   return res.data;
 };
 
-/* =========================
-   LIKE / UNLIKE
-========================= */
 export const likeCollectionPost = async (id: string) => {
   const res = await api.post(`/collection-posts/${id}/like`);
 
   return res.data;
 };
-
-/* =========================
-   CREATE COMMENT
-========================= */
 export const commentCollectionPost = async (id: string, content: string) => {
   const res = await api.post(`/collection-posts/${id}/comment`, {
     content,
@@ -58,20 +45,23 @@ export const commentCollectionPost = async (id: string, content: string) => {
   return res.data;
 };
 
-/* =========================
-   GET COMMENTS
-========================= */
 export const getCollectionPostComments = async (id: string) => {
   const res = await api.get(`/collection-posts/${id}/comments`);
 
   return res.data;
 };
-
-/* =========================
-   SHARE POST
-========================= */
 export const shareCollectionPost = async (id: string) => {
   const res = await api.post(`/collection-posts/${id}/share`);
+
+  return res.data;
+};
+export const getNearbyCollectionPosts = async (
+  latitude: number,
+  longitude: number,
+) => {
+  const res = await api.get(
+    `/collection-posts/nearby?latitude=${latitude}&longitude=${longitude}`,
+  );
 
   return res.data;
 };

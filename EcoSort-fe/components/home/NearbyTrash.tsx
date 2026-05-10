@@ -1,43 +1,110 @@
 import React from "react";
-import { View, Text, TouchableOpacity, Image } from "react-native";
+
+import { View, Text, TouchableOpacity, Image, ScrollView } from "react-native";
+
+import { Ionicons } from "@expo/vector-icons";
+
+import { useRouter } from "expo-router";
+
 import styles from "@/styles/home.styles";
 
-const NearbyTrash = () => (
-  <View style={styles.sectionContainer}>
-    <View style={styles.nearbyHeader}>
-      <Text style={styles.sectionTitleDark}>Rác gần bạn</Text>
-      <TouchableOpacity>
-        <Text style={styles.seeAllText}>Xem tất cả</Text>
-      </TouchableOpacity>
-    </View>
+interface Props {
+  bins?: any[];
+}
 
-    <View style={styles.trashItem}>
-      <Image
-        source={{ uri: "https://picsum.photos/200" }}
-        style={styles.trashImage}
-      />
+export default function NearbyTrash({ bins = [] }: Props) {
+  const router = useRouter();
 
-      <View style={styles.trashInfo}>
-        <View style={styles.trashTagRow}>
-          <View style={styles.tagBlue}>
-            <Text style={styles.tagTextBlue}>NHỰA</Text>
-          </View>
-          <Text style={styles.timeText}>2 giờ trước</Text>
+  return (
+    <View style={styles.sectionContainer}>
+      {/* HEADER */}
+      <View style={styles.nearbyHeader}>
+        <View>
+          <Text style={styles.sectionTitleDark}>Rác gần bạn</Text>
+
+          <Text style={styles.sectionSubTitle}>
+            Các bài đăng gần vị trí của bạn
+          </Text>
         </View>
 
-        <Text style={styles.trashTitle} numberOfLines={1}>
-          Thùng nhựa HDP...
-        </Text>
-        <Text style={styles.trashLocation}>
-          Cách 500m • Quận 1
-        </Text>
+        <TouchableOpacity style={styles.seeAllBtn}>
+          <Text style={styles.seeAllText}>Xem tất cả</Text>
+        </TouchableOpacity>
       </View>
 
-      <TouchableOpacity style={styles.receiveButton}>
-        <Text style={styles.receiveButtonText}>Nhận</Text>
-      </TouchableOpacity>
-    </View>
-  </View>
-);
+      {/* EMPTY */}
+      {bins.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <Ionicons name="leaf-outline" size={42} color="#9CA3AF" />
 
-export default NearbyTrash;
+          <Text style={styles.emptyText}>Chưa có bài đăng gần bạn</Text>
+        </View>
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{
+            paddingRight: 20,
+          }}
+        >
+          {bins.slice(0, 8).map((item, index) => {
+            const image = item.images?.[0] || item.image_url;
+
+            return (
+              <TouchableOpacity
+                key={index}
+                activeOpacity={0.9}
+                style={styles.trashCard}
+                onPress={() => router.push(`/collection_post/[id]`)}
+              >
+                {/* IMAGE */}
+                <Image
+                  source={{
+                    uri: image,
+                  }}
+                  style={styles.trashImage}
+                />
+
+                {/* BADGE */}
+                <View style={styles.typeBadge}>
+                  <Text style={styles.typeBadgeText}>{item.waste_type}</Text>
+                </View>
+
+                {/* CONTENT */}
+                <View style={styles.trashContent}>
+                  <Text style={styles.trashTitle} numberOfLines={2}>
+                    {item.title}
+                  </Text>
+
+                  <View style={styles.locationRow}>
+                    <Ionicons name="location" size={14} color="#6B7280" />
+
+                    <Text style={styles.trashLocation} numberOfLines={1}>
+                      {item.address}
+                    </Text>
+                  </View>
+
+                  <View style={styles.footerRow}>
+                    <View style={styles.distanceBadge}>
+                      <Ionicons name="navigate" size={12} color="#2563EB" />
+
+                      <Text style={styles.distanceText}>
+                        {item.distance
+                          ? `${Number(item.distance).toFixed(1)} km`
+                          : "Gần bạn"}
+                      </Text>
+                    </View>
+
+                    <TouchableOpacity style={styles.receiveButton}>
+                      <Text style={styles.receiveButtonText}>Nhận</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      )}
+    </View>
+  );
+}

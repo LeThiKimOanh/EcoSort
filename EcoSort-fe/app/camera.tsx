@@ -48,7 +48,7 @@ function resolveMlBaseUrl(): string {
       /* ignore */
     }
   }
-  return "http://192.168.1.11:5000";
+  return "http://192.168.1.14:5000";
 }
 
 const mlBaseUrl = resolveMlBaseUrl();
@@ -72,8 +72,7 @@ async function ensureMlReachable(): Promise<void> {
     });
   } catch (e: unknown) {
     if (axios.isAxiosError(e)) {
-      const timedOut =
-        e.code === "ECONNABORTED" || /timeout/i.test(e.message);
+      const timedOut = e.code === "ECONNABORTED" || /timeout/i.test(e.message);
       throw new Error(
         timedOut
           ? `Không thấy Flask (${mlBaseUrl}) sau ${mlHealthTimeoutMs / 1000}s.\n\n• Đã chạy: python app.py (Flask 0.0.0.0:5000)?\n• Điện thoại thật: EXPO_PUBLIC_ML_API_URL = http://<IPv4 từ ipconfig>:5000, cùng Wi‑Fi.\n• Android emulator: app dùng http://10.0.2.2:5000 (không dùng IP LAN).\n• Trên PC thử trình duyệt: http://127.0.0.1:5000/health`
@@ -84,10 +83,7 @@ async function ensureMlReachable(): Promise<void> {
   }
 }
 
-async function postPredict(formData: FormData): Promise<{
-  prediction?: string;
-  confidence?: number;
-}> {
+async function postPredict(formData: FormData): Promise<any> {
   try {
     const res = await axios.post<{ prediction?: string; confidence?: number }>(
       `${mlBaseUrl}/predict`,
@@ -198,17 +194,44 @@ export default function CameraScreen() {
       } as any);
 
       await ensureMlReachable();
+
       const aiData = await postPredict(formData);
+
       console.log("AI result:", aiData);
 
-      if (!aiData?.prediction) {
+      /* DETECTIONS */
+      const detections = aiData?.detections || [];
+
+      if (detections.length === 0) {
         throw new Error("AI không trả về kết quả");
       }
 
+      /* BEST CONFIDENCE */
+      const bestDetection = detections.reduce(
+        (best: any, current: any) =>
+          current.confidence > best.confidence ? current : best,
+        detections[0],
+      );
+
+      const prediction = bestDetection.prediction;
+
+      const confidence = bestDetection.confidence;
+
+      console.log("BEST DETECTION:", bestDetection);
+      setDetectedItem({
+        label: prediction,
+
+        confidence: confidence,
+
+        detections,
+      });
+
       const scanRes = await api.post("/scan", {
         imageUrl: uploadedImageUrl,
-        label: aiData.prediction,
-        confidence: aiData.confidence,
+
+        label: prediction,
+
+        confidence: confidence,
       });
       const { scanId, data } = scanRes.data;
       console.log("SCAN RAW:", scanRes.data);
@@ -237,18 +260,132 @@ export default function CameraScreen() {
   const pickImage = async () => {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ["images"],
+
         allowsEditing: true,
+
         aspect: [4, 3],
+
         quality: 1,
       });
 
       if (result.canceled) return;
 
       setIsDetecting(true);
-      console.log("Picked:", result.assets[0].uri);
-    } catch {
-      Alert.alert("Error", "Failed to pick image");
+
+      const imageUri = result.assets[0].uri;
+
+      console.log("Picked:", imageUri);
+
+      /* =========================
+       UPLOAD IMAGE
+    ========================= */
+      const uploadedImageUrl = await uploadImage(imageUri);
+
+      console.log("Uploaded URL:", uploadedImageUrl);
+
+      /* =========================
+       FORM DATA
+    ========================= */
+      const formData = new FormData();
+
+      formData.append("file", {
+        uri: imageUri,
+        name: "gallery.jpg",
+        type: "image/jpeg",
+      } as any);
+
+      /* =========================
+       CHECK AI SERVER
+    ========================= */
+      await ensureMlReachable();
+
+      /* =========================
+       AI PREDICT
+    ========================= */
+      const aiData = await postPredict(formData);
+
+      console.log("AI result:", aiData);
+
+      const detections = aiData?.detections || [];
+
+      if (detections.length === 0) {
+        throw new Error("AI không nhận diện được vật thể");
+      }
+
+      /* =========================
+       BEST DETECTION
+    ========================= */
+      const bestDetection = detections.reduce(
+        (best: any, current: any) =>
+          current.confidence > best.confidence ? current : best,
+        detections[0],
+      );
+
+      /* =========================
+       CONFIDENCE CHECK
+    ========================= */
+      if (bestDetection.confidence < 0.6) {
+        Alert.alert(
+          "Độ chính xác thấp",
+          "Ảnh chưa rõ. Vui lòng chọn ảnh khác hoặc chụp gần vật thể hơn.",
+        );
+
+        return;
+      }
+
+      const prediction = bestDetection.prediction;
+
+      const confidence = bestDetection.confidence;
+
+      console.log("BEST DETECTION:", bestDetection);
+
+      setDetectedItem({
+        label: prediction,
+
+        confidence,
+
+        detections,
+      });
+
+      /* =========================
+       SAVE SCAN
+    ========================= */
+      const scanRes = await api.post("/scan", {
+        imageUrl: uploadedImageUrl,
+
+        label: prediction,
+
+        confidence,
+      });
+
+      const scanData = scanRes.data.data;
+
+      const scanId = scanRes.data.scanId;
+
+      /* =========================
+       NAVIGATE RESULT
+    ========================= */
+      router.push({
+        pathname: "/scan_result",
+
+        params: {
+          scanId: String(scanId),
+
+          itemData: JSON.stringify(scanData),
+
+          imageUri: uploadedImageUrl,
+        },
+      });
+    } catch (error: any) {
+      const msg =
+        error?.response?.data?.message ||
+        error?.message ||
+        "Không thể nhận diện ảnh";
+
+      console.error("PICK IMAGE ERROR:", error);
+
+      Alert.alert("Lỗi", msg);
     } finally {
       setIsDetecting(false);
     }
@@ -291,7 +428,7 @@ export default function CameraScreen() {
             categories={categories}
           />
 
-          <CameraActions　
+          <CameraActions
             onTakePicture={takePicture}
             onPickImage={pickImage}
             onToggleFlash={toggleFlash}

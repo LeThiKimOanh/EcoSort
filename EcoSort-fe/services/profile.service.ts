@@ -56,7 +56,7 @@ export async function updateProfileBasic(payload: {
 export async function requestEmailChange(newEmail: string) {
   const res = await api.post<{ message: string; expiresInMinutes: number }>(
     "/profile/contact-change/email/request",
-    { newEmail }
+    { newEmail },
   );
   return res.data;
 }
@@ -64,18 +64,18 @@ export async function requestEmailChange(newEmail: string) {
 export async function requestPhoneChange(newPhone: string) {
   const res = await api.post<{ message: string; expiresInMinutes: number }>(
     "/profile/contact-change/phone/request",
-    { newPhone }
+    { newPhone },
   );
   return res.data;
 }
 
 export async function verifyContactChange(
   changeType: "email" | "phone",
-  otp: string
+  otp: string,
 ): Promise<ProfileData> {
   const res = await api.post<{ profile: ApiProfile; message: string }>(
     "/profile/contact-change/verify",
-    { changeType, otp }
+    { changeType, otp },
   );
   return mapApiToProfile(res.data.profile);
 }
@@ -98,3 +98,14 @@ export async function uploadAvatar(localUri: string): Promise<ProfileData> {
   const res = await api.post<ApiProfile>("/profile/avatar", form);
   return mapApiToProfile(res.data);
 }
+export const getMyProfile = async () => {
+  const res = await api.get("/profile/me");
+
+  return res.data;
+};
+
+export const getMyStats = async () => {
+  const res = await api.get("/profile/stats");
+
+  return res.data;
+};

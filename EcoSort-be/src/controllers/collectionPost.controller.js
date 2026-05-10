@@ -270,3 +270,79 @@ exports.likePost = async (req, res) => {
     });
   }
 };
+exports.approvePost = async (req, res) => {
+  try {
+    const post = await collectionPostModel.approvePost(req.params.id);
+
+    res.json({
+      success: true,
+      data: post,
+    });
+  } catch (err) {
+    res.status(500).json({
+      message: err.message,
+    });
+  }
+};
+exports.rejectPost = async (req, res) => {
+  try {
+    const post = await collectionPostModel.rejectPost(req.params.id);
+
+    res.json({
+      success: true,
+      data: post,
+    });
+  } catch (err) {
+    res.status(500).json({
+      message: err.message,
+    });
+  }
+};
+exports.deletePost = async (req, res) => {
+  try {
+    await collectionPostModel.deletePost(req.params.id);
+
+    res.json({
+      success: true,
+      message: "Deleted successfully",
+    });
+  } catch (err) {
+    console.error("DELETE POST ERROR:", err);
+
+    res.status(500).json({
+      message: err.message,
+    });
+  }
+};
+exports.getNearbyPosts = async (req, res) => {
+  try {
+    const { latitude, longitude } = req.query;
+
+    const posts = await collectionPostModel.getNearbyPosts(latitude, longitude);
+
+    res.json({
+      success: true,
+      data: posts,
+    });
+  } catch (err) {
+    console.error("GET NEARBY POSTS ERROR:", err);
+
+    res.status(500).json({
+      message: err.message,
+    });
+  }
+};
+exports.getAllPostsForAdmin = async (req, res) => {
+  try {
+    const posts = await collectionPostModel.getAllPostsForAdmin();
+
+    res.json({
+      success: true,
+      data: posts,
+    });
+  } catch (err) {
+    res.status(500).json({
+      message: err.message,
+    });
+  }
+};
