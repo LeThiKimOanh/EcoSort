@@ -22,6 +22,10 @@ import {
   cancelMyCollectionPost,
   getOfferDetailForOwner,
 } from "@/services/collection_post.service";
+import {
+  collectionFlowStatusLabel,
+  normalizeCollectionFlowStatus,
+} from "@/utils/collection-status";
 
 type OfferDetail = {
   offer: {
@@ -45,6 +49,7 @@ type OfferDetail = {
     approval_status?: string;
 
     collection_status?: string;
+    collectionStatus?: string;
 
     waste_type?: string;
 
@@ -109,25 +114,10 @@ export default function OfferReviewScreen() {
   };
 
   const statusLabel = useMemo(() => {
-    const s = detail?.post?.collection_status;
-
-    switch (s) {
-      case "WAITING_COLLECTOR":
-        return "Chờ người nhận";
-
-      case "COLLECTING":
-        return "Đang thu gom";
-
-      case "COMPLETED":
-        return "Đã hoàn tất";
-
-      case "CANCELLED":
-        return "Đã hủy";
-
-      default:
-        return "Không xác định";
-    }
-  }, [detail]);
+    return collectionFlowStatusLabel(
+      detail?.post?.collection_status || detail?.post?.collectionStatus,
+    );
+  }, [detail?.post?.collection_status, detail?.post?.collectionStatus]);
 
   const quantityText = useMemo(() => {
     const v = detail?.post?.quantity_value;
@@ -302,7 +292,9 @@ export default function OfferReviewScreen() {
         </View>
       </ScrollView>
 
-      {detail?.post?.collection_status === "WAITING_COLLECTOR" ? (
+      {normalizeCollectionFlowStatus(
+        detail?.post?.collection_status || detail?.post?.collectionStatus,
+      ) === "WAITING_COLLECTOR" ? (
         <View style={styles.bottomBar}>
           <Pressable
             style={[styles.btn, styles.cancelBtn, saving && styles.disabled]}

@@ -120,6 +120,34 @@ async function postPredict(formData: FormData): Promise<any> {
   }
 }
 
+function normalizeDetectionsFromAi(aiData: any) {
+  if (!aiData || typeof aiData !== "object") {
+    throw new Error("AI trả về dữ liệu không hợp lệ");
+  }
+
+  if (aiData.success === false) {
+    throw new Error(aiData.error || "AI xử lý ảnh thất bại");
+  }
+
+  if (Array.isArray(aiData.detections) && aiData.detections.length > 0) {
+    return aiData.detections;
+  }
+
+  // Backward-compatible format: { prediction, confidence }
+  if (aiData.prediction) {
+    return [
+      {
+        prediction: aiData.prediction,
+        confidence: Number(aiData.confidence || 0),
+      },
+    ];
+  }
+
+  throw new Error(
+    "AI không nhận diện được vật thể trong ảnh. Hãy chụp gần hơn hoặc chọn ảnh rõ nét hơn.",
+  );
+}
+
 export default function CameraScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
@@ -200,11 +228,7 @@ export default function CameraScreen() {
       console.log("AI result:", aiData);
 
       /* DETECTIONS */
-      const detections = aiData?.detections || [];
-
-      if (detections.length === 0) {
-        throw new Error("AI không trả về kết quả");
-      }
+      const detections = normalizeDetectionsFromAi(aiData);
 
       /* BEST CONFIDENCE */
       const bestDetection = detections.reduce(
@@ -307,11 +331,7 @@ export default function CameraScreen() {
 
       console.log("AI result:", aiData);
 
-      const detections = aiData?.detections || [];
-
-      if (detections.length === 0) {
-        throw new Error("AI không nhận diện được vật thể");
-      }
+      const detections = normalizeDetectionsFromAi(aiData);
 
       /* =========================
        BEST DETECTION

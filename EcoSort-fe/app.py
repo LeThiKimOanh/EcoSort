@@ -1,5 +1,7 @@
 from flask import Flask, request, jsonify
 from ultralytics import YOLO
+import os
+from pathlib import Path
 
 from PIL import Image
 import numpy as np
@@ -9,9 +11,29 @@ app = Flask(__name__)
 # =========================
 # LOAD YOLO MODEL
 # =========================
-model = YOLO(
-    "D:/DO AN/DACN3/EcoSort/Model_train/best.pt"
-)
+def resolve_model_path() -> Path:
+    base_dir = Path(__file__).resolve().parent
+    env_model_path = os.getenv("MODEL_PATH")
+
+    candidate_paths = [
+        Path(env_model_path) if env_model_path else None,
+        base_dir / "Model_train" / "best.pt",
+        base_dir.parent / "Model_train" / "best.pt",
+    ]
+
+    for path in candidate_paths:
+        if path and path.exists():
+            return path
+
+    checked = [str(path) for path in candidate_paths if path]
+    raise FileNotFoundError(
+        "Không tìm thấy file model best.pt. "
+        "Hãy đặt file vào EcoSort-fe/Model_train/best.pt hoặc set biến MODEL_PATH. "
+        f"Đã kiểm tra: {checked}"
+    )
+
+
+model = YOLO(str(resolve_model_path()))
 
 # =========================
 # CLASS INFO

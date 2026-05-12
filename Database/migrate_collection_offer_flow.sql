@@ -10,14 +10,21 @@ ALTER TABLE public.collection_posts
   ADD COLUMN IF NOT EXISTS cancel_reason TEXT;
 
 ALTER TABLE public.collection_posts
-  ALTER COLUMN status SET DEFAULT 'OPEN';
+  ALTER COLUMN status SET DEFAULT 'WAITING_COLLECTOR';
 
 ALTER TABLE public.collection_posts
   DROP CONSTRAINT IF EXISTS collection_posts_status_check;
 
 ALTER TABLE public.collection_posts
   ADD CONSTRAINT collection_posts_status_check
-  CHECK (status IN ('OPEN', 'PENDING_USER_CONFIRM', 'ASSIGNED', 'COMPLETED', 'CANCELLED'));
+  CHECK (
+    status IN (
+      'WAITING_COLLECTOR',
+      'COLLECTING',
+      'COMPLETED',
+      'CANCELLED'
+    )
+  );
 
 CREATE TABLE IF NOT EXISTS public.collection_post_offers (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

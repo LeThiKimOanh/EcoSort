@@ -22,6 +22,7 @@ import {
   getCollectorAssignedPosts,
   getCollectorSummary,
 } from "@/services/collection_post.service";
+import { normalizeCollectionFlowStatus } from "@/utils/collection-status";
 
 type AssignedPost = {
   id: string;
@@ -48,6 +49,8 @@ type AssignedPost = {
 
   collection_status: string;
 
+  status?: string;
+
   image_url?: string;
 
   images?: string[];
@@ -60,9 +63,13 @@ type AssignedPost = {
 };
 
 type CollectorSummary = {
-  totalAssigned: number;
+  /** Số đơn đang thu gom (COLLECTING) */
+  collecting: number;
 
   totalCompleted: number;
+
+  /** Mọi đơn đã từng gán cho collector (mọi trạng thái) */
+  totalAssigned: number;
 
   ratingCount: number;
 };
@@ -100,6 +107,9 @@ const STATUS_CONFIG: Record<
   },
 };
 
+const collectorFlowKey = (item: AssignedPost) =>
+  normalizeCollectionFlowStatus(item.collection_status || item.status);
+
 export default function CollectorAssignedScreen() {
   const router = useRouter();
 
@@ -116,8 +126,9 @@ export default function CollectorAssignedScreen() {
   const [items, setItems] = useState<AssignedPost[]>([]);
 
   const [summary, setSummary] = useState<CollectorSummary>({
-    totalAssigned: 0,
+    collecting: 0,
     totalCompleted: 0,
+    totalAssigned: 0,
     ratingCount: 0,
   });
 
@@ -137,13 +148,37 @@ export default function CollectorAssignedScreen() {
 
       const historyRes = await getCollectorHistory();
 
-      const assigned = assignedRes?.data || [];
+      const summaryRes = await getCollectorSummary();
 
-      const history = historyRes?.data || [];
+      const assigned = Array.isArray(assignedRes?.data)
+        ? assignedRes.data
+        : [];
 
-      setItems([...assigned, ...history]);
-    } catch (err) {
+      const history = Array.isArray(historyRes?.data) ? historyRes.data : [];
+
+      const merged = new Map<string, AssignedPost>();
+      for (const p of [...assigned, ...history]) {
+        if (p?.id) merged.set(p.id, p as AssignedPost);
+      }
+      setItems(Array.from(merged.values()));
+
+      const s = summaryRes?.data;
+      if (s && typeof s === "object") {
+        setSummary({
+          collecting: Number(s.collecting ?? 0),
+          totalCompleted: Number(s.totalCompleted ?? 0),
+          totalAssigned: Number(s.totalAssigned ?? 0),
+          ratingCount: Number(s.ratingCount ?? 0),
+        });
+      }
+    } catch (err: any) {
       console.log(err);
+      Alert.alert(
+        "Không tải được đơn thu gom",
+        err?.response?.data?.message ||
+          err?.message ||
+          "Kiểm tra kết nối hoặc đăng nhập lại.",
+      );
     } finally {
       setLoading(false);
     }
@@ -152,8 +187,11 @@ export default function CollectorAssignedScreen() {
   const filteredItems = useMemo(() => {
     const filtered =
       tab === "assigned"
-        ? items.filter((item) => item.collection_status === "COLLECTING")
-        : items.filter((item) => item.collection_status === "COMPLETED");
+        ? items.filter((item) => collectorFlowKey(item) === "COLLECTING")
+        : items.filter((item) => {
+            const k = collectorFlowKey(item);
+            return k === "COMPLETED" || k === "CANCELLED";
+          });
 
     if (!focusPostId) return filtered;
 
@@ -204,7 +242,7 @@ export default function CollectorAssignedScreen() {
 
       <View style={styles.summaryWrap}>
         <View style={styles.summaryCard}>
-          <Text style={styles.summaryValue}>{summary.totalAssigned}</Text>
+          <Text style={styles.summaryValue}>{summary.collecting}</Text>
 
           <Text style={styles.summaryLabel}>Đang xử lý</Text>
         </View>
@@ -257,7 +295,8 @@ export default function CollectorAssignedScreen() {
         renderItem={({ item }) => {
           const image = item.images?.[0] || item.image_url;
 
-          const status = STATUS_CONFIG[item.collection_status];
+          const flowKey = collectorFlowKey(item);
+          const status = STATUS_CONFIG[flowKey];
 
           const highlighted = focusPostId === item.id;
 
@@ -328,7 +367,7 @@ export default function CollectorAssignedScreen() {
                   </Text>
                 ) : null}
 
-                {item.collection_status === "COLLECTING" ? (
+                {flowKey === "COLLECTING" ? (
                   <Pressable
                     style={[
                       styles.completeBtn,
