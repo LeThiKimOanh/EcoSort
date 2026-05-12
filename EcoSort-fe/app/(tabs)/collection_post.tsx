@@ -35,22 +35,17 @@ import {
 
 import COLORS from "../../constants/colors";
 import { useProfileContext } from "@/contexts/profile-context";
+import {
+  COLLECTION_FLOW_STATUS_LABELS,
+  normalizeCollectionFlowStatus,
+} from "@/utils/collection-status";
 
-const STATUS_LABEL: Record<string, string> = {
-  OPEN: "Đơn đang mở",
-  PENDING_USER_CONFIRM: "Đang chờ người dân xác nhận",
-  ASSIGNED: "Đơn đã được chấp nhận",
-  COMPLETED: "Giao dịch đã hoàn tất",
-  CANCELLED: "Đơn đã hủy",
-};
-
-const statusColor = (status?: string) => {
+const statusColor = (raw?: string) => {
+  const status = normalizeCollectionFlowStatus(raw);
   switch (status) {
-    case "OPEN":
+    case "WAITING_COLLECTOR":
       return { bg: "#DCFCE7", text: "#166534" };
-    case "PENDING_USER_CONFIRM":
-      return { bg: "#FEF3C7", text: "#92400E" };
-    case "ASSIGNED":
+    case "COLLECTING":
       return { bg: "#DBEAFE", text: "#1D4ED8" };
     case "COMPLETED":
       return { bg: "#D1FAE5", text: "#047857" };
@@ -256,6 +251,9 @@ export default function CollectionPostsScreen() {
 
   const renderItem = ({ item }: any) => {
     const liked = likedPosts.includes(item.id);
+    const postStatus = normalizeCollectionFlowStatus(
+      item.collection_status || item.status,
+    );
 
     return (
       <View style={styles.card}>
@@ -288,7 +286,7 @@ export default function CollectionPostsScreen() {
             style={[
               styles.statusBadge,
               {
-                backgroundColor: statusColor(item.status).bg,
+                backgroundColor: statusColor(postStatus).bg,
               },
             ]}
           >
@@ -296,11 +294,11 @@ export default function CollectionPostsScreen() {
               style={[
                 styles.statusBadgeText,
                 {
-                  color: statusColor(item.status).text,
+                  color: statusColor(postStatus).text,
                 },
               ]}
             >
-              {STATUS_LABEL[item.status] || "Trạng thái không xác định"}
+              {COLLECTION_FLOW_STATUS_LABELS[postStatus]}
             </Text>
           </View>
           <Text style={styles.title}>{item.title}</Text>
@@ -391,7 +389,7 @@ export default function CollectionPostsScreen() {
         </View>
 
         {/* ACCEPT */}
-        {canSendOffer && item.status === "OPEN" ? (
+        {canSendOffer && postStatus === "WAITING_COLLECTOR" ? (
           <TouchableOpacity
             style={styles.acceptButton}
             onPress={() => handleAccept(item)}
@@ -416,7 +414,7 @@ export default function CollectionPostsScreen() {
         </Text>
         {isApprovedCollector ? (
           <Text style={styles.collectorHint}>
-            Chỉ có thể gửi yêu cầu ở các bài có trạng thái "Đơn đang mở".
+            Chỉ có thể gửi yêu cầu ở các bài có trạng thái "Chờ người nhận".
           </Text>
         ) : null}
       </View>

@@ -48,6 +48,32 @@ const normalizeNumber = (value) => {
   return Number.isFinite(n) ? n : null;
 };
 
+/** Canonical flow for filters (handles blank strings + legacy OPEN/ASSIGNED/… before migration). */
+const sqlEffectivePostFlow = (alias) => {
+  const p = alias ? `${alias}.` : "";
+  const u = `UPPER(COALESCE(NULLIF(TRIM(${p}collection_status), ''), NULLIF(TRIM(${p}status::text), '')))`;
+  return `(CASE ${u}
+    WHEN 'ASSIGNED' THEN 'COLLECTING'
+    WHEN 'OPEN' THEN 'WAITING_COLLECTOR'
+    WHEN 'PENDING_USER_CONFIRM' THEN 'WAITING_COLLECTOR'
+    WHEN 'COLLECTED' THEN 'COLLECTING'
+    ELSE ${u}
+  END)`;
+};
+
+/** Same normalization as sqlEffectivePostFlow but uses only `status` (DBs without collection_status). */
+const sqlFlowFromStatusOnly = (alias) => {
+  const p = alias ? `${alias}.` : "";
+  const u = `UPPER(NULLIF(TRIM(${p}status::text), ''))`;
+  return `(CASE ${u}
+    WHEN 'ASSIGNED' THEN 'COLLECTING'
+    WHEN 'OPEN' THEN 'WAITING_COLLECTOR'
+    WHEN 'PENDING_USER_CONFIRM' THEN 'WAITING_COLLECTOR'
+    WHEN 'COLLECTED' THEN 'COLLECTING'
+    ELSE ${u}
+  END)`;
+};
+
 const createPost = async (data) => {
   const {
     userId,
@@ -109,79 +135,133 @@ const createPost = async (data) => {
     normalizeNumber(ecoPoints) || 0,
   ];
 
-  const result = await pool.query(
-    `
-      INSERT INTO collection_posts (
-        user_id,
-        scan_id,
+  let result;
+  try {
+    result = await pool.query(
+      `
+        INSERT INTO collection_posts (
+          user_id,
+          scan_id,
+          title,
+          caption,
+          description,
+          waste_type,
+          quantity_value,
+          quantity_unit,
+          image_url,
+          images,
+          address,
+          current_location_name,
+          latitude,
+          longitude,
+          start_date,
+          end_date,
+          pickup_date,
+          pickup_time_from,
+          pickup_time_to,
+          contact_phone,
+          eco_points,
+          status,
+          approval_status,
+          collection_status
+        )
+        VALUES (
+          $1,$2,$3,$4,$5,
+          $6,$7,$8,$9,$10,
+          $11,$12,$13,$14,$15,
+          $16,$17,$18,$19,$20,
+          $21,'WAITING_COLLECTOR',$22,$23
+        )
+        RETURNING *
+        `,
+      [
+        userId,
+        scanId,
         title,
         caption,
         description,
-        waste_type,
-        quantity_value,
-        quantity_unit,
-        image_url,
-        images,
+        wasteType,
+        quantityValue,
+        quantityUnit,
+        finalImages?.[0] || null,
+        finalImages,
         address,
-        current_location_name,
+        currentLocationName,
         latitude,
         longitude,
-        start_date,
-        end_date,
-        pickup_date,
-        pickup_time_from,
-        pickup_time_to,
-        contact_phone,
-        eco_points,
-       approval_status,
-       collection_status
-      )
-      VALUES (
-        $1,$2,$3,$4,$5,
-        $6,$7,$8,$9,$10,
-        $11,$12,$13,$14,$15,
-        $16,$17,$18,$19,$20,
-        $21,$22,$23
-      )
-      RETURNING *
-      `,
-    [
-      userId,
-      scanId,
-      title,
-      caption,
-      description,
-      wasteType,
-      quantityValue,
-      quantityUnit,
-      finalImages?.[0] || null,
-      finalImages,
-      address,
-      currentLocationName,
-      latitude,
-      longitude,
-      startDate,
-      endDate,
-      pickupDate,
-      pickupTimeFrom,
-      pickupTimeTo,
-      contactPhone,
-      ecoPoints,
-
-      "PENDING",
-
-      "WAITING_COLLECTOR",
-    ],
-    //     $1::uuid, $2::int, $3::varchar, $4::text, $5::text,
-    //     $6::varchar, $7::numeric, $8::varchar, $9::text, $10::text[],
-    //     $11::text, $12::text, $13::numeric, $14::numeric, $15::date,
-    //     $16::date, $17::date, $18::time, $19::time, $20::varchar,
-    //     $21::int
-    //   )
-    //   RETURNING *
-    //   `,
-    // values,
-  );
+        startDate,
+        endDate,
+        pickupDate,
+        pickupTimeFrom,
+        pickupTimeTo,
+        contactPhone,
+        ecoPoints,
+        "PENDING",
+        "WAITING_COLLECTOR",
+      ],
+    );
+  } catch (err) {
+    // Backward-compatible fallback for DBs without approval/collection_status columns.
+    if (err?.code !== "42703") throw err;
+    result = await pool.query(
+      `
+        INSERT INTO collection_posts (
+          user_id,
+          scan_id,
+          title,
+          caption,
+          description,
+          waste_type,
+          quantity_value,
+          quantity_unit,
+          image_url,
+          images,
+          address,
+          current_location_name,
+          latitude,
+          longitude,
+          start_date,
+          end_date,
+          pickup_date,
+          pickup_time_from,
+          pickup_time_to,
+          contact_phone,
+          eco_points
+        )
+        VALUES (
+          $1,$2,$3,$4,$5,
+          $6,$7,$8,$9,$10,
+          $11,$12,$13,$14,$15,
+          $16,$17,$18,$19,$20,
+          $21
+        )
+        RETURNING *
+        `,
+      [
+        userId,
+        scanId,
+        title,
+        caption,
+        description,
+        wasteType,
+        quantityValue,
+        quantityUnit,
+        finalImages?.[0] || null,
+        finalImages,
+        address,
+        currentLocationName,
+        latitude,
+        longitude,
+        startDate,
+        endDate,
+        pickupDate,
+        pickupTimeFrom,
+        pickupTimeTo,
+        contactPhone,
+        ecoPoints,
+      ],
+    );
+  }
 
   return result.rows[0];
 };
@@ -190,7 +270,9 @@ const createPost = async (data) => {
    GET ALL POSTS
 ========================= */
 const getAllPosts = async () => {
-  const result = await pool.query(`
+  let result;
+  try {
+    result = await pool.query(`
       SELECT
         cp.*,
 
@@ -214,6 +296,25 @@ const getAllPosts = async () => {
       ORDER BY cp.created_at DESC
     
     `);
+  } catch (err) {
+    if (err?.code !== "42703") throw err;
+    result = await pool.query(`
+      SELECT
+        cp.*,
+        u.full_name,
+        u.avatar_url,
+        EXTRACT(
+          EPOCH FROM (
+            NOW() - cp.created_at
+          )
+        ) AS seconds_ago
+      FROM collection_posts cp
+      JOIN users u
+        ON cp.user_id = u.id
+      WHERE cp.status IS DISTINCT FROM 'CANCELLED'
+      ORDER BY cp.created_at DESC
+    `);
+  }
 
   return result.rows.map((post) => ({
     ...post,
@@ -457,28 +558,56 @@ const getComments = async (postId) => {
   return result.rows;
 };
 const approvePost = async (postId) => {
-  const result = await pool.query(
-    `
-    UPDATE collection_posts
-    SET approval_status = 'APPROVED'
-    WHERE id = $1
-    RETURNING *
-    `,
-    [postId],
-  );
+  let result;
+  try {
+    result = await pool.query(
+      `
+      UPDATE collection_posts
+      SET approval_status = 'APPROVED'
+      WHERE id = $1
+      RETURNING *
+      `,
+      [postId],
+    );
+  } catch (err) {
+    if (err?.code !== "42703") throw err;
+    result = await pool.query(
+      `
+      UPDATE collection_posts
+      SET status = 'WAITING_COLLECTOR'
+      WHERE id = $1
+      RETURNING *
+      `,
+      [postId],
+    );
+  }
 
   return result.rows[0];
 };
 const rejectPost = async (postId) => {
-  const result = await pool.query(
-    `
-    UPDATE collection_posts
-    SET approval_status = 'REJECTED'
-    WHERE id = $1
-    RETURNING *
-    `,
-    [postId],
-  );
+  let result;
+  try {
+    result = await pool.query(
+      `
+      UPDATE collection_posts
+      SET approval_status = 'REJECTED'
+      WHERE id = $1
+      RETURNING *
+      `,
+      [postId],
+    );
+  } catch (err) {
+    if (err?.code !== "42703") throw err;
+    result = await pool.query(
+      `
+      UPDATE collection_posts
+      SET status = 'CANCELLED'
+      WHERE id = $1
+      RETURNING *
+      `,
+      [postId],
+    );
+  }
 
   return result.rows[0];
 };
@@ -515,49 +644,79 @@ const getAllPostsForAdmin = async () => {
   }));
 };
 const getNearbyPosts = async (latitude, longitude) => {
-  const result = await pool.query(
-    `
-    SELECT
-      cp.*,
-
-      u.full_name,
-
-      (
-        6371 *
-        acos(
-          cos(radians($1))
-          *
-          cos(radians(cp.latitude))
-          *
-          cos(
-            radians(cp.longitude)
-            - radians($2)
+  let result;
+  try {
+    result = await pool.query(
+      `
+      SELECT
+        cp.*,
+        u.full_name,
+        (
+          6371 *
+          acos(
+            cos(radians($1))
+            *
+            cos(radians(cp.latitude))
+            *
+            cos(
+              radians(cp.longitude)
+              - radians($2)
+            )
+            +
+            sin(radians($1))
+            *
+            sin(radians(cp.latitude))
           )
-          +
-          sin(radians($1))
-          *
-          sin(radians(cp.latitude))
-        )
-      ) AS distance
-
-    FROM collection_posts cp
-
-    JOIN users u
-      ON cp.user_id = u.id
-
-    WHERE
-      cp.approval_status = 'APPROVED'
-
-      AND cp.latitude IS NOT NULL
-
-      AND cp.longitude IS NOT NULL
-
-    ORDER BY distance ASC
-
-    LIMIT 20
-    `,
-    [latitude, longitude],
-  );
+        ) AS distance
+      FROM collection_posts cp
+      JOIN users u
+        ON cp.user_id = u.id
+      WHERE
+        cp.approval_status = 'APPROVED'
+        AND cp.latitude IS NOT NULL
+        AND cp.longitude IS NOT NULL
+      ORDER BY distance ASC
+      LIMIT 20
+      `,
+      [latitude, longitude],
+    );
+  } catch (err) {
+    if (err?.code !== "42703") throw err;
+    result = await pool.query(
+      `
+      SELECT
+        cp.*,
+        u.full_name,
+        (
+          6371 *
+          acos(
+            cos(radians($1))
+            *
+            cos(radians(cp.latitude))
+            *
+            cos(
+              radians(cp.longitude)
+              - radians($2)
+            )
+            +
+            sin(radians($1))
+            *
+            sin(radians(cp.latitude))
+          )
+        ) AS distance
+      FROM collection_posts cp
+      JOIN users u
+        ON cp.user_id = u.id
+      WHERE
+        cp.status IS DISTINCT FROM 'CANCELLED'
+        AND cp.latitude IS NOT NULL
+        AND cp.longitude IS NOT NULL
+      ORDER BY distance ASC
+      LIMIT 20
+      `,
+      [latitude, longitude],
+    );
+  }
 
   return result.rows.map((post) => ({
     ...post,
@@ -592,35 +751,69 @@ const createOffer = async (client, { postId, collectorId, message }) => {
 };
 
 const getOfferById = async (offerId) => {
-  const result = await pool.query(
-    `
-      SELECT o.*,
-             cp.user_id AS post_owner_id,
-             cp.collection_status AS post_status,
-             cp.title AS post_title,
-             cp.waste_type,
-             cp.quantity_value,
-             cp.quantity_unit,
-             cp.address,
-             cp.contact_phone,
-             cp.payment_method,
-             cp.image_url,
-             cp.images,
-             cp.caption,
-             cp.description,
-             cp.latitude,
-             cp.longitude,
-             cp.created_at AS post_created_at,
-             u.full_name AS collector_full_name,
-             u.avatar_url AS collector_avatar_url,
-             u.phone AS collector_phone
-      FROM collection_post_offers o
-      JOIN collection_posts cp ON cp.id = o.post_id
-      JOIN users u ON u.id = o.collector_id
-      WHERE o.id = $1::uuid
-      `,
-    [offerId],
-  );
+  let result;
+  try {
+    result = await pool.query(
+      `
+        SELECT o.*,
+               cp.user_id AS post_owner_id,
+               COALESCE(cp.collection_status, cp.status) AS post_status,
+               cp.title AS post_title,
+               cp.waste_type,
+               cp.quantity_value,
+               cp.quantity_unit,
+               cp.address,
+               cp.contact_phone,
+               cp.payment_method,
+               cp.image_url,
+               cp.images,
+               cp.caption,
+               cp.description,
+               cp.latitude,
+               cp.longitude,
+               cp.created_at AS post_created_at,
+               u.full_name AS collector_full_name,
+               u.avatar_url AS collector_avatar_url,
+               u.phone AS collector_phone
+        FROM collection_post_offers o
+        JOIN collection_posts cp ON cp.id = o.post_id
+        JOIN users u ON u.id = o.collector_id
+        WHERE o.id = $1::uuid
+        `,
+      [offerId],
+    );
+  } catch (err) {
+    if (err?.code !== "42703") throw err;
+    result = await pool.query(
+      `
+        SELECT o.*,
+               cp.user_id AS post_owner_id,
+               cp.status AS post_status,
+               cp.title AS post_title,
+               cp.waste_type,
+               cp.quantity_value,
+               cp.quantity_unit,
+               cp.address,
+               cp.contact_phone,
+               cp.payment_method,
+               cp.image_url,
+               cp.images,
+               cp.caption,
+               cp.description,
+               cp.latitude,
+               cp.longitude,
+               cp.created_at AS post_created_at,
+               u.full_name AS collector_full_name,
+               u.avatar_url AS collector_avatar_url,
+               u.phone AS collector_phone
+        FROM collection_post_offers o
+        JOIN collection_posts cp ON cp.id = o.post_id
+        JOIN users u ON u.id = o.collector_id
+        WHERE o.id = $1::uuid
+        `,
+      [offerId],
+    );
+  }
   return result.rows[0] || null;
 };
 
@@ -655,7 +848,21 @@ const updatePostStatus = async (
   { postId, status, collectorId, cancelReason },
 ) => {
   const db = client || pool;
-  const result = await db.query(
+  const params = [postId, status, collectorId || null, cancelReason || null];
+  const sqlAttempts = [
+    `
+      UPDATE collection_posts
+      SET collection_status = $2::varchar,
+          status = $2::varchar,
+          collector_id = COALESCE($3::uuid, collector_id),
+          cancel_reason = CASE
+            WHEN $2::varchar = 'CANCELLED' THEN COALESCE($4::text, cancel_reason)
+            ELSE cancel_reason
+          END,
+          updated_at = NOW()
+      WHERE id = $1::uuid
+      RETURNING *
+      `,
     `
       UPDATE collection_posts
       SET collection_status = $2::varchar,
@@ -668,9 +875,30 @@ const updatePostStatus = async (
       WHERE id = $1::uuid
       RETURNING *
       `,
-    [postId, status, collectorId || null, cancelReason || null],
-  );
-  return result.rows[0] || null;
+    `
+      UPDATE collection_posts
+      SET status = $2::varchar,
+          collector_id = COALESCE($3::uuid, collector_id),
+          cancel_reason = CASE
+            WHEN $2::varchar = 'CANCELLED' THEN COALESCE($4::text, cancel_reason)
+            ELSE cancel_reason
+          END,
+          updated_at = NOW()
+      WHERE id = $1::uuid
+      RETURNING *
+      `,
+  ];
+  let lastErr;
+  for (const sql of sqlAttempts) {
+    try {
+      const result = await db.query(sql, params);
+      return result.rows[0] || null;
+    } catch (err) {
+      if (err?.code !== "42703") throw err;
+      lastErr = err;
+    }
+  }
+  throw lastErr;
 };
 
 const updateOfferStatus = async (client, offerId, status) => {
@@ -721,8 +949,8 @@ const listAssignedForCollector = async (
   collectorId,
   { limit = 30, offset = 0 },
 ) => {
-  const result = await pool.query(
-    `
+  const params = [collectorId, limit, offset];
+  const sql = (flowExpr) => `
       SELECT cp.*,
              u.full_name AS owner_full_name,
              u.avatar_url AS owner_avatar_url,
@@ -730,13 +958,18 @@ const listAssignedForCollector = async (
       FROM collection_posts cp
       JOIN users u ON u.id = cp.user_id
       WHERE cp.collector_id = $1::uuid
-        AND cp.collection_status = 'COLLECTING'
+        AND ${flowExpr} = 'COLLECTING'
       ORDER BY cp.updated_at DESC
       LIMIT $2 OFFSET $3
-      `,
-    [collectorId, limit, offset],
-  );
-  return result.rows;
+      `;
+  try {
+    const result = await pool.query(sql(sqlEffectivePostFlow("cp")), params);
+    return result.rows;
+  } catch (err) {
+    if (err?.code !== "42703") throw err;
+    const result = await pool.query(sql(sqlFlowFromStatusOnly("cp")), params);
+    return result.rows;
+  }
 };
 
 const listTransactionsForAdmin = async ({ status, limit = 50, offset = 0 }) => {
@@ -744,12 +977,12 @@ const listTransactionsForAdmin = async ({ status, limit = 50, offset = 0 }) => {
   let where = "";
   if (status) {
     params.push(status);
-    where = `WHERE cp.collection_status = $3`;
+    where = `WHERE ${sqlEffectivePostFlow("cp")} = UPPER($3::text)`;
   }
   const result = await pool.query(
     `
       SELECT cp.id,
-             cp.collection_status,
+             COALESCE(cp.collection_status, cp.status) AS collection_status,
              cp.title,
              cp.waste_type,
              cp.quantity_value,
@@ -779,61 +1012,152 @@ const listTransactionsForAdmin = async ({ status, limit = 50, offset = 0 }) => {
 };
 
 const markCollectorCompleted = async (client, { postId, collectorId }) => {
-  const db = client || pool;
-
-  const result = await db.query(
+  const params = [postId, collectorId];
+  const attempts = [
     `
       UPDATE collection_posts
-
+      SET
+        collection_status = 'COMPLETED',
+        status = 'COMPLETED',
+        collector_completed_at = NOW(),
+        updated_at = NOW()
+      WHERE
+        id = $1::uuid
+        AND collector_id = $2::uuid
+        AND ${sqlEffectivePostFlow(null)} = 'COLLECTING'
+      RETURNING *
+    `,
+    `
+      UPDATE collection_posts
       SET
         collection_status = 'COMPLETED',
         collector_completed_at = NOW(),
         updated_at = NOW()
-
       WHERE
         id = $1::uuid
-
         AND collector_id = $2::uuid
-
         AND collection_status = 'COLLECTING'
-
       RETURNING *
     `,
-    [postId, collectorId],
-  );
+    `
+      UPDATE collection_posts
+      SET
+        status = 'COMPLETED',
+        collector_completed_at = NOW(),
+        updated_at = NOW()
+      WHERE
+        id = $1::uuid
+        AND collector_id = $2::uuid
+        AND status = 'COLLECTING'
+      RETURNING *
+    `,
+  ];
 
-  return result.rows[0] || null;
+  if (!client) {
+    let lastErr;
+    for (const sql of attempts) {
+      try {
+        const result = await pool.query(sql, params);
+        return result.rows[0] || null;
+      } catch (err) {
+        if (err?.code !== "42703") throw err;
+        lastErr = err;
+      }
+    }
+    throw lastErr;
+  }
+
+  let lastErr;
+  for (let i = 0; i < attempts.length; i++) {
+    const sp = `eco_mark_coll_${i}`;
+    try {
+      await client.query(`SAVEPOINT ${sp}`);
+      const result = await client.query(attempts[i], params);
+      await client.query(`RELEASE SAVEPOINT ${sp}`);
+      return result.rows[0] || null;
+    } catch (err) {
+      await client.query(`ROLLBACK TO SAVEPOINT ${sp}`);
+      if (err?.code !== "42703") throw err;
+      lastErr = err;
+    }
+  }
+  throw lastErr;
 };
 
 const confirmCompletedByOwner = async (client, { postId, ownerId }) => {
-  const db = client || pool;
-
-  const result = await db.query(
+  const params = [postId, ownerId];
+  const attempts = [
     `
       UPDATE collection_posts
-
       SET
         collection_status = 'COMPLETED',
-
+        status = 'COMPLETED',
         resident_confirmed_at = NOW(),
-
         updated_at = NOW()
-
       WHERE
         id = $1::uuid
-
         AND user_id = $2::uuid
-
-        AND collection_status = 'COMPLETED'
-
+        AND ${sqlEffectivePostFlow(null)} = 'COMPLETED'
         AND collector_completed_at IS NOT NULL
-
       RETURNING *
     `,
-    [postId, ownerId],
-  );
+    `
+      UPDATE collection_posts
+      SET
+        collection_status = 'COMPLETED',
+        resident_confirmed_at = NOW(),
+        updated_at = NOW()
+      WHERE
+        id = $1::uuid
+        AND user_id = $2::uuid
+        AND collection_status = 'COMPLETED'
+        AND collector_completed_at IS NOT NULL
+      RETURNING *
+    `,
+    `
+      UPDATE collection_posts
+      SET
+        status = 'COMPLETED',
+        resident_confirmed_at = NOW(),
+        updated_at = NOW()
+      WHERE
+        id = $1::uuid
+        AND user_id = $2::uuid
+        AND status = 'COMPLETED'
+        AND collector_completed_at IS NOT NULL
+      RETURNING *
+    `,
+  ];
 
-  return result.rows[0] || null;
+  if (!client) {
+    let lastErr;
+    for (const sql of attempts) {
+      try {
+        const result = await pool.query(sql, params);
+        return result.rows[0] || null;
+      } catch (err) {
+        if (err?.code !== "42703") throw err;
+        lastErr = err;
+      }
+    }
+    throw lastErr;
+  }
+
+  let lastErr;
+  for (let i = 0; i < attempts.length; i++) {
+    const sp = `eco_confirm_owner_${i}`;
+    try {
+      await client.query(`SAVEPOINT ${sp}`);
+      const result = await client.query(attempts[i], params);
+      await client.query(`RELEASE SAVEPOINT ${sp}`);
+      return result.rows[0] || null;
+    } catch (err) {
+      await client.query(`ROLLBACK TO SAVEPOINT ${sp}`);
+      if (err?.code !== "42703") throw err;
+      lastErr = err;
+    }
+  }
+  throw lastErr;
 };
 
 const listOwnerTransactions = async (ownerId, { limit = 30, offset = 0 }) => {
@@ -861,15 +1185,16 @@ const listCollectorHistory = async (
   const params = [collectorId, limit, offset];
 
   let whereStatus = "";
+  let whereStatusFallback = "";
 
   if (status) {
     params.push(status);
 
-    whereStatus = `AND cp.collection_status = $4::varchar`;
+    whereStatus = `AND ${sqlEffectivePostFlow("cp")} = UPPER($4::text)`;
+    whereStatusFallback = `AND ${sqlFlowFromStatusOnly("cp")} = UPPER($4::text)`;
   }
 
-  const result = await pool.query(
-    `
+  const sql = (extraWhere) => `
       SELECT
         cp.*,
 
@@ -887,21 +1212,25 @@ const listCollectorHistory = async (
       WHERE
         cp.collector_id = $1::uuid
 
-        ${whereStatus}
+        ${extraWhere}
 
       ORDER BY cp.updated_at DESC
 
       LIMIT $2 OFFSET $3
-    `,
-    params,
-  );
+    `;
 
-  return result.rows;
+  try {
+    const result = await pool.query(sql(whereStatus), params);
+    return result.rows;
+  } catch (err) {
+    if (err?.code !== "42703") throw err;
+    const result = await pool.query(sql(whereStatusFallback), params);
+    return result.rows;
+  }
 };
 
 const getCollectorSummary = async (collectorId) => {
-  const result = await pool.query(
-    `
+  const buildSql = (effExpr) => `
       SELECT
 
         COUNT(*) FILTER (
@@ -910,18 +1239,28 @@ const getCollectorSummary = async (collectorId) => {
 
         COUNT(*) FILTER (
           WHERE collector_id = $1::uuid
-            AND collection_status = 'COMPLETED'
+            AND ${effExpr} = 'COMPLETED'
         ) AS total_completed,
 
         COUNT(*) FILTER (
           WHERE collector_id = $1::uuid
-            AND collection_status = 'COLLECTING'
+            AND ${effExpr} = 'COLLECTING'
         ) AS collecting
 
       FROM collection_posts
-    `,
-    [collectorId],
-  );
+    `;
+
+  let result;
+  try {
+    result = await pool.query(buildSql(sqlEffectivePostFlow(null)), [
+      collectorId,
+    ]);
+  } catch (err) {
+    if (err?.code !== "42703") throw err;
+    result = await pool.query(buildSql(sqlFlowFromStatusOnly(null)), [
+      collectorId,
+    ]);
+  }
 
   const row = result.rows[0] || {};
 

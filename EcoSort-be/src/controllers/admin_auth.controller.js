@@ -59,7 +59,23 @@ const login = async (req, res) => {
       admin: fresh,
     });
   } catch (e) {
-    res.status(401).json({ message: e.message });
+    if (e?.code === "42P01") {
+      return res.status(500).json({
+        message:
+          "Thiếu bảng quản trị trong database. Vui lòng chạy Database/schema_admins.sql rồi thử lại.",
+      });
+    }
+
+    const message = e?.message || "Đăng nhập quản trị thất bại";
+    const authErrorHints = [
+      "Email không hợp lệ",
+      "Nhập mật khẩu",
+      "Email hoặc mật khẩu không đúng",
+      "Tài khoản chưa xác thực email",
+    ];
+    const isAuthError = authErrorHints.some((hint) => message.includes(hint));
+
+    return res.status(isAuthError ? 401 : 500).json({ message });
   }
 };
 

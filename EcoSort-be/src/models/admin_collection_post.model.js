@@ -82,11 +82,11 @@ class CollectionPostModel {
         COUNT(*) AS total_posts,
 
         COUNT(*) FILTER (
-          WHERE status = 'Pending'
+          WHERE approval_status = 'PENDING'
         ) AS pending_posts,
 
         COUNT(*) FILTER (
-          WHERE status = 'Completed'
+          WHERE COALESCE(collection_status, status) = 'COMPLETED'
         ) AS completed_posts,
 
         COALESCE(SUM(quantity_value),0) AS total_quantity

@@ -6,6 +6,32 @@ const pendingPostsEl = document.getElementById("pendingPosts");
 
 const completedPostsEl = document.getElementById("completedPosts");
 
+const COLLECTION_FLOW_STATUS_VI = {
+  WAITING_COLLECTOR: "Chờ người nhận",
+  COLLECTING: "Đang thu gom",
+  COMPLETED: "Đã hoàn tất",
+  CANCELLED: "Đã hủy",
+};
+
+function formatCollectionFlowStatus(raw) {
+  if (!raw) return "—";
+  return COLLECTION_FLOW_STATUS_VI[raw] || raw;
+}
+
+function collectionFlowKey(post) {
+  const s = String(post.collection_status || post.status || "").toUpperCase();
+  if (s === "OPEN" || s === "PENDING_USER_CONFIRM") return "WAITING_COLLECTOR";
+  if (s === "ASSIGNED" || s === "COLLECTED") return "COLLECTING";
+  if (
+    s === "WAITING_COLLECTOR" ||
+    s === "COLLECTING" ||
+    s === "COMPLETED" ||
+    s === "CANCELLED"
+  )
+    return s;
+  return s || "WAITING_COLLECTOR";
+}
+
 /* =========================
    LOAD POSTS
 ========================= */
@@ -34,7 +60,7 @@ function renderDashboard(posts) {
   ).length;
 
   completedPostsEl.textContent = posts.filter(
-    (p) => p.collection_status === "COMPLETED",
+    (p) => collectionFlowKey(p) === "COMPLETED",
   ).length;
 }
 
@@ -109,7 +135,7 @@ function renderPosts(posts) {
 
         <td>
           <span class="collector-status">
-            ${post.collection_status}
+            ${formatCollectionFlowStatus(collectionFlowKey(post))}
           </span>
         </td>
 

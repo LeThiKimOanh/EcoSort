@@ -3,6 +3,34 @@ const notificationModel = require("../models/notification.model");
 const userModel = require("../models/user.model");
 const pool = require("../config/db");
 
+const normalizeImages = (images, imageUrl) => {
+  let parsed = [];
+
+  if (Array.isArray(images)) {
+    parsed = images;
+  } else if (typeof images === "string") {
+    try {
+      parsed = JSON.parse(images);
+    } catch {
+      parsed = images.replace(/[{}]/g, "").split(",");
+    }
+  }
+
+  parsed = parsed.filter(
+    (img) =>
+      typeof img === "string" &&
+      img.trim() !== "" &&
+      img !== "null" &&
+      img.startsWith("http"),
+  );
+
+  if (parsed.length === 0 && imageUrl) {
+    parsed = [imageUrl];
+  }
+
+  return parsed;
+};
+
 exports.createPost = async (req, res) => {
   try {
     const userId = req.user.id;
@@ -359,6 +387,18 @@ exports.getAllPostsForAdmin = async (req, res) => {
 
 const APPROVED_COLLECTOR = "approved";
 
+/** Canonical lifecycle: WAITING_COLLECTOR | COLLECTING | COMPLETED | CANCELLED (legacy aliases still accepted). */
+const normalizeCollectionStatus = (rawStatus) => {
+  const s = String(rawStatus || "").toUpperCase();
+  if (s === "WAITING_COLLECTOR" || s === "OPEN" || s === "PENDING_USER_CONFIRM")
+    return "WAITING_COLLECTOR";
+  if (s === "COLLECTING" || s === "ASSIGNED" || s === "COLLECTED")
+    return "COLLECTING";
+  if (s === "COMPLETED") return "COMPLETED";
+  if (s === "CANCELLED" || s === "REJECTED") return "CANCELLED";
+  return "";
+};
+
 async function getCurrentUser(userId) {
   const user = await userModel.findUserById(userId);
   if (!user) {
@@ -402,7 +442,10 @@ exports.createOffer = async (req, res) => {
         .status(400)
         .json({ message: "Không thể nhận bài của chính bạn" });
     }
-    if (post.collection_status !== "WAITING_COLLECTOR") {
+    const postStatus = normalizeCollectionStatus(
+      post.collection_status || post.status,
+    );
+    if (postStatus !== "WAITING_COLLECTOR") {
       await client.query("ROLLBACK");
       return res
         .status(400)
@@ -527,17 +570,35 @@ exports.acceptOffer = async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    /* SAVEPOINT: nếu SELECT thử cột collection_status lỗi (42703), TX không bị abort vĩnh viễn */
+    await client.query("SAVEPOINT accept_offer_row");
 
-    const rowResult = await client.query(
-      `
-        SELECT o.*, cp.user_id AS post_owner_id, cp.collection_status AS post_status
-        FROM collection_post_offers o
-        JOIN collection_posts cp ON cp.id = o.post_id
-        WHERE o.id = $1::uuid
-        FOR UPDATE
-      `,
-      [offerId],
-    );
+    let rowResult;
+    try {
+      rowResult = await client.query(
+        `
+          SELECT o.*, cp.user_id AS post_owner_id, COALESCE(cp.collection_status, cp.status) AS post_status
+          FROM collection_post_offers o
+          JOIN collection_posts cp ON cp.id = o.post_id
+          WHERE o.id = $1::uuid
+          FOR UPDATE
+        `,
+        [offerId],
+      );
+    } catch (err) {
+      if (err?.code !== "42703") throw err;
+      await client.query("ROLLBACK TO SAVEPOINT accept_offer_row");
+      rowResult = await client.query(
+        `
+          SELECT o.*, cp.user_id AS post_owner_id, cp.status AS post_status
+          FROM collection_post_offers o
+          JOIN collection_posts cp ON cp.id = o.post_id
+          WHERE o.id = $1::uuid
+          FOR UPDATE
+        `,
+        [offerId],
+      );
+    }
     const row = rowResult.rows[0];
     if (!row) {
       await client.query("ROLLBACK");
@@ -557,7 +618,8 @@ exports.acceptOffer = async (req, res) => {
         .status(400)
         .json({ message: "Yêu cầu này không còn ở trạng thái chờ" });
     }
-    if (row.post_status !== "WAITING_COLLECTOR") {
+    const postStatus = normalizeCollectionStatus(row.post_status);
+    if (postStatus !== "WAITING_COLLECTOR") {
       await client.query("ROLLBACK");
       return res
         .status(400)
@@ -570,13 +632,16 @@ exports.acceptOffer = async (req, res) => {
       acceptedOfferId: offerId,
     });
 
-    const postUpdated = await client.query(
-      `
+    await client.query("SAVEPOINT accept_offer_post_update");
+    let postUpdated;
+    try {
+      postUpdated = await client.query(
+        `
     UPDATE collection_posts
 
     SET
       collection_status = 'COLLECTING',
-
+      status = 'COLLECTING',
       collector_id = $2::uuid,
 
       contact_phone = COALESCE(
@@ -595,13 +660,119 @@ exports.acceptOffer = async (req, res) => {
 
     RETURNING *
   `,
-      [
-        row.post_id,
-        row.collector_id,
-        contactPhone || null,
-        paymentMethod || "cash",
-      ],
-    );
+        [
+          row.post_id,
+          row.collector_id,
+          contactPhone || null,
+          paymentMethod || "cash",
+        ],
+      );
+    } catch (err) {
+      if (err?.code === "23514") {
+        /* DB cũ: check status không có COLLECTING — dùng ASSIGNED; đọc lại vẫn coi là đang thu gom */
+        await client.query("ROLLBACK TO SAVEPOINT accept_offer_post_update");
+        try {
+          postUpdated = await client.query(
+            `
+    UPDATE collection_posts
+    SET
+      collection_status = 'COLLECTING',
+      status = 'ASSIGNED',
+      collector_id = $2::uuid,
+      contact_phone = COALESCE($3::text, contact_phone),
+      payment_method = COALESCE($4::varchar, payment_method),
+      updated_at = NOW()
+    WHERE id = $1::uuid
+    RETURNING *
+    `,
+            [
+              row.post_id,
+              row.collector_id,
+              contactPhone || null,
+              paymentMethod || "cash",
+            ],
+          );
+        } catch (e1) {
+          if (e1?.code !== "42703") throw e1;
+          await client.query("ROLLBACK TO SAVEPOINT accept_offer_post_update");
+          try {
+            postUpdated = await client.query(
+              `
+    UPDATE collection_posts
+    SET
+      collection_status = 'COLLECTING',
+      status = 'ASSIGNED',
+      collector_id = $2::uuid,
+      contact_phone = COALESCE($3::text, contact_phone),
+      updated_at = NOW()
+    WHERE id = $1::uuid
+    RETURNING *
+    `,
+              [row.post_id, row.collector_id, contactPhone || null],
+            );
+          } catch (e2) {
+            if (e2?.code !== "42703") throw e2;
+            await client.query("ROLLBACK TO SAVEPOINT accept_offer_post_update");
+            postUpdated = await client.query(
+              `
+    UPDATE collection_posts
+    SET
+      status = 'ASSIGNED',
+      collector_id = $2::uuid,
+      contact_phone = COALESCE($3::text, contact_phone),
+      updated_at = NOW()
+    WHERE id = $1::uuid
+    RETURNING *
+    `,
+              [row.post_id, row.collector_id, contactPhone || null],
+            );
+          }
+        }
+      } else if (err?.code !== "42703") throw err;
+      else {
+      await client.query("ROLLBACK TO SAVEPOINT accept_offer_post_update");
+      try {
+        postUpdated = await client.query(
+          `
+    UPDATE collection_posts
+    SET
+      collection_status = 'COLLECTING',
+      status = 'COLLECTING',
+      collector_id = $2::uuid,
+      contact_phone = COALESCE($3::text, contact_phone),
+      updated_at = NOW()
+    WHERE id = $1::uuid
+    RETURNING *
+    `,
+          [row.post_id, row.collector_id, contactPhone || null],
+        );
+      } catch (err2) {
+        if (err2?.code !== "42703") throw err2;
+        await client.query("ROLLBACK TO SAVEPOINT accept_offer_post_update");
+        postUpdated = await client.query(
+          `
+    UPDATE collection_posts
+    SET
+      status = 'COLLECTING',
+      collector_id = $2::uuid,
+      contact_phone = COALESCE($3::text, contact_phone),
+      updated_at = NOW()
+    WHERE id = $1::uuid
+    RETURNING *
+    `,
+          [row.post_id, row.collector_id, contactPhone || null],
+        );
+      }
+      }
+    }
+
+    if (!postUpdated?.rows?.[0]) {
+      await client.query("ROLLBACK");
+      return res.status(500).json({
+        message:
+          "Không cập nhật được bài đăng sau khi chấp nhận. Kiểm tra constraint status và migration database.",
+      });
+    }
 
     await client.query("COMMIT");
 
@@ -648,10 +819,10 @@ exports.cancelMyPost = async (req, res) => {
         .status(403)
         .json({ message: "Bạn không có quyền hủy bài này" });
     }
-    if (
-      post.collection_status === "COMPLETED" ||
-      post.collection_status === "CANCELLED"
-    ) {
+    const flowStatus = normalizeCollectionStatus(
+      post.collection_status || post.status,
+    );
+    if (flowStatus === "COMPLETED" || flowStatus === "CANCELLED") {
       await client.query("ROLLBACK");
       return res
         .status(400)

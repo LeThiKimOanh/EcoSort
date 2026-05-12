@@ -16,11 +16,16 @@ import {
   getOwnerTransactions,
   ownerConfirmCompleted,
 } from "@/services/collection_post.service";
+import {
+  COLLECTION_FLOW_STATUS_LABELS,
+  normalizeCollectionFlowStatus,
+} from "@/utils/collection-status";
 
 type OwnerTransaction = {
   id: string;
   title: string;
-  status: string;
+  status?: string;
+  collection_status?: string;
   waste_type?: string;
   quantity_value?: number;
   quantity_unit?: string;
@@ -30,14 +35,6 @@ type OwnerTransaction = {
   collector_completed_at?: string | null;
   resident_confirmed_at?: string | null;
   updated_at?: string;
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  OPEN: "Đơn đang mở",
-  PENDING_USER_CONFIRM: "Đang chờ xác nhận",
-  ASSIGNED: "Đơn đã được chấp nhận",
-  COMPLETED: "Giao dịch đã hoàn tất",
-  CANCELLED: "Đơn đã hủy",
 };
 
 export default function MyPickupPostsScreen() {
@@ -71,8 +68,11 @@ export default function MyPickupPostsScreen() {
     );
   }, [focusPostId, items]);
 
+  const getPostStatus = (item: OwnerTransaction) =>
+    normalizeCollectionFlowStatus(item.collection_status || item.status);
+
   const canConfirm = (item: OwnerTransaction) =>
-    item.status === "ASSIGNED" &&
+    getPostStatus(item) === "COMPLETED" &&
     !!item.collector_completed_at &&
     !item.resident_confirmed_at;
 
@@ -119,7 +119,8 @@ export default function MyPickupPostsScreen() {
                 {item.title || "Đơn thu gom"}
               </Text>
               <Text style={styles.row}>
-                Trạng thái: {STATUS_LABEL[item.status] || item.status}
+                Trạng thái:{" "}
+                {COLLECTION_FLOW_STATUS_LABELS[getPostStatus(item)]}
               </Text>
               <Text style={styles.row}>
                 Người thu gom: {item.collector_full_name || "-"}

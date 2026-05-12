@@ -37,12 +37,12 @@ CREATE TABLE collection_posts (
     contact_phone VARCHAR(30),
 
     -- Trạng thái bài đăng
-    status VARCHAR(30) DEFAULT 'OPEN',
+    status VARCHAR(30) DEFAULT 'WAITING_COLLECTOR',
     /*
-      OPEN        = đang chờ nhận
-      COLLECTING  = đã có người nhận
-      COMPLETED   = đã hoàn tất
-      CANCELLED   = đã huỷ
+      WAITING_COLLECTOR = chờ người thu gom nhận đơn
+      COLLECTING        = đang thu gom
+      COMPLETED         = đã hoàn tất
+      CANCELLED         = đã huỷ
     */
 
     -- Người nhận thu gom

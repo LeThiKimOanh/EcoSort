@@ -19,6 +19,10 @@ import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 
 import { getMyCollectionPosts } from "../../../services/collection_post.service";
+import {
+  collectionFlowStatusLabel,
+  normalizeCollectionFlowStatus,
+} from "@/utils/collection-status";
 
 const { width } = Dimensions.get("window");
 
@@ -66,19 +70,25 @@ export default function PostHistoryScreen() {
     }
   };
 
-  const renderCollectionStatus = (status: string) => {
-    switch (status) {
-      case "COLLECTED":
-        return (
-          <Text style={styles.collectorText}>Đã có người nhận thu gom</Text>
-        );
-
-      case "COMPLETED":
-        return <Text style={styles.completedText}>Đã hoàn thành</Text>;
-
-      default:
-        return <Text style={styles.waitingText}>Chưa có người nhận</Text>;
-    }
+  const renderCollectionStatus = (
+    collectionStatus?: string,
+    statusFallback?: string,
+  ) => {
+    const key = normalizeCollectionFlowStatus(
+      collectionStatus || statusFallback,
+    );
+    const label = collectionFlowStatusLabel(
+      collectionStatus || statusFallback,
+    );
+    const style =
+      key === "COLLECTING"
+        ? styles.collectorText
+        : key === "COMPLETED"
+          ? styles.completedText
+          : key === "CANCELLED"
+            ? styles.cancelledText
+            : styles.waitingText;
+    return <Text style={style}>{label}</Text>;
   };
 
   const renderImages = (images: string[]) => {
@@ -195,7 +205,10 @@ export default function PostHistoryScreen() {
                     marginTop: 14,
                   }}
                 >
-                  {renderCollectionStatus(item.collection_status)}
+                  {renderCollectionStatus(
+                    item.collection_status,
+                    item.status,
+                  )}
                 </View>
               </View>
             </View>
@@ -331,6 +344,12 @@ const styles = StyleSheet.create({
 
   completedText: {
     color: "#16A34A",
+    fontWeight: "700",
+    fontSize: 14,
+  },
+
+  cancelledText: {
+    color: "#DC2626",
     fontWeight: "700",
     fontSize: 14,
   },

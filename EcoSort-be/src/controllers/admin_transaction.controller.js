@@ -3,9 +3,8 @@ const collectionPostModel = require("../models/collectionPost.model");
 const notificationModel = require("../models/notification.model");
 
 const ALLOWED_STATUSES = new Set([
-  "OPEN",
-  "PENDING_USER_CONFIRM",
-  "ASSIGNED",
+  "WAITING_COLLECTOR",
+  "COLLECTING",
   "COMPLETED",
   "CANCELLED",
 ]);
@@ -54,8 +53,45 @@ const updateTransactionStatus = async (req, res) => {
       return res.status(404).json({ message: "Không tìm thấy giao dịch" });
     }
 
-    const result = await client.query(
-      `
+    const params = [postId, status, reason];
+    let result;
+    try {
+      result = await client.query(
+        `
+      UPDATE collection_posts
+      SET collection_status = $2::varchar,
+          status = $2::varchar,
+          cancel_reason = CASE
+            WHEN $2::varchar = 'CANCELLED' THEN COALESCE($3::text, cancel_reason)
+            ELSE cancel_reason
+          END,
+          updated_at = NOW()
+      WHERE id = $1::uuid
+      RETURNING *
+      `,
+        params,
+      );
+    } catch (err) {
+      if (err?.code !== "42703") throw err;
+      try {
+        result = await client.query(
+          `
+      UPDATE collection_posts
+      SET collection_status = $2::varchar,
+          cancel_reason = CASE
+            WHEN $2::varchar = 'CANCELLED' THEN COALESCE($3::text, cancel_reason)
+            ELSE cancel_reason
+          END,
+          updated_at = NOW()
+      WHERE id = $1::uuid
+      RETURNING *
+      `,
+          params,
+        );
+      } catch (err2) {
+        if (err2?.code !== "42703") throw err2;
+        result = await client.query(
+          `
       UPDATE collection_posts
       SET status = $2::varchar,
           cancel_reason = CASE
@@ -66,8 +102,10 @@ const updateTransactionStatus = async (req, res) => {
       WHERE id = $1::uuid
       RETURNING *
       `,
-      [postId, status, reason],
-    );
+          params,
+        );
+      }
+    }
     const updated = result.rows[0];
 
     if (status === "CANCELLED") {

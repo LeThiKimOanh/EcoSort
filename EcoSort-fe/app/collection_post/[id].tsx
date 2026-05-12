@@ -20,6 +20,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
 import { getCollectionPostById } from "@/services/collection_post.service";
+import { collectionFlowStatusLabel } from "@/utils/collection-status";
 
 const { width } = Dimensions.get("window");
 
@@ -171,7 +172,11 @@ export default function PostDetailScreen() {
           {/* STATUS */}
           <View style={styles.statusContainer}>
             <View style={styles.statusBadge}>
-              <Text style={styles.statusText}>{post.collection_status}</Text>
+              <Text style={styles.statusText}>
+                {collectionFlowStatusLabel(
+                  post.collection_status || post.status,
+                )}
+              </Text>
             </View>
           </View>
 
