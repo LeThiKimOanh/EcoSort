@@ -105,7 +105,10 @@ export default function CollectionPostsScreen() {
       Alert.alert("Thành công", "Đã gửi yêu cầu nhận đơn tới người dân.");
       fetchPosts();
     } catch (err: any) {
-      Alert.alert("Lỗi", err?.response?.data?.message || "Không gửi được yêu cầu nhận đơn");
+      Alert.alert(
+        "Lỗi",
+        err?.response?.data?.message || "Không gửi được yêu cầu nhận đơn",
+      );
     }
   };
 
@@ -254,7 +257,17 @@ export default function CollectionPostsScreen() {
     const postStatus = normalizeCollectionFlowStatus(
       item.collection_status || item.status,
     );
+    const formatDate = (value?: string) => {
+      if (!value) return "";
 
+      const date = new Date(value);
+
+      return date.toLocaleDateString("vi-VN", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
+    };
     return (
       <View style={styles.card}>
         {/* USER */}
@@ -329,7 +342,9 @@ export default function CollectionPostsScreen() {
               <Clock3 size={16} color={COLORS.textMuted} />
 
               <Text style={styles.metaText}>
-                {item.start_date} → {item.end_date}
+                {formatDate(item.start_date)}
+
+                {item.end_date ? ` → ${formatDate(item.end_date)}` : ""}
               </Text>
             </View>
           )}
@@ -414,7 +429,8 @@ export default function CollectionPostsScreen() {
         </Text>
         {isApprovedCollector ? (
           <Text style={styles.collectorHint}>
-            Chỉ có thể gửi yêu cầu ở các bài có trạng thái "Chờ người nhận".
+            Chỉ có thể gửi yêu cầu ở các bài có trạng thái &quot;Chờ người
+            nhận&quot;.
           </Text>
         ) : null}
       </View>
@@ -535,24 +551,16 @@ const styles = StyleSheet.create({
 
     marginTop: 4,
   },
-
-  /* CAPTION */
   caption: {
     paddingHorizontal: 18,
-
-    color: COLORS.textDark,
-
-    lineHeight: 24,
-
+    color: "#111827",
+    lineHeight: 26,
     fontSize: 15,
-
-    marginBottom: 16,
+    marginBottom: 18,
   },
 
-  /* IMAGES */
   imageRow: {
     flexDirection: "row",
-
     gap: 12,
   },
 
@@ -572,10 +580,14 @@ const styles = StyleSheet.create({
   },
   statusBadge: {
     alignSelf: "flex-start",
+
     borderRadius: 999,
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    marginBottom: 10,
+
+    paddingVertical: 7,
+
+    paddingHorizontal: 14,
+
+    marginBottom: 14,
   },
   statusBadgeText: {
     fontSize: 11,
@@ -583,15 +595,16 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    fontSize: 20,
+    fontSize: 22,
 
     fontWeight: "800",
 
-    color: COLORS.textDark,
+    color: "#0F172A",
 
-    marginBottom: 10,
+    marginBottom: 14,
+
+    lineHeight: 30,
   },
-
   type: {
     color: COLORS.primary,
 
@@ -647,9 +660,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   imageGrid: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
+
     flexDirection: "row",
-    gap: 8,
+
+    gap: 10,
   },
 
   imageWrapper: {
@@ -727,15 +742,15 @@ const styles = StyleSheet.create({
   },
 
   acceptButton: {
-    marginTop: 18,
+    marginTop: 20,
 
     marginHorizontal: 18,
 
-    backgroundColor: COLORS.primary,
+    backgroundColor: "#16A34A",
 
     paddingVertical: 18,
 
-    borderRadius: 18,
+    borderRadius: 22,
 
     alignItems: "center",
 
@@ -744,6 +759,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
 
     gap: 10,
+
+    shadowColor: "#16A34A",
+
+    shadowOpacity: 0.2,
+
+    shadowRadius: 12,
+
+    shadowOffset: {
+      width: 0,
+      height: 5,
+    },
+
+    elevation: 5,
   },
   fab: {
     position: "absolute",

@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, Alert, View } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 
 import * as Location from "expo-location";
 
@@ -227,6 +227,30 @@ ${place.city || ""}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        <Stack.Screen
+          options={{
+            headerShown: true,
+
+            title: "Kết quả AI",
+
+            headerTitle: "Tạo bài đăng",
+
+            headerBackTitle: "Quay lại",
+
+            headerTintColor: "#111827",
+
+            headerShadowVisible: false,
+
+            headerStyle: {
+              backgroundColor: "#F4F7F6",
+            },
+
+            headerTitleStyle: {
+              fontSize: 18,
+              fontWeight: "800",
+            },
+          }}
+        />
         {/* HEADER */}
         <CreatePostHeader />
 

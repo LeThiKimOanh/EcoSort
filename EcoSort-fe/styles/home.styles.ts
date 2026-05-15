@@ -357,6 +357,70 @@ const styles = StyleSheet.create({
     color: "#6B7280",
     fontSize: 14,
   },
+  tipsHeader: {
+    paddingHorizontal: 20,
+    marginBottom: 18,
+  },
+
+  modernTipCard: {
+    width: 260,
+    backgroundColor: "#fff",
+    borderRadius: 24,
+    padding: 18,
+    marginRight: 16,
+
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+
+    elevation: 4,
+  },
+
+  tipTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 18,
+  },
+
+  modernTipIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  tipBadge: {
+    backgroundColor: "#F3F4F6",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+
+  tipBadgeText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#6B7280",
+  },
+
+  modernTipTitle: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: "#111827",
+    marginBottom: 10,
+    lineHeight: 24,
+  },
+
+  modernTipDesc: {
+    fontSize: 13,
+    color: "#6B7280",
+    lineHeight: 22,
+  },
 });
 
 export default styles;

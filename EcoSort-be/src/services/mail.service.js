@@ -6,7 +6,7 @@ const getMailCredentials = () => {
   const pass = passRaw.replace(/\s/g, "");
   if (!user || !pass) {
     throw new Error(
-      "Chưa cấu hình gửi email: đặt EMAIL_USER và EMAIL_PASS (mật khẩu ứng dụng Gmail) trong EcoSort-be/.env, rồi khởi động lại server."
+      "Chưa cấu hình gửi email: đặt EMAIL_USER và EMAIL_PASS (mật khẩu ứng dụng Gmail) trong EcoSort-be/.env, rồi khởi động lại server.",
     );
   }
   return { user, pass };
@@ -45,13 +45,17 @@ const sendOTPEmail = async (to, otp) => {
       throw error;
     }
     console.error("Lỗi gửi mail:", error.message);
-    throw new Error(
-      "Không thể gửi email xác nhận. Hãy kiểm tra lại EMAIL_USER và EMAIL_PASS (mật khẩu ứng dụng Gmail) trong .env của EcoSort-be, rồi khởi động lại server."
-    );
+    console.error("FULL ERROR:", error);
+    throw error;
+    ("Không thể gửi email xác nhận. Hãy kiểm tra lại EMAIL_USER và EMAIL_PASS (mật khẩu ứng dụng Gmail) trong .env của EcoSort-be, rồi khởi động lại server.");
   }
 };
 
-const sendContactChangeOTPEmail = async (to, otp, { subject, heading, detail }) => {
+const sendContactChangeOTPEmail = async (
+  to,
+  otp,
+  { subject, heading, detail },
+) => {
   try {
     const { transporter, user } = buildMailTransport();
 
@@ -75,7 +79,7 @@ const sendContactChangeOTPEmail = async (to, otp, { subject, heading, detail }) 
     }
     console.error("Lỗi gửi mail:", error.message);
     throw new Error(
-      "Không thể gửi email xác nhận đổi thông tin. Hãy kiểm tra lại cấu hình Gmail trong .env của EcoSort-be (EMAIL_USER, EMAIL_PASS), rồi khởi động lại server."
+      "Không thể gửi email xác nhận đổi thông tin. Hãy kiểm tra lại cấu hình Gmail trong .env của EcoSort-be (EMAIL_USER, EMAIL_PASS), rồi khởi động lại server.",
     );
   }
 };
@@ -108,4 +112,8 @@ const sendAdminPanelOTPEmail = async (to, otp) => {
   }
 };
 
-module.exports = { sendOTPEmail, sendContactChangeOTPEmail, sendAdminPanelOTPEmail };
+module.exports = {
+  sendOTPEmail,
+  sendContactChangeOTPEmail,
+  sendAdminPanelOTPEmail,
+};

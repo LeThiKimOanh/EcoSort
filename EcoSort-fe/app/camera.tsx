@@ -1,24 +1,19 @@
 import React, { useRef, useState, useEffect } from "react";
-import { View, StyleSheet, Alert } from "react-native";
+import { View, StyleSheet, Alert, Platform } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
-
 import CameraPermission from "../components/camera/CameraPermission";
 import CameraHeader from "../components/camera/CameraHeader";
 import ScannerFrame from "../components/camera/ScannerFrame";
 import CameraActions from "../components/camera/CameraActions";
-
 import axios from "axios";
 import Constants from "expo-constants";
-import { Platform } from "react-native";
-
 import { getWasteCategoriesAPI } from "../services/waste.service";
 import { uploadImage } from "../services/upload.service";
 import api from "@/constants/api";
 
-/** Flask ML: emulator/simulator dùng IP đặc biệt; máy thật dùng LAN trong .env */
 function resolveMlBaseUrl(): string {
   const strip = (s: string) => s.trim().replace(/\/$/, "");
   const isEmulator = Constants.isDevice === false;
@@ -44,16 +39,12 @@ function resolveMlBaseUrl(): string {
     try {
       const u = new URL(apiUrl.replace(/\/$/, ""));
       return `${u.protocol}//${u.hostname}:5000`;
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   }
-  return "http://192.168.1.168:5000";
+  return "http://192.168.1.16:5000";
 }
 
 const mlBaseUrl = resolveMlBaseUrl();
-
-/** RN fetch (whatwg-fetch) có timeout cứng ~60s; axios cho phép chờ model lâu hơn. */
 const mlTimeoutMs = Math.max(
   15000,
   Number(process.env.EXPO_PUBLIC_ML_TIMEOUT_MS) || 180000,
@@ -63,8 +54,6 @@ const mlHealthTimeoutMs = Math.min(
   20000,
   Number(process.env.EXPO_PUBLIC_ML_HEALTH_TIMEOUT_MS) || 12000,
 );
-
-/** Fail nhanh nếu không có Flask / sai IP / firewall (không chờ 180s). */
 async function ensureMlReachable(): Promise<void> {
   try {
     await axios.get(`${mlBaseUrl}/health`, {
@@ -119,7 +108,6 @@ async function postPredict(formData: FormData): Promise<any> {
     throw e;
   }
 }
-
 function normalizeDetectionsFromAi(aiData: any) {
   if (!aiData || typeof aiData !== "object") {
     throw new Error("AI trả về dữ liệu không hợp lệ");
@@ -132,8 +120,6 @@ function normalizeDetectionsFromAi(aiData: any) {
   if (Array.isArray(aiData.detections) && aiData.detections.length > 0) {
     return aiData.detections;
   }
-
-  // Backward-compatible format: { prediction, confidence }
   if (aiData.prediction) {
     return [
       {
@@ -249,17 +235,13 @@ export default function CameraScreen() {
 
         detections,
       });
-
       const scanRes = await api.post("/scan", {
         imageUrl: uploadedImageUrl,
-
         label: prediction,
-
         confidence: confidence,
       });
       const { scanId, data } = scanRes.data;
       console.log("SCAN RAW:", scanRes.data);
-
       const scanData = scanRes.data.data;
 
       router.push({
@@ -292,25 +274,13 @@ export default function CameraScreen() {
 
         quality: 1,
       });
-
       if (result.canceled) return;
-
       setIsDetecting(true);
-
       const imageUri = result.assets[0].uri;
-
       console.log("Picked:", imageUri);
-
-      /* =========================
-       UPLOAD IMAGE
-    ========================= */
       const uploadedImageUrl = await uploadImage(imageUri);
 
       console.log("Uploaded URL:", uploadedImageUrl);
-
-      /* =========================
-       FORM DATA
-    ========================= */
       const formData = new FormData();
 
       formData.append("file", {
@@ -318,33 +288,17 @@ export default function CameraScreen() {
         name: "gallery.jpg",
         type: "image/jpeg",
       } as any);
-
-      /* =========================
-       CHECK AI SERVER
-    ========================= */
       await ensureMlReachable();
-
-      /* =========================
-       AI PREDICT
-    ========================= */
       const aiData = await postPredict(formData);
 
       console.log("AI result:", aiData);
 
       const detections = normalizeDetectionsFromAi(aiData);
-
-      /* =========================
-       BEST DETECTION
-    ========================= */
       const bestDetection = detections.reduce(
         (best: any, current: any) =>
           current.confidence > best.confidence ? current : best,
         detections[0],
       );
-
-      /* =========================
-       CONFIDENCE CHECK
-    ========================= */
       if (bestDetection.confidence < 0.6) {
         Alert.alert(
           "Độ chính xác thấp",
@@ -367,10 +321,6 @@ export default function CameraScreen() {
 
         detections,
       });
-
-      /* =========================
-       SAVE SCAN
-    ========================= */
       const scanRes = await api.post("/scan", {
         imageUrl: uploadedImageUrl,
 
@@ -382,10 +332,6 @@ export default function CameraScreen() {
       const scanData = scanRes.data.data;
 
       const scanId = scanRes.data.scanId;
-
-      /* =========================
-       NAVIGATE RESULT
-    ========================= */
       router.push({
         pathname: "/scan_result",
 
@@ -431,8 +377,13 @@ export default function CameraScreen() {
 
   return (
     <View style={styles.container}>
-      <Stack.Screen options={{ headerShown: false }} />
-
+      <Stack.Screen
+        options={{
+          headerShown: false,
+          title: "Quét rác",
+          headerTitle: "Quét rác",
+        }}
+      />
       <CameraView
         style={styles.camera}
         facing="back"
@@ -441,13 +392,11 @@ export default function CameraScreen() {
       >
         <SafeAreaView style={styles.overlay}>
           <CameraHeader onClose={handleClose} onInfo={handleInfoPress} />
-
           <ScannerFrame
             isDetecting={isDetecting}
             detectedItem={detectedItem}
             categories={categories}
           />
-
           <CameraActions
             onTakePicture={takePicture}
             onPickImage={pickImage}
@@ -462,7 +411,6 @@ export default function CameraScreen() {
     </View>
   );
 }
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,

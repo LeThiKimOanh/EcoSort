@@ -10,7 +10,7 @@ import {
   Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useRouter, useLocalSearchParams, Stack } from "expo-router";
 import WasteBinSuggestion from "../components/scan/WasteBinSuggestion";
 import { binWaste, postWaste } from "../services/waste_action.service";
 
@@ -18,15 +18,97 @@ const { width } = Dimensions.get("window");
 
 // Bảng màu Eco Brand Identity
 const COLORS = {
-  background: "#F4F7F6", // Trắng xám nhạt, tự nhiên
-  primary: "#008A5E", // Xanh môi trường chủ đạo
-  primaryLight: "#E6F4EF", // Xanh nhạt để highlight
-  textDark: "#1A2E35", // Đen đá (không dùng đen tuyệt đối)
-  textMuted: "#6B807A", // Xám xanh cho phụ đề
+  background: "#F4F7F6",
+  primary: "#008a40",
+  primaryLight: "#E6F4EF",
+  textDark: "#1A2E35",
+  textMuted: "#6B807A",
   cardBg: "#FFFFFF",
   border: "#E1E8E6",
 };
+const ITEM_NAME_VI: Record<string, string> = {
+  "plastic bottle": "Chai nhựa",
+  "drink can": "Lon nước ngọt",
+  paper: "Giấy",
+  cardboard: "Bìa carton",
+  "glass bottle": "Chai thủy tinh",
+  "mixed trash": "Rác hỗn hợp",
 
+  plastic: "Nhựa",
+  metal: "Đồ kim loại",
+  glass: "Thủy tinh",
+
+  battery: "Pin",
+  "electronic waste": "Rác điện tử",
+
+  clothes: "Quần áo cũ",
+  cigarette: "Tàn thuốc",
+  diaper: "Tã lót",
+
+  "plastic bag": "Túi nhựa",
+  "paper cup": "Cốc giấy",
+  "plastic cup": "Cốc nhựa",
+
+  straw: "Ống hút nhựa",
+  styrofoam: "Hộp xốp",
+
+  food: "Thức ăn thừa",
+  "food waste": "Rác thực phẩm",
+
+  can: "Lon kim loại",
+};
+
+const CATEGORY_NAME_VI: Record<string, string> = {
+  plastic: "Nhựa",
+
+  metal: "Kim loại",
+
+  paper: "Giấy",
+
+  glass: "Thủy tinh",
+
+  cardboard: "Bìa carton",
+
+  organic: "Rác hữu cơ",
+
+  electronic: "Rác điện tử",
+
+  hazardous: "Rác nguy hại",
+
+  trash: "Rác thải",
+
+  other: "Khác",
+};
+
+const TYPE_NAME_VI: Record<string, string> = {
+  recyclable: "Có thể tái chế",
+
+  organic: "Hữu cơ",
+
+  hazardous: "Nguy hại",
+
+  electronic: "Điện tử",
+
+  mixed: "Hỗn hợp",
+};
+
+const translateItem = (value?: string) => {
+  if (!value) return "";
+
+  return ITEM_NAME_VI[value.toLowerCase()] || value;
+};
+
+const translateCategory = (value?: string) => {
+  if (!value) return "";
+
+  return CATEGORY_NAME_VI[value.toLowerCase()] || value;
+};
+
+const translateType = (value?: string) => {
+  if (!value) return "";
+
+  return TYPE_NAME_VI[value.toLowerCase()] || value;
+};
 type ScanResult = {
   name: string;
   category: string;
@@ -104,12 +186,38 @@ export default function ScanResultScreen() {
       setLoading(false);
     }
   };
+
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        <Stack.Screen
+          options={{
+            headerShown: true,
+
+            title: "Kết quả AI",
+
+            headerTitle: "Kết quả phân loại",
+
+            headerBackTitle: "Quay lại",
+
+            headerTintColor: "#111827",
+
+            headerShadowVisible: false,
+
+            headerStyle: {
+              backgroundColor: "#F4F7F6",
+            },
+
+            headerTitleStyle: {
+              fontSize: 18,
+              fontWeight: "800",
+            },
+          }}
+        />
+
         {/* HÌNH ẢNH HERO */}
         <View style={styles.imageContainer}>
           <Image
@@ -129,17 +237,17 @@ export default function ScanResultScreen() {
         <View style={styles.contentWrapper}>
           {/* HEADER: TITLE & CATEGORY */}
           <View style={styles.section}>
-            <Text style={styles.title}>{itemData.name?.toUpperCase()}</Text>
+            <Text style={styles.title}>{translateItem(itemData.name)}</Text>
 
             <View style={styles.tagsContainer}>
               <View style={[styles.tag, styles.tagCategory]}>
                 <Text style={styles.tagCategoryText}>
-                  {itemData.category?.toUpperCase()}
+                  {translateCategory(itemData.category)}
                 </Text>
               </View>
               <View style={[styles.tag, styles.tagType]}>
                 <Text style={styles.tagTypeText}>
-                  {itemData.type?.toUpperCase()}
+                  {translateType(itemData.type)}
                 </Text>
               </View>
             </View>
@@ -321,38 +429,39 @@ const styles = StyleSheet.create({
   },
 
   /* TITLE & TAGS */
-  title: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: COLORS.textDark,
-    marginBottom: 12,
-    lineHeight: 34,
-  },
 
+  title: {
+    fontSize: 32,
+    fontWeight: "800",
+    color: "#0F172A",
+    marginBottom: 14,
+    lineHeight: 38,
+    letterSpacing: -0.8,
+  },
   tagsContainer: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 10,
   },
   tag: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 999,
   },
   tagCategory: {
     backgroundColor: COLORS.primaryLight,
     borderColor: "transparent",
   },
   tagCategoryText: {
-    color: COLORS.primary,
+    color: "#15803D",
     fontWeight: "700",
     fontSize: 13,
   },
   tagType: {
-    backgroundColor: "transparent",
+    backgroundColor: "#DBEAFE",
     borderColor: COLORS.border,
   },
+
   tagTypeText: {
     color: COLORS.textMuted,
     fontWeight: "600",
@@ -361,9 +470,11 @@ const styles = StyleSheet.create({
 
   /* IMPACT CARD (HIGHLIGHT) */
   impactCard: {
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: 24,
+    backgroundColor: "#e6fbec",
+    borderRadius: 28,
     padding: 24,
+    borderWidth: 1,
+    borderColor: "#DCFCE7",
   },
   impactHeader: {
     marginBottom: 20,
@@ -385,13 +496,27 @@ const styles = StyleSheet.create({
   impactItem: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: COLORS.cardBg,
-    padding: 16,
-    borderRadius: 16,
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
+
+    backgroundColor: "#FFFFFF",
+
+    padding: 18,
+
+    borderRadius: 22,
+
+    borderWidth: 1,
+    borderColor: "#ECFDF5",
+
+    shadowColor: "#000",
+
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+
+    shadowOpacity: 0.04,
+
+    shadowRadius: 10,
+
     elevation: 2,
   },
   impactIcon: {
@@ -491,12 +616,19 @@ const styles = StyleSheet.create({
 
   secondaryButton: {
     flex: 1,
+
     backgroundColor: "#FFFFFF",
+
     borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingVertical: 14,
-    borderRadius: 14,
+
+    borderColor: "#E5E7EB",
+
+    paddingVertical: 15,
+
+    borderRadius: 18,
+
     alignItems: "center",
+
     justifyContent: "center",
   },
 

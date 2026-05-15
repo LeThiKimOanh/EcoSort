@@ -20,7 +20,7 @@ export default function NearbyTrash({ bins = [] }: Props) {
       {/* HEADER */}
       <View style={styles.nearbyHeader}>
         <View>
-          <Text style={styles.sectionTitleDark}>Rác gần bạn</Text>
+          <Text style={styles.sectionTitleDark}>Bài đăng thu gom mới gần bạn</Text>
 
           <Text style={styles.sectionSubTitle}>
             Các bài đăng gần vị trí của bạn

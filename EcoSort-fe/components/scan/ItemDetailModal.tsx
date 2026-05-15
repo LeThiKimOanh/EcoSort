@@ -38,7 +38,82 @@ interface ItemDetailModalProps {
 }
 
 const { width } = Dimensions.get("window");
+const ITEM_NAME_VI: Record<string, string> = {
+  // PLASTIC
+  plastic: "Nhựa",
+  "plastic bottle": "Chai nhựa",
+  "plastic bag": "Túi nhựa",
+  "plastic cup": "Cốc nhựa",
+  "plastic wrapper": "Bao bì nhựa",
+  straw: "Ống hút nhựa",
 
+  // METAL
+  metal: "Đồ kim loại",
+  can: "Lon kim loại",
+  "drink can": "Lon nước ngọt",
+  "metal cap": "Nắp kim loại",
+  "aluminum foil": "Giấy bạc",
+
+  // PAPER
+  paper: "Giấy",
+  cardboard: "Bìa carton",
+  carton: "Thùng carton",
+  "paper cup": "Cốc giấy",
+
+  // GLASS
+  glass: "Thủy tinh",
+  "glass bottle": "Chai thủy tinh",
+
+  // ORGANIC
+  organic: "Rác hữu cơ",
+  food: "Thức ăn thừa",
+  "food waste": "Rác thực phẩm",
+
+  // ELECTRONIC
+  battery: "Pin",
+  "electronic waste": "Rác điện tử",
+
+  // OTHER
+  clothes: "Quần áo cũ",
+  cigarette: "Tàn thuốc",
+  diaper: "Tã lót",
+  styrofoam: "Hộp xốp",
+  "mixed trash": "Rác hỗn hợp",
+  trash: "Rác khó tái chế",
+};
+
+const CATEGORY_NAME_VI: Record<string, string> = {
+  plastic: "Nhựa",
+
+  metal: "Kim loại",
+
+  paper: "Giấy",
+
+  glass: "Thủy tinh",
+
+  cardboard: "Bìa carton",
+
+  organic: "Rác hữu cơ",
+
+  electronic: "Rác điện tử",
+
+  hazardous: "Rác nguy hại",
+
+  trash: "Rác thải",
+
+  other: "Khác",
+};
+const translateItemName = (name?: string) => {
+  if (!name) return "";
+
+  return ITEM_NAME_VI[name.toLowerCase()] || name;
+};
+
+const translateCategoryName = (name?: string) => {
+  if (!name) return "";
+
+  return CATEGORY_NAME_VI[name.toLowerCase()] || name;
+};
 const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   visible,
   category,
@@ -88,13 +163,19 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             </View>
           )}
           <View style={styles.headerText}>
-            <Text style={styles.categoryTitle}>{category.name}</Text>
+            <Text style={styles.categoryTitle}>
+              {translateCategoryName(category.name)}
+            </Text>
             {category.description && (
               <Text style={styles.categoryDesc}>{category.description}</Text>
             )}
             <View style={styles.badgeWrapper}>
               <View style={styles.countBadge}>
-                <Ionicons name="cube-outline" size={12} color={COLORS.primary} />
+                <Ionicons
+                  name="cube-outline"
+                  size={12}
+                  color={COLORS.primary}
+                />
                 <Text style={styles.itemCount}>
                   {category.items.length} mục rác
                 </Text>
@@ -116,11 +197,22 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               onPress={() => handleSelectItem(item)}
             >
               <View style={styles.itemListContent}>
-                <View style={[styles.cardLeftIcon, { backgroundColor: categoryBgColor || "#E8F6F1" }]}>
-                  <Ionicons name="leaf-outline" size={18} color={categoryIconColor || COLORS.primary} />
+                <View
+                  style={[
+                    styles.cardLeftIcon,
+                    { backgroundColor: categoryBgColor || "#E8F6F1" },
+                  ]}
+                >
+                  <Ionicons
+                    name="leaf-outline"
+                    size={18}
+                    color={categoryIconColor || COLORS.primary}
+                  />
                 </View>
                 <View style={styles.itemNameContainer}>
-                  <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
+                  <Text style={styles.itemName}>
+                    {translateItemName(item.name)}
+                  </Text>
                   {item.is_recyclable && (
                     <View style={styles.recyclableBadge}>
                       <MaterialCommunityIcons
@@ -134,7 +226,11 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                 </View>
               </View>
               <View style={styles.chevronWrapper}>
-                <Ionicons name="chevron-forward" size={16} color={COLORS.primary} />
+                <Ionicons
+                  name="chevron-forward"
+                  size={16}
+                  color={COLORS.primary}
+                />
               </View>
             </TouchableOpacity>
           ))
@@ -162,7 +258,9 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
       {/* Item Header */}
       <View style={styles.itemHeader}>
         <View style={styles.itemHeaderTop}>
-          <Text style={styles.itemDetailTitle}>{selectedItem?.name}</Text>
+          <Text style={styles.itemDetailTitle}>
+            {translateItemName(selectedItem?.name)}
+          </Text>
           {selectedItem?.is_recyclable && (
             <View style={styles.recyclableBadgeDetail}>
               <MaterialCommunityIcons name="recycle" size={14} color="#fff" />
@@ -199,7 +297,12 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
       {selectedItem?.description && (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
-            <Ionicons name="document-text-outline" size={15} color={COLORS.primary} /> Mô tả
+            <Ionicons
+              name="document-text-outline"
+              size={15}
+              color={COLORS.primary}
+            />{" "}
+            Mô tả
           </Text>
           <Text style={styles.sectionContent}>{selectedItem.description}</Text>
         </View>
@@ -209,7 +312,12 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
       {selectedItem?.disposal_instruction && (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
-            <Ionicons name="construct-outline" size={15} color={COLORS.primary} /> Hướng dẫn xử lý
+            <Ionicons
+              name="construct-outline"
+              size={15}
+              color={COLORS.primary}
+            />{" "}
+            Hướng dẫn xử lý
           </Text>
           {selectedItem.disposal_instruction
             .split(/\r?\n|•|‑|–|—|\u2022/)
@@ -230,7 +338,12 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
       {selectedItem?.note && (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
-            <Ionicons name="information-circle-outline" size={15} color={COLORS.primary} /> Ghi chú
+            <Ionicons
+              name="information-circle-outline"
+              size={15}
+              color={COLORS.primary}
+            />{" "}
+            Ghi chú
           </Text>
           <Text style={styles.sectionContent}>{selectedItem.note}</Text>
         </View>
@@ -239,10 +352,17 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
       {/* Category Info */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>
-          <Ionicons name="folder-open-outline" size={15} color={COLORS.primary} /> Thuộc danh mục
+          <Ionicons
+            name="folder-open-outline"
+            size={15}
+            color={COLORS.primary}
+          />{" "}
+          Thuộc danh mục
         </Text>
         <View style={styles.categoryBadge}>
-          <Text style={styles.categoryBadgeText}>{category?.name}</Text>
+          <Text style={styles.categoryBadgeText}>
+            {translateCategoryName(category?.name)}
+          </Text>
         </View>
       </View>
 

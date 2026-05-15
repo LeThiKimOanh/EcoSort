@@ -54,7 +54,27 @@ interface TrashType {
   };
 }
 
+const CATEGORY_VI_MAP: Record<string, string> = {
+  plastic: "Nhựa",
 
+  metal: "Kim loại",
+
+  hazardous: "Rác gây hại",
+
+  paper: "Giấy",
+
+  glass: "Thủy tinh",
+
+  cardboard: "Bìa carton",
+
+  organic: "Hữu cơ",
+
+  electronic: "Điện tử",
+
+  trash: "Rác thải",
+
+  other: "Khác",
+};
 const iconMapping: Record<string, any> = {
   Nhựa: {
     icon: "cup-water",
@@ -96,16 +116,66 @@ const iconMapping: Record<string, any> = {
 
 const generateIconAndColorForCategory = (index: number) => {
   const categoryIcons = [
-    { icon: "trash-can-outline", iconColor: "#FF6B6B", bgColor: "#FFE8E8", IconFamily: MaterialCommunityIcons },
-    { icon: "recycle", iconColor: "#4ECDC4", bgColor: "#E8F9F7", IconFamily: MaterialCommunityIcons },
-    { icon: "package-variant", iconColor: "#FFD93D", bgColor: "#FFF5CC", IconFamily: MaterialCommunityIcons },
-    { icon: "bottle-wine", iconColor: "#6BCB77", bgColor: "#E8F9F0", IconFamily: MaterialCommunityIcons },
-    { icon: "battery", iconColor: "#4D96FF", bgColor: "#E8F3FF", IconFamily: MaterialCommunityIcons },
-    { icon: "laptop", iconColor: "#A78BFA", bgColor: "#F3E8FF", IconFamily: MaterialCommunityIcons },
-    { icon: "lightbulb-outline", iconColor: "#F472B6", bgColor: "#FFE8F5", IconFamily: MaterialCommunityIcons },
-    { icon: "shoe-print", iconColor: "#14B8A6", bgColor: "#CCFBF1", IconFamily: MaterialCommunityIcons },
-    { icon: "spoon-sugar", iconColor: "#FB923C", bgColor: "#FFEDD5", IconFamily: MaterialCommunityIcons },
-    { icon: "dumpster", iconColor: "#8B5CF6", bgColor: "#F3E8FF", IconFamily: MaterialCommunityIcons },
+    {
+      icon: "trash-can-outline",
+      iconColor: "#FF6B6B",
+      bgColor: "#FFE8E8",
+      IconFamily: MaterialCommunityIcons,
+    },
+    {
+      icon: "recycle",
+      iconColor: "#4ECDC4",
+      bgColor: "#E8F9F7",
+      IconFamily: MaterialCommunityIcons,
+    },
+    {
+      icon: "package-variant",
+      iconColor: "#FFD93D",
+      bgColor: "#FFF5CC",
+      IconFamily: MaterialCommunityIcons,
+    },
+    {
+      icon: "bottle-wine",
+      iconColor: "#6BCB77",
+      bgColor: "#E8F9F0",
+      IconFamily: MaterialCommunityIcons,
+    },
+    {
+      icon: "battery",
+      iconColor: "#4D96FF",
+      bgColor: "#E8F3FF",
+      IconFamily: MaterialCommunityIcons,
+    },
+    {
+      icon: "laptop",
+      iconColor: "#A78BFA",
+      bgColor: "#F3E8FF",
+      IconFamily: MaterialCommunityIcons,
+    },
+    {
+      icon: "lightbulb-outline",
+      iconColor: "#F472B6",
+      bgColor: "#FFE8F5",
+      IconFamily: MaterialCommunityIcons,
+    },
+    {
+      icon: "shoe-print",
+      iconColor: "#14B8A6",
+      bgColor: "#CCFBF1",
+      IconFamily: MaterialCommunityIcons,
+    },
+    {
+      icon: "spoon-sugar",
+      iconColor: "#FB923C",
+      bgColor: "#FFEDD5",
+      IconFamily: MaterialCommunityIcons,
+    },
+    {
+      icon: "dumpster",
+      iconColor: "#8B5CF6",
+      bgColor: "#F3E8FF",
+      IconFamily: MaterialCommunityIcons,
+    },
   ];
   return categoryIcons[index % categoryIcons.length];
 };
@@ -128,24 +198,24 @@ const TrashTypesGrid: React.FC<TrashTypesGridProps> = ({ onCategoryPress }) => {
         if (response.data.success && response.data.data) {
           const categories: WasteCategory[] = response.data.data;
 
-          
           const displayTypes = categories.map((category, index) => {
-            
             const itemNames =
               category.items && category.items.length > 0
                 ? category.items.map((item) => item.name).join(", ")
                 : "";
 
-            
-            const mapping = iconMapping[category.name];
+            const displayName =
+              CATEGORY_VI_MAP[category.name?.toLowerCase()] || category.name;
+
+            const mapping = iconMapping[displayName];
             const iconData = mapping || generateIconAndColorForCategory(index);
 
             return {
               id: String(category.id),
-              title: category.name,
-              desc: itemNames, 
+              title: displayName,
+              desc: itemNames,
               items: category.items?.map((item) => item.name) || [],
-              categoryDesc: category.description, 
+              categoryDesc: category.description,
               icon: iconData.icon,
               iconColor: iconData.iconColor,
               bgColor: iconData.bgColor,

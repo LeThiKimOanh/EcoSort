@@ -1,104 +1,211 @@
 import React from "react";
+
 import { View, Text, StyleSheet } from "react-native";
 
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+
 const COLORS = {
-  textDark: "#1A2E35",
-  textMuted: "#6B807A",
+  textDark: "#0F172A",
+
+  textMuted: "#64748B",
+
   cardBg: "#FFFFFF",
+
+  border: "#E2E8F0",
+
+  primary: "#16A34A",
 };
 
 type Props = {
-  category?: string; // 👈 nhận từ scan result
+  category?: string;
 };
 
 const BIN_MAP: Record<
   string,
-  { color: string; title: string; desc: string; bg: string }[]
+  {
+    icon: keyof typeof MaterialCommunityIcons.glyphMap;
+
+    title: string;
+
+    desc: string;
+
+    bg: string;
+
+    color: string;
+  }[]
 > = {
   plastic: [
     {
-      color: "🔵",
-      title: "Tái chế nhựa (Plastic)",
-      desc: "Chai nhựa, hộp nhựa sạch",
-      bg: "#E6F4FF",
+      icon: "bottle-soda",
+
+      title: "Thùng tái chế nhựa",
+
+      desc: "Dành cho chai nhựa, hộp nhựa và bao bì sạch",
+
+      bg: "#DBEAFE",
+
+      color: "#2563EB",
     },
   ],
+
   paper: [
     {
-      color: "🟡",
-      title: "Tái chế giấy (Paper)",
-      desc: "Giấy, carton, báo",
-      bg: "#FFF8D6",
+      icon: "file-document-outline",
+
+      title: "Thùng giấy tái chế",
+
+      desc: "Bỏ giấy, bìa carton, sách báo cũ",
+
+      bg: "#FEF3C7",
+
+      color: "#D97706",
     },
   ],
+
   glass: [
     {
-      color: "⚪",
-      title: "Tái chế thủy tinh (Glass)",
-      desc: "Chai lọ thủy tinh",
-      bg: "#F2F2F2",
+      icon: "glass-fragile",
+
+      title: "Thùng thủy tinh",
+
+      desc: "Dành cho chai lọ và vật dụng thủy tinh",
+
+      bg: "#DCFCE7",
+
+      color: "#16A34A",
     },
   ],
+
   organic: [
     {
-      color: "🟢",
-      title: "Rác hữu cơ (Organic)",
-      desc: "Thức ăn, rác phân hủy sinh học",
-      bg: "#E9F7EF",
+      icon: "leaf",
+
+      title: "Thùng rác hữu cơ",
+
+      desc: "Rác thực phẩm và chất thải phân hủy sinh học",
+
+      bg: "#DCFCE7",
+
+      color: "#15803D",
     },
   ],
+
   hazard: [
     {
-      color: "🔴",
-      title: "Rác nguy hại (Hazard)",
-      desc: "Pin, hóa chất, vật độc hại",
-      bg: "#FFE6E6",
+      icon: "alert-circle-outline",
+
+      title: "Thùng rác nguy hại",
+
+      desc: "Pin, hóa chất và vật liệu độc hại",
+
+      bg: "#FEE2E2",
+
+      color: "#DC2626",
     },
   ],
+
   general: [
     {
-      color: "⚫",
-      title: "Rác thường (General)",
-      desc: "Không tái chế được",
-      bg: "#F5F5F5",
+      icon: "trash-can-outline",
+
+      title: "Thùng rác thông thường",
+
+      desc: "Dành cho rác không thể tái chế",
+
+      bg: "#F1F5F9",
+
+      color: "#475569",
     },
   ],
 };
 
-// 🔥 map category từ AI/DB về bin key
 function getBinKey(category?: string) {
   if (!category) return "general";
 
   const c = category.toLowerCase();
 
   if (c.includes("plastic") || c.includes("nhựa")) return "plastic";
+
   if (c.includes("paper") || c.includes("giấy")) return "paper";
+
   if (c.includes("glass") || c.includes("thủy tinh")) return "glass";
-  if (c.includes("organic") || c.includes("food")) return "organic";
+
+  if (c.includes("organic") || c.includes("food") || c.includes("hữu cơ"))
+    return "organic";
+
   if (c.includes("hazard") || c.includes("battery") || c.includes("pin"))
     return "hazard";
 
   return "general";
 }
 
+const CATEGORY_VI: Record<string, string> = {
+  plastic: "Nhựa",
+
+  paper: "Giấy",
+
+  glass: "Thủy tinh",
+
+  organic: "Hữu cơ",
+
+  hazard: "Nguy hại",
+
+  general: "Rác thường",
+};
+
 export default function WasteBinSuggestion({ category }: Props) {
   const key = getBinKey(category);
+
   const bins = BIN_MAP[key] || BIN_MAP.general;
 
   return (
-    <View style={styles.binCard}>
-      <Text style={styles.title}>🗑️ Gợi ý thùng rác phù hợp</Text>
-      <Text style={styles.subtitle}>
-        Thuộc danh mục:{" "}
-        <Text style={{ fontWeight: "700" }}>{category?.toUpperCase()}</Text>
-      </Text>
+    <View style={styles.container}>
+      {/* HEADER */}
+      <View style={styles.header}>
+        <View style={styles.headerIcon}>
+          <MaterialCommunityIcons name="recycle" size={24} color="#16A34A" />
+        </View>
 
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>Gợi ý thùng rác phù hợp</Text>
+
+          <Text style={styles.subtitle}>
+            Danh mục phát hiện:{" "}
+            <Text style={styles.category}>{CATEGORY_VI[key]}</Text>
+          </Text>
+        </View>
+      </View>
+
+      {/* BIN LIST */}
       <View style={styles.list}>
         {bins.map((item, index) => (
-          <View key={index} style={[styles.item, { backgroundColor: item.bg }]}>
-            <Text style={styles.icon}>{item.color}</Text>
-            <View>
+          <View
+            key={index}
+            style={[
+              styles.item,
+              {
+                backgroundColor: item.bg,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.iconWrap,
+                {
+                  backgroundColor: "#FFFFFF",
+                },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name={item.icon}
+                size={24}
+                color={item.color}
+              />
+            </View>
+
+            <View style={styles.content}>
               <Text style={styles.itemTitle}>{item.title}</Text>
+
               <Text style={styles.itemDesc}>{item.desc}</Text>
             </View>
           </View>
@@ -109,48 +216,128 @@ export default function WasteBinSuggestion({ category }: Props) {
 }
 
 const styles = StyleSheet.create({
-  binCard: {
+  container: {
     backgroundColor: COLORS.cardBg,
-    borderRadius: 24,
+
+    borderRadius: 30,
+
     padding: 24,
+
+    borderWidth: 1,
+
+    borderColor: "#ECFDF5",
+
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 15,
-    elevation: 2,
+
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+
+    shadowOpacity: 0.04,
+
+    shadowRadius: 12,
+
+    elevation: 3,
   },
+
+  header: {
+    flexDirection: "row",
+
+    alignItems: "center",
+
+    marginBottom: 22,
+  },
+
+  headerIcon: {
+    width: 52,
+
+    height: 52,
+
+    borderRadius: 18,
+
+    backgroundColor: "#DCFCE7",
+
+    alignItems: "center",
+
+    justifyContent: "center",
+
+    marginRight: 14,
+  },
+
   title: {
-    fontSize: 18,
-    fontWeight: "700",
+    fontSize: 20,
+
+    fontWeight: "800",
+
     color: COLORS.textDark,
+
+    marginBottom: 4,
+
+    letterSpacing: -0.4,
   },
+
   subtitle: {
     fontSize: 13,
+
     color: COLORS.textMuted,
-    marginTop: 4,
-    marginBottom: 16,
+
+    lineHeight: 20,
   },
+
+  category: {
+    fontWeight: "700",
+
+    color: COLORS.primary,
+  },
+
   list: {
-    gap: 12,
+    gap: 16,
   },
+
   item: {
     flexDirection: "row",
+
     alignItems: "center",
-    padding: 14,
-    borderRadius: 16,
+
+    padding: 18,
+
+    borderRadius: 22,
   },
-  icon: {
-    fontSize: 22,
-    marginRight: 12,
+
+  iconWrap: {
+    width: 54,
+
+    height: 54,
+
+    borderRadius: 18,
+
+    alignItems: "center",
+
+    justifyContent: "center",
+
+    marginRight: 16,
   },
+
+  content: {
+    flex: 1,
+  },
+
   itemTitle: {
-    fontSize: 14,
-    fontWeight: "700",
+    fontSize: 15,
+
+    fontWeight: "800",
+
     color: COLORS.textDark,
+
+    marginBottom: 4,
   },
+
   itemDesc: {
-    fontSize: 12,
+    fontSize: 13,
+
     color: COLORS.textMuted,
-    marginTop: 2,
+
+    lineHeight: 20,
   },
 });
