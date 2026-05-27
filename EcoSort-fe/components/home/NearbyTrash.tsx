@@ -7,6 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
 import styles from "@/styles/home.styles";
+import { useProfileContext } from "@/contexts/profile-context";
 
 interface Props {
   bins?: any[];
@@ -14,6 +15,9 @@ interface Props {
 
 export default function NearbyTrash({ bins = [] }: Props) {
   const router = useRouter();
+  const { profile } = useProfileContext();
+  const isCollector =
+    profile.role === "collector" && profile.collectorStatus === "approved";
 
   return (
     <View style={styles.sectionContainer}>
@@ -27,7 +31,16 @@ export default function NearbyTrash({ bins = [] }: Props) {
           </Text>
         </View>
 
-        <TouchableOpacity style={styles.seeAllBtn}>
+        <TouchableOpacity
+          style={styles.seeAllBtn}
+          onPress={() => {
+            if (isCollector) {
+              router.push("/collector_nearby");
+            } else {
+              router.push("/(tabs)/collection_post");
+            }
+          }}
+        >
           <Text style={styles.seeAllText}>Xem tất cả</Text>
         </TouchableOpacity>
       </View>
@@ -55,7 +68,12 @@ export default function NearbyTrash({ bins = [] }: Props) {
                 key={index}
                 activeOpacity={0.9}
                 style={styles.trashCard}
-                onPress={() => router.push(`/collection_post/[id]`)}
+                onPress={() =>
+                  router.push({
+                    pathname: "/collection_post/[id]",
+                    params: { id: String(item.id) },
+                  })
+                }
               >
                 {/* IMAGE */}
                 <Image

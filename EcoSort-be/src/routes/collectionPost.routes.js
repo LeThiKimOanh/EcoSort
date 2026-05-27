@@ -31,6 +31,16 @@ router.get(
   authRequired,
   collectionPostController.getOwnerTransactions,
 );
+router.delete(
+  "/me/transactions/:id",
+  authRequired,
+  collectionPostController.hideOwnerTransaction,
+);
+router.delete(
+  "/collector/history/:id",
+  authRequired,
+  collectionPostController.hideCollectorHistoryItem,
+);
 
 router.post("/:id/offers", authRequired, collectionPostController.createOffer);
 router.get(

@@ -643,86 +643,83 @@ const getAllPostsForAdmin = async () => {
     images: normalizeImages(post.images, post.image_url),
   }));
 };
-const getNearbyPosts = async (latitude, longitude) => {
-  let result;
-  try {
-    result = await pool.query(
-      `
+const buildNearbyPostsSql = (flowExpr, approvalFilter) => `
+    SELECT *
+    FROM (
       SELECT
         cp.*,
         u.full_name,
         (
-          6371 *
-          acos(
-            cos(radians($1))
-            *
-            cos(radians(cp.latitude))
-            *
-            cos(
-              radians(cp.longitude)
-              - radians($2)
+          6371 * acos(
+            LEAST(
+              1,
+              GREATEST(
+                -1,
+                cos(radians($1)) * cos(radians(cp.latitude))
+                * cos(radians(cp.longitude) - radians($2))
+                + sin(radians($1)) * sin(radians(cp.latitude))
+              )
             )
-            +
-            sin(radians($1))
-            *
-            sin(radians(cp.latitude))
           )
         ) AS distance
       FROM collection_posts cp
-      JOIN users u
-        ON cp.user_id = u.id
+      JOIN users u ON cp.user_id = u.id
       WHERE
-        cp.approval_status = 'APPROVED'
-        AND cp.latitude IS NOT NULL
+        cp.latitude IS NOT NULL
         AND cp.longitude IS NOT NULL
-      ORDER BY distance ASC
-      LIMIT 20
-      `,
-      [latitude, longitude],
-    );
-  } catch (err) {
-    if (err?.code !== "42703") throw err;
-    result = await pool.query(
-      `
-      SELECT
-        cp.*,
-        u.full_name,
-        (
-          6371 *
-          acos(
-            cos(radians($1))
-            *
-            cos(radians(cp.latitude))
-            *
-            cos(
-              radians(cp.longitude)
-              - radians($2)
-            )
-            +
-            sin(radians($1))
-            *
-            sin(radians(cp.latitude))
-          )
-        ) AS distance
-      FROM collection_posts cp
-      JOIN users u
-        ON cp.user_id = u.id
-      WHERE
-        cp.status IS DISTINCT FROM 'CANCELLED'
-        AND cp.latitude IS NOT NULL
-        AND cp.longitude IS NOT NULL
-      ORDER BY distance ASC
-      LIMIT 20
-      `,
-      [latitude, longitude],
-    );
+        AND ($3::uuid IS NULL OR cp.user_id <> $3::uuid)
+        AND ${flowExpr} = 'WAITING_COLLECTOR'
+        ${approvalFilter}
+    ) nearby
+    WHERE nearby.distance <= $4
+    ORDER BY nearby.distance ASC
+    LIMIT $5
+  `;
+
+const getNearbyPosts = async (
+  latitude,
+  longitude,
+  { excludeUserId = null, maxRadiusKm = 30, limit = 30 } = {},
+) => {
+  const safeLimit = Math.min(Math.max(Number(limit) || 30, 1), 50);
+  const safeRadius = Math.min(Math.max(Number(maxRadiusKm) || 30, 1), 100);
+
+  const params = [latitude, longitude, excludeUserId, safeRadius, safeLimit];
+
+  const attempts = [
+    [sqlEffectivePostFlow("cp"), "AND cp.approval_status = 'APPROVED'"],
+    [sqlFlowFromStatusOnly("cp"), "AND cp.approval_status = 'APPROVED'"],
+    [
+      sqlFlowFromStatusOnly("cp"),
+      `AND (
+        UPPER(NULLIF(TRIM(cp.status::text), '')) IN ('OPEN', 'WAITING_COLLECTOR', 'PENDING_USER_CONFIRM')
+        OR cp.status IS NULL
+      )`,
+    ],
+    [
+      sqlFlowFromStatusOnly("cp"),
+      "AND cp.status IS DISTINCT FROM 'CANCELLED'",
+    ],
+  ];
+
+  let lastErr;
+  for (const [flowExpr, approvalFilter] of attempts) {
+    try {
+      const result = await pool.query(
+        buildNearbyPostsSql(flowExpr, approvalFilter),
+        params,
+      );
+      return result.rows.map((post) => ({
+        ...post,
+        images: normalizeImages(post.images, post.image_url),
+      }));
+    } catch (err) {
+      if (err?.code !== "42703") throw err;
+      lastErr = err;
+    }
   }
 
-  return result.rows.map((post) => ({
-    ...post,
-
-    images: normalizeImages(post.images, post.image_url),
-  }));
+  throw lastErr;
 };
 const findPostById = async (postId) => {
   const result = await pool.query(
@@ -1161,8 +1158,7 @@ const confirmCompletedByOwner = async (client, { postId, ownerId }) => {
 };
 
 const listOwnerTransactions = async (ownerId, { limit = 30, offset = 0 }) => {
-  const result = await pool.query(
-    `
+  const baseSql = (hiddenFilter) => `
       SELECT cp.*,
              collector.full_name AS collector_full_name,
              collector.avatar_url AS collector_avatar_url,
@@ -1170,12 +1166,66 @@ const listOwnerTransactions = async (ownerId, { limit = 30, offset = 0 }) => {
       FROM collection_posts cp
       LEFT JOIN users collector ON collector.id = cp.collector_id
       WHERE cp.user_id = $1::uuid
+        ${hiddenFilter}
       ORDER BY cp.updated_at DESC
       LIMIT $2 OFFSET $3
+      `;
+
+  try {
+    const result = await pool.query(
+      baseSql("AND cp.owner_hidden_at IS NULL"),
+      [ownerId, limit, offset],
+    );
+    return result.rows;
+  } catch (err) {
+    if (err?.code !== "42703") throw err;
+    const result = await pool.query(baseSql(""), [ownerId, limit, offset]);
+    return result.rows;
+  }
+};
+
+const hideFromOwnerHistory = async (postId, ownerId) => {
+  try {
+    const result = await pool.query(
+      `
+      UPDATE collection_posts
+      SET owner_hidden_at = NOW(), updated_at = NOW()
+      WHERE id = $1::uuid
+        AND user_id = $2::uuid
+        AND owner_hidden_at IS NULL
+      RETURNING id
       `,
-    [ownerId, limit, offset],
-  );
-  return result.rows;
+      [postId, ownerId],
+    );
+    return result.rows[0] || null;
+  } catch (err) {
+    if (err?.code !== "42703") throw err;
+    throw new Error(
+      "Database chưa có cột owner_hidden_at. Chạy Database/migrate_history_hide.sql",
+    );
+  }
+};
+
+const hideFromCollectorHistory = async (postId, collectorId) => {
+  try {
+    const result = await pool.query(
+      `
+      UPDATE collection_posts
+      SET collector_hidden_at = NOW(), updated_at = NOW()
+      WHERE id = $1::uuid
+        AND collector_id = $2::uuid
+        AND collector_hidden_at IS NULL
+      RETURNING id
+      `,
+      [postId, collectorId],
+    );
+    return result.rows[0] || null;
+  } catch (err) {
+    if (err?.code !== "42703") throw err;
+    throw new Error(
+      "Database chưa có cột collector_hidden_at. Chạy Database/migrate_history_hide.sql",
+    );
+  }
 };
 
 const listCollectorHistory = async (
@@ -1194,7 +1244,7 @@ const listCollectorHistory = async (
     whereStatusFallback = `AND ${sqlFlowFromStatusOnly("cp")} = UPPER($4::text)`;
   }
 
-  const sql = (extraWhere) => `
+  const sql = (extraWhere, hiddenFilter = "") => `
       SELECT
         cp.*,
 
@@ -1211,7 +1261,7 @@ const listCollectorHistory = async (
 
       WHERE
         cp.collector_id = $1::uuid
-
+        ${hiddenFilter}
         ${extraWhere}
 
       ORDER BY cp.updated_at DESC
@@ -1220,31 +1270,46 @@ const listCollectorHistory = async (
     `;
 
   try {
-    const result = await pool.query(sql(whereStatus), params);
+    const result = await pool.query(
+      sql(whereStatus, "AND cp.collector_hidden_at IS NULL"),
+      params,
+    );
     return result.rows;
   } catch (err) {
     if (err?.code !== "42703") throw err;
-    const result = await pool.query(sql(whereStatusFallback), params);
-    return result.rows;
+    try {
+      const result = await pool.query(
+        sql(whereStatus, ""),
+        params,
+      );
+      return result.rows;
+    } catch (err2) {
+      if (err2?.code !== "42703") throw err2;
+      const result = await pool.query(sql(whereStatusFallback, ""), params);
+      return result.rows;
+    }
   }
 };
 
 const getCollectorSummary = async (collectorId) => {
-  const buildSql = (effExpr) => `
+  const buildSql = (effExpr, hiddenFilter = "") => `
       SELECT
 
         COUNT(*) FILTER (
           WHERE collector_id = $1::uuid
+            ${hiddenFilter}
         ) AS total_assigned,
 
         COUNT(*) FILTER (
           WHERE collector_id = $1::uuid
             AND ${effExpr} = 'COMPLETED'
+            ${hiddenFilter}
         ) AS total_completed,
 
         COUNT(*) FILTER (
           WHERE collector_id = $1::uuid
             AND ${effExpr} = 'COLLECTING'
+            ${hiddenFilter}
         ) AS collecting
 
       FROM collection_posts
@@ -1252,14 +1317,30 @@ const getCollectorSummary = async (collectorId) => {
 
   let result;
   try {
-    result = await pool.query(buildSql(sqlEffectivePostFlow(null)), [
-      collectorId,
-    ]);
+    result = await pool.query(
+      buildSql(sqlEffectivePostFlow(null), "AND collector_hidden_at IS NULL"),
+      [collectorId],
+    );
   } catch (err) {
     if (err?.code !== "42703") throw err;
-    result = await pool.query(buildSql(sqlFlowFromStatusOnly(null)), [
-      collectorId,
-    ]);
+    try {
+      result = await pool.query(buildSql(sqlEffectivePostFlow(null)), [
+        collectorId,
+      ]);
+    } catch (err2) {
+      if (err2?.code !== "42703") throw err2;
+      try {
+        result = await pool.query(
+          buildSql(sqlFlowFromStatusOnly(null), "AND collector_hidden_at IS NULL"),
+          [collectorId],
+        );
+      } catch (err3) {
+        if (err3?.code !== "42703") throw err3;
+        result = await pool.query(buildSql(sqlFlowFromStatusOnly(null)), [
+          collectorId,
+        ]);
+      }
+    }
   }
 
   const row = result.rows[0] || {};
@@ -1303,4 +1384,6 @@ module.exports = {
   listOwnerTransactions,
   listCollectorHistory,
   getCollectorSummary,
+  hideFromOwnerHistory,
+  hideFromCollectorHistory,
 };

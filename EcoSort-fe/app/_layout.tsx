@@ -25,6 +25,10 @@ export default function RootLayout() {
           <Stack.Screen name="offer_review" options={{ headerShown: false }} />
           <Stack.Screen name="user_accept" options={{ headerShown: false }} />
           <Stack.Screen name="my_pickup_posts" options={{ headerShown: false }} />
+          <Stack.Screen name="scan_result_history" options={{ headerShown: false }} />
+          <Stack.Screen name="collector_nearby" options={{ headerShown: false }} />
+          <Stack.Screen name="collector_revoke_request" options={{ headerShown: false }} />
+          <Stack.Screen name="revoke_decree" options={{ headerShown: false }} />
           <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
         </Stack>
         <StatusBar style="auto" />

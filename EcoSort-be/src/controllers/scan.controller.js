@@ -1,4 +1,68 @@
 const pool = require("../config/db");
+const scanModel = require("../models/scan.model");
+
+exports.getHistory = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const limit = req.query.limit;
+    const offset = req.query.offset;
+
+    const [rows, total] = await Promise.all([
+      scanModel.listHistoryByUserId(userId, { limit, offset }),
+      scanModel.countHistoryByUserId(userId),
+    ]);
+
+    const data = rows.map((row) => {
+      const confidence = Number(row.confidence) || 0;
+      return {
+        id: row.id,
+        imageUrl: row.image_url,
+        confidence,
+        matchPercentage: Math.round(confidence * 100),
+        itemName: row.item_name,
+        category: row.category_name,
+        type: row.is_recyclable
+          ? "CÓ THỂ TÁI CHẾ"
+          : "KHÔNG THỂ TÁI CHẾ",
+        action: row.disposal_instruction || "",
+        co2Saved: row.co2_saved || "Chưa cập nhật",
+        waterSaved: row.water_saved || "Chưa cập nhật",
+        decomposeTime: row.decompose_time || "Chưa cập nhật",
+        actionType: row.action_type || null,
+        actionStatus: row.action_status || null,
+        createdAt: row.created_at,
+      };
+    });
+
+    res.json({
+      success: true,
+      total,
+      data,
+    });
+  } catch (err) {
+    console.error("SCAN HISTORY ERROR:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+exports.deleteHistoryItem = async (req, res) => {
+  try {
+    const scanId = Number(req.params.id);
+    if (!Number.isFinite(scanId)) {
+      return res.status(400).json({ message: "ID không hợp lệ" });
+    }
+
+    const deleted = await scanModel.deleteByIdForUser(scanId, req.user.id);
+    if (!deleted) {
+      return res.status(404).json({ message: "Không tìm thấy lịch sử quét" });
+    }
+
+    res.json({ success: true, message: "Đã xóa khỏi lịch sử" });
+  } catch (err) {
+    console.error("DELETE SCAN HISTORY ERROR:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
 
 exports.scan = async (req, res) => {
   try {

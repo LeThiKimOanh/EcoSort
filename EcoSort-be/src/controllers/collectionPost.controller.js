@@ -354,9 +354,25 @@ exports.deletePost = async (req, res) => {
 };
 exports.getNearbyPosts = async (req, res) => {
   try {
-    const { latitude, longitude } = req.query;
+    const latitude = Number(req.query.latitude);
+    const longitude = Number(req.query.longitude);
 
-    const posts = await collectionPostModel.getNearbyPosts(latitude, longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      return res.status(400).json({
+        message: "Thiếu hoặc sai tọa độ latitude/longitude",
+      });
+    }
+
+    const maxRadiusKm = Number(req.query.radiusKm) || 30;
+
+    const posts = await collectionPostModel.getNearbyPosts(
+      latitude,
+      longitude,
+      {
+        excludeUserId: req.user.id,
+        maxRadiusKm,
+      },
+    );
 
     res.json({
       success: true,
@@ -1018,6 +1034,85 @@ exports.getOwnerTransactions = async (req, res) => {
       offset,
     });
     return res.json({ success: true, data: rows, limit, offset });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+};
+
+exports.hideOwnerTransaction = async (req, res) => {
+  try {
+    const ownerId = req.user.id;
+    const postId = req.params.id;
+    const post = await collectionPostModel.findPostById(postId);
+
+    if (!post || post.user_id !== ownerId) {
+      return res.status(404).json({ message: "Không tìm thấy đơn thu gom" });
+    }
+
+    const flow = normalizeCollectionStatus(
+      post.collection_status || post.status,
+    );
+    if (flow !== "COMPLETED") {
+      return res.status(400).json({
+        message: "Chỉ có thể xóa đơn đã hoàn tất khỏi lịch sử",
+      });
+    }
+
+    const hidden = await collectionPostModel.hideFromOwnerHistory(
+      postId,
+      ownerId,
+    );
+    if (!hidden) {
+      return res.status(404).json({ message: "Không thể ẩn đơn này" });
+    }
+
+    return res.json({
+      success: true,
+      message: "Đã xóa khỏi lịch sử",
+    });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+};
+
+exports.hideCollectorHistoryItem = async (req, res) => {
+  try {
+    const collectorId = req.user.id;
+    const collector = await getCurrentUser(collectorId);
+    if ((collector.collector_status || "none") !== APPROVED_COLLECTOR) {
+      return res
+        .status(403)
+        .json({ message: "Tài khoản chưa được duyệt thu gom" });
+    }
+
+    const postId = req.params.id;
+    const post = await collectionPostModel.findPostById(postId);
+
+    if (!post || post.collector_id !== collectorId) {
+      return res.status(404).json({ message: "Không tìm thấy đơn thu gom" });
+    }
+
+    const flow = normalizeCollectionStatus(
+      post.collection_status || post.status,
+    );
+    if (flow !== "COMPLETED") {
+      return res.status(400).json({
+        message: "Chỉ có thể xóa đơn đã hoàn tất khỏi lịch sử",
+      });
+    }
+
+    const hidden = await collectionPostModel.hideFromCollectorHistory(
+      postId,
+      collectorId,
+    );
+    if (!hidden) {
+      return res.status(404).json({ message: "Không thể ẩn đơn này" });
+    }
+
+    return res.json({
+      success: true,
+      message: "Đã xóa khỏi lịch sử",
+    });
   } catch (err) {
     return res.status(500).json({ message: err.message });
   }

@@ -91,6 +91,12 @@ export const MENU_BY_ROLE: Record<UserRole, ProfileMenuItem[]> = {
       icon: "time-outline",
       action: "view",
     },
+    {
+      key: "scan-history",
+      label: "Lịch sử phân loại AI",
+      icon: "scan-outline",
+      action: "view",
+    },
   ],
 };
 
@@ -147,6 +153,12 @@ export const ACTIVITY_BY_ROLE: Record<UserRole, ProfileActivityItem[]> = {
       title: "Hiệu suất thu gom",
       subtitle: "Theo dõi tỉ lệ hoàn tất và điểm đánh giá từ người dùng.",
       icon: "bar-chart-outline",
+    },
+    {
+      key: "collector-revoke",
+      title: "Yêu cầu hủy tư cách thu gom",
+      subtitle: "Gửi đơn xin hủy tư cách và theo dõi trạng thái xét duyệt.",
+      icon: "person-remove-outline",
     },
   ],
 };
