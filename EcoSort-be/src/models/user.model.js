@@ -89,6 +89,14 @@ const updateCollectorState = async (clientOrPool, id, patch) => {
     sets.push(`collector_rejection_reason = $${i++}`);
     vals.push(patch.collector_rejection_reason);
   }
+  if (patch.revoke_request_locked_until !== undefined) {
+    sets.push(`revoke_request_locked_until = $${i++}`);
+    vals.push(patch.revoke_request_locked_until);
+  }
+  if (patch.collector_cycle_started_at !== undefined) {
+    sets.push(`collector_cycle_started_at = $${i++}`);
+    vals.push(patch.collector_cycle_started_at);
+  }
   if (!sets.length) {
     const r = await db.query(`SELECT * FROM users WHERE id = $1`, [id]);
     return r.rows[0];
@@ -101,6 +109,26 @@ const updateCollectorState = async (clientOrPool, id, patch) => {
   return result.rows[0];
 };
 
+const clearRevokeLockIfExpired = async (id) => {
+  await pool.query(
+    `UPDATE users
+     SET revoke_request_locked_until = NULL
+     WHERE id = $1
+       AND revoke_request_locked_until IS NOT NULL
+       AND revoke_request_locked_until <= NOW()`,
+    [id],
+  );
+};
+
+const setRevokeLockUntil = async (id, until) => {
+  const result = await pool.query(
+    `UPDATE users SET revoke_request_locked_until = $2, updated_at = NOW()
+     WHERE id = $1 RETURNING revoke_request_locked_until`,
+    [id, until],
+  );
+  return result.rows[0]?.revoke_request_locked_until ?? null;
+};
+
 module.exports = {
   createUser,
   findUserByEmail,
@@ -111,4 +139,6 @@ module.exports = {
   updatePhone,
   updateAvatarUrl,
   updateCollectorState,
+  clearRevokeLockIfExpired,
+  setRevokeLockUntil,
 };

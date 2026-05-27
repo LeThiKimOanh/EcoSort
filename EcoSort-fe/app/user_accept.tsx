@@ -16,11 +16,13 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { useLocalSearchParams, useRouter } from "expo-router";
 
+import RowActionMenu from "@/components/ui/RowActionMenu";
 import {
   collectorCompletePost,
   getCollectorHistory,
   getCollectorAssignedPosts,
   getCollectorSummary,
+  hideCollectorHistoryItem,
 } from "@/services/collection_post.service";
 import { normalizeCollectionFlowStatus } from "@/utils/collection-status";
 
@@ -319,24 +321,45 @@ export default function CollectorAssignedScreen() {
                     {item.title}
                   </Text>
 
-                  <View
-                    style={[
-                      styles.badge,
-                      {
-                        backgroundColor: status?.bg,
-                      },
-                    ]}
-                  >
-                    <Text
+                  <View style={styles.topRowRight}>
+                    <View
                       style={[
-                        styles.badgeText,
+                        styles.badge,
                         {
-                          color: status?.color,
+                          backgroundColor: status?.bg,
                         },
                       ]}
                     >
-                      {status?.label}
-                    </Text>
+                      <Text
+                        style={[
+                          styles.badgeText,
+                          {
+                            color: status?.color,
+                          },
+                        ]}
+                      >
+                        {status?.label}
+                      </Text>
+                    </View>
+                    {flowKey === "COMPLETED" ? (
+                      <RowActionMenu
+                        deleteLabel="Xóa lịch sử"
+                        onDelete={async () => {
+                          try {
+                            await hideCollectorHistoryItem(item.id);
+                            await load();
+                          } catch (err: unknown) {
+                            const msg =
+                              (
+                                err as {
+                                  response?: { data?: { message?: string } };
+                                }
+                              )?.response?.data?.message || "Không thể xóa";
+                            Alert.alert("Lỗi", msg);
+                          }
+                        }}
+                      />
+                    ) : null}
                   </View>
                 </View>
 
@@ -514,6 +537,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 8,
+  },
+
+  topRowRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexShrink: 0,
   },
 
   cardTitle: {
@@ -521,7 +552,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
     color: "#111827",
-    marginRight: 10,
   },
 
   badge: {

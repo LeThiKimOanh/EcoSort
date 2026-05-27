@@ -2,6 +2,7 @@ const pool = require("../config/db");
 const userModel = require("../models/user.model");
 const collectorAppModel = require("../models/collector_application.model");
 const notificationModel = require("../models/notification.model");
+const revokeModel = require("../models/collector_revoke.model");
 
 const norm = (v) => (typeof v === "string" ? v.trim() : v);
 
@@ -125,11 +126,22 @@ async function approveApplication(applicationId, reviewedByLabel) {
       throw new Error("Không cập nhật được đơn (có thể đã được xử lý)");
     }
 
+    const cycleStartedAt = new Date().toISOString();
     await userModel.updateCollectorState(client, userId, {
       collector_status: "approved",
       role: "collector",
       collector_rejection_reason: null,
+      revoke_request_locked_until: null,
+      collector_cycle_started_at: cycleStartedAt,
     });
+
+    // Chu kỳ collector mới: xóa toàn bộ lịch sử yêu cầu hủy tư cách cũ
+    try {
+      await revokeModel.deleteByUserId(userId, client);
+    } catch (err) {
+      // 42P01 = undefined_table (chưa chạy migration) -> bỏ qua để không chặn luồng duyệt
+      if (err?.code !== "42P01") throw err;
+    }
 
     await client.query("COMMIT");
   } catch (e) {

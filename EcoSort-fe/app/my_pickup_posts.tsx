@@ -12,8 +12,10 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
+import RowActionMenu from "@/components/ui/RowActionMenu";
 import {
   getOwnerTransactions,
+  hideOwnerTransaction,
   ownerConfirmCompleted,
 } from "@/services/collection_post.service";
 import {
@@ -113,11 +115,33 @@ export default function MyPickupPostsScreen() {
           ListEmptyComponent={
             <Text style={styles.empty}>Bạn chưa có giao dịch thu gom nào.</Text>
           }
-          renderItem={({ item }) => (
+          renderItem={({ item }) => {
+            const postStatus = getPostStatus(item);
+            const isCompleted = postStatus === "COMPLETED";
+
+            return (
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>
-                {item.title || "Đơn thu gom"}
-              </Text>
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardTitle} numberOfLines={1}>
+                  {item.title || "Đơn thu gom"}
+                </Text>
+                {isCompleted ? (
+                  <RowActionMenu
+                    deleteLabel="Xóa lịch sử"
+                    onDelete={async () => {
+                      try {
+                        await hideOwnerTransaction(item.id);
+                        await load();
+                      } catch (err: unknown) {
+                        const msg =
+                          (err as { response?: { data?: { message?: string } } })
+                            ?.response?.data?.message || "Không thể xóa";
+                        Alert.alert("Lỗi", msg);
+                      }
+                    }}
+                  />
+                ) : null}
+              </View>
               <Text style={styles.row}>
                 Trạng thái:{" "}
                 {COLLECTION_FLOW_STATUS_LABELS[getPostStatus(item)]}
@@ -158,7 +182,8 @@ export default function MyPickupPostsScreen() {
                 </Pressable>
               ) : null}
             </View>
-          )}
+            );
+          }}
         />
       )}
     </SafeAreaView>
@@ -195,11 +220,18 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 14,
   },
+  cardHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 8,
+    marginBottom: 8,
+  },
   cardTitle: {
+    flex: 1,
     fontSize: 15,
     fontWeight: "700",
     color: "#0F172A",
-    marginBottom: 8,
   },
   row: { fontSize: 13, color: "#334155", lineHeight: 20, marginBottom: 4 },
   pending: { marginTop: 4, fontSize: 12, color: "#B45309", fontWeight: "600" },

@@ -45,6 +45,25 @@ export default function NotificationsScreen() {
         : null;
     const action = typeof metadata?.action === "string" ? metadata.action : "";
 
+    // Thông báo từ hệ thống revoke không có action field, nhận diện qua type
+    const notifType = item.type as string;
+    if (!action && (notifType === "collector_revoke_approved" || notifType === "collector_revoke_rejected" || notifType === "collector_revoked_by_admin")) {
+      let decreeType = "revoked_by_admin";
+      if (notifType === "collector_revoke_approved") decreeType = "approved";
+      else if (notifType === "collector_revoke_rejected") decreeType = "rejected";
+      router.push({
+        pathname: "/revoke_decree",
+        params: {
+          type: decreeType,
+          reason: typeof metadata?.reason === "string" ? metadata.reason : (typeof metadata?.adminNote === "string" ? metadata.adminNote : item.body ?? ""),
+          violations: JSON.stringify(Array.isArray(metadata?.violations) ? metadata.violations : []),
+          reviewedBy: typeof metadata?.reviewedBy === "string" ? metadata.reviewedBy : "",
+          revokedAt: typeof metadata?.revokedAt === "string" ? metadata.revokedAt : "",
+        },
+      });
+      return;
+    }
+
     if (action === "view_offer" && metadata?.offerId) {
       router.push({
         pathname: "/offer_review",
@@ -70,6 +89,25 @@ export default function NotificationsScreen() {
           postId: metadata?.postId ? String(metadata.postId) : "",
         },
       });
+      return;
+    }
+
+    if (action === "view_revoke_detail" || action === "view_revoke_decree") {
+      const notifType = item.type as string;
+      let decreeType = "revoked_by_admin";
+      if (notifType === "collector_revoke_approved") decreeType = "approved";
+      else if (notifType === "collector_revoke_rejected") decreeType = "rejected";
+
+      router.push({
+        pathname: "/revoke_decree",
+        params: {
+          type: decreeType,
+          reason: typeof metadata?.reason === "string" ? metadata.reason : (typeof metadata?.adminNote === "string" ? metadata.adminNote : item.body ?? ""),
+          violations: JSON.stringify(Array.isArray(metadata?.violations) ? metadata.violations : []),
+          reviewedBy: typeof metadata?.reviewedBy === "string" ? metadata.reviewedBy : "",
+          revokedAt: typeof metadata?.revokedAt === "string" ? metadata.revokedAt : "",
+        },
+      });
     }
   };
 
@@ -79,10 +117,14 @@ export default function NotificationsScreen() {
         ? (item.metadata as Record<string, unknown>)
         : null;
     const action = typeof metadata?.action === "string" ? metadata.action : "";
+    const revokeTypes = ["collector_revoke_approved", "collector_revoke_rejected", "collector_revoked_by_admin"];
     return (
       action === "view_offer" ||
       action === "view_assigned_post" ||
-      action === "view_owner_transactions"
+      action === "view_owner_transactions" ||
+      action === "view_revoke_detail" ||
+      action === "view_revoke_decree" ||
+      revokeTypes.includes(item.type as string)
     );
   };
 

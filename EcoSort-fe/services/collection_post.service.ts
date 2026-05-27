@@ -22,7 +22,10 @@ export const getCollectionPosts = async () => {
 
 export const getCollectionPostById = async (id: string) => {
   const res = await api.get(`/collection-posts/${id}`);
-
+  const body = res.data as { data?: unknown; success?: boolean };
+  if (body && typeof body === "object" && "data" in body && body.data != null) {
+    return body.data;
+  }
   return res.data;
 };
 
@@ -139,5 +142,15 @@ export const getOwnerTransactions = async () => {
 
 export const ownerConfirmCompleted = async (postId: string) => {
   const res = await api.post(`/collection-posts/${postId}/confirm-complete`);
+  return res.data;
+};
+
+export const hideOwnerTransaction = async (postId: string) => {
+  const res = await api.delete(`/collection-posts/me/transactions/${postId}`);
+  return res.data;
+};
+
+export const hideCollectorHistoryItem = async (postId: string) => {
+  const res = await api.delete(`/collection-posts/collector/history/${postId}`);
   return res.data;
 };

@@ -11,13 +11,15 @@ import {
   Dimensions,
   FlatList,
   Linking,
+  Pressable,
 } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Ionicons } from "@expo/vector-icons";
 
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter, Stack } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
 
 import { getCollectionPostById } from "@/services/collection_post.service";
 import { collectionFlowStatusLabel } from "@/utils/collection-status";
@@ -35,13 +37,15 @@ export default function PostDetailScreen() {
 
   useEffect(() => {
     loadPost();
-  }, []);
+  }, [id]);
 
   const loadPost = async () => {
     try {
-      const res = await getCollectionPostById(String(id));
+      const postId = Array.isArray(id) ? id[0] : id;
+      if (!postId) return;
 
-      setPost(res.data);
+      const data = await getCollectionPostById(String(postId));
+      setPost(data);
     } catch (err) {
       console.log(err);
     } finally {
@@ -65,34 +69,52 @@ export default function PostDetailScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#16A34A" />
-      </SafeAreaView>
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <SafeAreaView style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#16A34A" />
+        </SafeAreaView>
+      </>
     );
   }
 
   if (!post) {
     return (
-      <SafeAreaView style={styles.loadingContainer}>
-        <Text>Không tìm thấy bài đăng</Text>
-      </SafeAreaView>
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <SafeAreaView style={styles.loadingContainer}>
+          <Pressable style={styles.backBtnPlain} onPress={() => router.back()}>
+            <Ionicons name="chevron-back" size={22} color="#059669" />
+          </Pressable>
+          <Text style={styles.emptyText}>Không tìm thấy bài đăng</Text>
+        </SafeAreaView>
+      </>
     );
   }
 
-  const images = post.images?.length > 0 ? post.images : [post.image_url];
+  const images =
+    post.images?.length > 0
+      ? post.images.filter(Boolean)
+      : post.image_url
+        ? [post.image_url]
+        : [];
 
   return (
-    <SafeAreaView style={styles.container}>
-      {/* HEADER */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={26} color="#111" />
-        </TouchableOpacity>
-
-        <Text style={styles.headerTitle}>Chi tiết bài đăng</Text>
-
-        <View style={{ width: 26 }} />
-      </View>
+    <>
+      <Stack.Screen options={{ headerShown: false }} />
+      <SafeAreaView style={styles.container} edges={["top"]}>
+        <LinearGradient colors={["#059669", "#10B981"]} style={styles.header}>
+          <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={10}>
+            <Ionicons name="chevron-back" size={22} color="#fff" />
+          </Pressable>
+          <View style={styles.headerCenter}>
+            <Text style={styles.headerTitle}>Chi tiết bài đăng</Text>
+            <Text style={styles.headerSub} numberOfLines={1}>
+              {post.waste_type || "Yêu cầu thu gom"}
+            </Text>
+          </View>
+          <View style={styles.headerSpacer} />
+        </LinearGradient>
 
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* IMAGES */}
@@ -197,6 +219,7 @@ export default function PostDetailScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
+    </>
   );
 }
 
@@ -210,21 +233,57 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
+    backgroundColor: "#F5F7FB",
+  },
+
+  backBtnPlain: {
+    position: "absolute",
+    top: 56,
+    left: 16,
+  },
+
+  emptyText: {
+    fontSize: 16,
+    color: "#64748B",
+    fontWeight: "600",
   },
 
   header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    backgroundColor: "#fff",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 8,
+  },
+
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  headerCenter: {
+    flex: 1,
+    minWidth: 0,
+  },
+
+  headerSpacer: {
+    width: 36,
   },
 
   headerTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#111827",
+    fontSize: 17,
+    fontWeight: "800",
+    color: "#fff",
+  },
+
+  headerSub: {
+    fontSize: 11,
+    color: "rgba(255,255,255,0.88)",
+    marginTop: 1,
   },
 
   postImage: {

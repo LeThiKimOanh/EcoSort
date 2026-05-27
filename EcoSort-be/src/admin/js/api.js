@@ -245,6 +245,25 @@ const API = {
         body: JSON.stringify({ reason }),
       }),
   },
+  ADMIN_REVOKE: {
+    LIST_REQUESTS: (params = "") =>
+      adminRequest(`/collector-revoke-requests${params ? `?${params}` : ""}`),
+    GET_DETAIL: (id) => adminRequest(`/collector-revoke-requests/${id}`),
+    APPROVE: (id) =>
+      adminRequest(`/collector-revoke-requests/${id}/approve`, { method: "POST" }),
+    REJECT: (id, adminNote) =>
+      adminRequest(`/collector-revoke-requests/${id}/reject`, {
+        method: "POST",
+        body: JSON.stringify({ adminNote }),
+      }),
+    LIST_COLLECTORS: (params = "") =>
+      adminRequest(`/collectors${params ? `?${params}` : ""}`),
+    DIRECT_REVOKE: (userId, reason, violations) =>
+      adminRequest(`/collectors/${userId}/revoke`, {
+        method: "POST",
+        body: JSON.stringify({ reason, violations }),
+      }),
+  },
   ADMIN_COLLECTION_POSTS: {
     LIST: () => adminRequest("/collection-posts/all"),
 

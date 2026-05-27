@@ -85,6 +85,8 @@ function setActiveNavLink() {
 
     "collector-applications.html",
 
+    "collectors.html",
+
     "admin-profile.html",
 
     "collection-posts.html",
