@@ -121,7 +121,12 @@ export const ACTIVITY_BY_ROLE: Record<UserRole, ProfileActivityItem[]> = {
       subtitle: "Theo dõi trạng thái chờ nhận, đang thu gom, đã hoàn tất.",
       icon: "newspaper-outline",
     },
-
+    {
+      key: "post-history",
+      title: "Lịch sử bài đăng",
+      subtitle: "Xem lại các bài đăng thu gom bạn đã tạo và kết quả của chúng.",
+      icon: "time-outline",
+    },
     {
       key: "collector-request",
       title: "Đăng ký trở thành người thu gom",
@@ -129,6 +134,7 @@ export const ACTIVITY_BY_ROLE: Record<UserRole, ProfileActivityItem[]> = {
       icon: "person-add-outline",
     },
   ],
+
   collector: [
     {
       key: "collector-requests",
@@ -147,6 +153,12 @@ export const ACTIVITY_BY_ROLE: Record<UserRole, ProfileActivityItem[]> = {
       title: "Hiệu suất thu gom",
       subtitle: "Theo dõi tỉ lệ hoàn tất và điểm đánh giá từ người dùng.",
       icon: "bar-chart-outline",
+    },
+    {
+      key: "post-history",
+      title: "Lịch sử bài đăng",
+      icon: "time-outline",
+      subtitle: "Xem lại các bài đăng thu gom bạn đã tạo và kết quả của chúng.",
     },
   ],
 };

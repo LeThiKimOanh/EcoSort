@@ -420,250 +420,167 @@ export default function CollectionPostsScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* HEADER */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Cộng đồng thu gom</Text>
-
-        <Text style={styles.headerSubtitle}>
-          Kết nối người cần tái chế và người thu gom ♻️
-        </Text>
-        {isApprovedCollector ? (
-          <Text style={styles.collectorHint}>
-            Chỉ có thể gửi yêu cầu ở các bài có trạng thái &quot;Chờ người
-            nhận&quot;.
+        <View>
+          <Text style={styles.headerTitle}>Cộng đồng thu gom</Text>
+          <Text style={styles.headerSubtitle}>
+            Kết nối người cần tái chế và người thu gom ♻️
           </Text>
+        </View>
+
+        {isApprovedCollector ? (
+          <View style={styles.collectorHintBox}>
+            <Truck size={15} color="#0A704F" />
+            <Text style={styles.collectorHint}>
+              Chỉ có thể gửi yêu cầu ở bài “Chờ người nhận”.
+            </Text>
+          </View>
         ) : null}
       </View>
 
-      {/* POSTS */}
       <FlatList
         data={posts}
         keyExtractor={(item: any) => item.id}
         renderItem={renderItem}
-        contentContainerStyle={{
-          padding: 20,
-          gap: 22,
-          paddingBottom: 120,
-        }}
+        contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
       />
-      {/* CREATE POST FAB */}
+
       <TouchableOpacity
         style={styles.fab}
         activeOpacity={0.9}
         onPress={() => router.push("/create_post")}
       >
-        <Plus size={26} color="#FFF" />
-
+        <Plus size={22} color="#FFF" />
         <Text style={styles.fabText}>Tạo bài đăng</Text>
       </TouchableOpacity>
     </SafeAreaView>
   );
 }
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: "#F8FAFC",
   },
 
   header: {
     paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 20,
+    paddingTop: 14,
+    paddingBottom: 18,
+    backgroundColor: "#F8FAFC",
   },
 
   headerTitle: {
-    fontSize: 30,
-    fontWeight: "800",
-    color: COLORS.textDark,
+    fontSize: 28,
+    fontWeight: "900",
+    color: "#0F172A",
     marginBottom: 6,
   },
 
   headerSubtitle: {
-    color: COLORS.textMuted,
-    lineHeight: 22,
-  },
-  collectorHint: {
-    marginTop: 12,
     color: "#64748B",
-    fontSize: 12,
+    lineHeight: 21,
+    fontSize: 14,
     fontWeight: "500",
   },
 
-  card: {
-    backgroundColor: COLORS.cardBg,
-
-    borderRadius: 28,
-
-    paddingVertical: 18,
-
-    overflow: "hidden",
+  collectorHintBox: {
+    marginTop: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#ECFDF5",
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
 
-  /* USER */
+  collectorHint: {
+    flex: 1,
+    color: "#0A704F",
+    fontSize: 12,
+    fontWeight: "700",
+    lineHeight: 17,
+  },
+
+  listContent: {
+    paddingHorizontal: 18,
+    paddingTop: 4,
+    paddingBottom: 130,
+    gap: 18,
+  },
+
+  card: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 26,
+    paddingVertical: 16,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.07,
+    shadowRadius: 14,
+    shadowOffset: {
+      width: 0,
+      height: 6,
+    },
+    elevation: 4,
+  },
+
   userRow: {
     flexDirection: "row",
-
     alignItems: "center",
-
     paddingHorizontal: 18,
-
-    marginBottom: 16,
+    marginBottom: 14,
   },
 
   avatar: {
     width: 52,
-
     height: 52,
-
     borderRadius: 26,
-
-    backgroundColor: COLORS.primary,
-
+    backgroundColor: "#0A704F",
     justifyContent: "center",
-
     alignItems: "center",
   },
 
   avatarText: {
-    color: "#FFF",
-
-    fontWeight: "800",
-
+    color: "#FFFFFF",
+    fontWeight: "900",
     fontSize: 18,
   },
 
   userInfo: {
     marginLeft: 12,
+    flex: 1,
   },
 
   userName: {
     fontSize: 16,
-
-    fontWeight: "700",
-
-    color: COLORS.textDark,
+    fontWeight: "800",
+    color: "#0F172A",
   },
 
   postTime: {
-    color: COLORS.textMuted,
-
+    color: "#94A3B8",
     marginTop: 4,
-  },
-  caption: {
-    paddingHorizontal: 18,
-    color: "#111827",
-    lineHeight: 26,
-    fontSize: 15,
-    marginBottom: 18,
-  },
-
-  imageRow: {
-    flexDirection: "row",
-    gap: 12,
-  },
-
-  multiImage: {
-    width: 260,
-
-    height: 240,
-
-    borderRadius: 22,
-  },
-
-  /* INFO */
-  infoBox: {
-    paddingHorizontal: 18,
-
-    paddingTop: 18,
-  },
-  statusBadge: {
-    alignSelf: "flex-start",
-
-    borderRadius: 999,
-
-    paddingVertical: 7,
-
-    paddingHorizontal: 14,
-
-    marginBottom: 14,
-  },
-  statusBadgeText: {
-    fontSize: 11,
-    fontWeight: "700",
-  },
-
-  title: {
-    fontSize: 22,
-
-    fontWeight: "800",
-
-    color: "#0F172A",
-
-    marginBottom: 14,
-
-    lineHeight: 30,
-  },
-  type: {
-    color: COLORS.primary,
-
-    fontWeight: "700",
-
-    marginBottom: 8,
-  },
-
-  address: {
-    color: COLORS.textMuted,
-
-    marginBottom: 8,
-
-    lineHeight: 22,
-  },
-
-  meta: {
-    color: COLORS.textDark,
-
-    marginBottom: 6,
-  },
-
-  /* ACTIONS */
-  actionRow: {
-    flexDirection: "row",
-
-    justifyContent: "space-around",
-
-    marginTop: 22,
-
-    borderTopWidth: 1,
-
-    borderBottomWidth: 1,
-
-    borderColor: COLORS.border,
-
-    paddingVertical: 14,
-  },
-
-  actionText: {
-    color: COLORS.textDark,
-
+    fontSize: 12,
     fontWeight: "600",
   },
 
-  /* ACCEPT */
-
-  acceptText: {
-    color: "#FFF",
-
-    fontWeight: "800",
-
-    fontSize: 16,
+  caption: {
+    paddingHorizontal: 18,
+    color: "#334155",
+    lineHeight: 24,
+    fontSize: 15,
+    marginBottom: 16,
+    fontWeight: "500",
   },
+
   imageGrid: {
     paddingHorizontal: 18,
-
     flexDirection: "row",
-
     gap: 10,
   },
 
@@ -674,7 +591,8 @@ const styles = StyleSheet.create({
   feedImage: {
     width: 120,
     height: 120,
-    borderRadius: 18,
+    borderRadius: 20,
+    backgroundColor: "#E2E8F0",
   },
 
   overlay: {
@@ -683,136 +601,177 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-
-    backgroundColor: "rgba(0,0,0,0.45)",
-
+    backgroundColor: "rgba(15,23,42,0.55)",
     justifyContent: "center",
-
     alignItems: "center",
-
-    borderRadius: 18,
+    borderRadius: 20,
   },
 
   overlayText: {
-    color: "#FFF",
-
+    color: "#FFFFFF",
     fontSize: 24,
+    fontWeight: "900",
+  },
 
+  infoBox: {
+    marginHorizontal: 18,
+    marginTop: 16,
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: "#EEF2F7",
+    borderRadius: 20,
+    padding: 14,
+  },
+
+  statusBadge: {
+    alignSelf: "flex-start",
+    borderRadius: 999,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    marginBottom: 12,
+  },
+
+  statusBadgeText: {
+    fontSize: 11,
     fontWeight: "800",
+  },
+
+  title: {
+    fontSize: 21,
+    fontWeight: "900",
+    color: "#0F172A",
+    marginBottom: 14,
+    lineHeight: 28,
   },
 
   metaRow: {
     flexDirection: "row",
-
     alignItems: "center",
-
-    marginBottom: 8,
-
+    marginBottom: 9,
     gap: 8,
   },
 
   metaText: {
-    color: COLORS.textMuted,
-
+    color: "#64748B",
     flex: 1,
-
-    lineHeight: 22,
+    lineHeight: 21,
+    fontSize: 13,
+    fontWeight: "600",
   },
 
   socialInfo: {
     flexDirection: "row",
-
     justifyContent: "space-between",
-
     paddingHorizontal: 18,
-
-    marginTop: 18,
+    marginTop: 16,
   },
 
   socialText: {
-    color: COLORS.textMuted,
+    color: "#64748B",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+
+  actionRow: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    marginTop: 18,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: "#EEF2F7",
+    paddingVertical: 14,
   },
 
   actionButton: {
     flexDirection: "row",
-
     alignItems: "center",
-
     gap: 6,
   },
 
+  actionText: {
+    color: "#334155",
+    fontWeight: "700",
+    fontSize: 13,
+  },
+
   acceptButton: {
-    marginTop: 20,
-
+    marginTop: 18,
     marginHorizontal: 18,
-
-    backgroundColor: "#16A34A",
-
-    paddingVertical: 18,
-
-    borderRadius: 22,
-
+    backgroundColor: "#0A704F",
+    paddingVertical: 16,
+    borderRadius: 18,
     alignItems: "center",
-
     justifyContent: "center",
-
     flexDirection: "row",
-
     gap: 10,
-
-    shadowColor: "#16A34A",
-
-    shadowOpacity: 0.2,
-
+    shadowColor: "#0A704F",
+    shadowOpacity: 0.22,
     shadowRadius: 12,
-
     shadowOffset: {
       width: 0,
       height: 5,
     },
-
     elevation: 5,
   },
+
+  acceptText: {
+    color: "#FFFFFF",
+    fontWeight: "900",
+    fontSize: 15,
+  },
+
   fab: {
     position: "absolute",
-
     right: 20,
-
-    bottom: 100,
-
-    backgroundColor: COLORS.primary,
-
+    bottom: 96,
+    backgroundColor: "#0A704F",
     flexDirection: "row",
-
     alignItems: "center",
-
     paddingHorizontal: 18,
-
-    paddingVertical: 16,
-
+    paddingVertical: 15,
     borderRadius: 999,
-
-    gap: 10,
-
-    shadowColor: "#000",
-
-    shadowOpacity: 0.18,
-
-    shadowRadius: 10,
-
+    gap: 9,
+    shadowColor: "#0A704F",
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
     shadowOffset: {
       width: 0,
-      height: 4,
+      height: 6,
     },
-
     elevation: 8,
   },
 
   fabText: {
-    color: "#FFF",
+    color: "#FFFFFF",
+    fontWeight: "900",
+    fontSize: 14,
+  },
 
+  imageRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
+
+  multiImage: {
+    width: 260,
+    height: 240,
+    borderRadius: 22,
+  },
+
+  type: {
+    color: "#0A704F",
     fontWeight: "800",
+    marginBottom: 8,
+  },
 
-    fontSize: 15,
+  address: {
+    color: "#64748B",
+    marginBottom: 8,
+    lineHeight: 22,
+  },
+
+  meta: {
+    color: "#0F172A",
+    marginBottom: 6,
   },
 });

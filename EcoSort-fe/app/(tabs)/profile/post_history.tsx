@@ -77,9 +77,7 @@ export default function PostHistoryScreen() {
     const key = normalizeCollectionFlowStatus(
       collectionStatus || statusFallback,
     );
-    const label = collectionFlowStatusLabel(
-      collectionStatus || statusFallback,
-    );
+    const label = collectionFlowStatusLabel(collectionStatus || statusFallback);
     const style =
       key === "COLLECTING"
         ? styles.collectorText
@@ -111,28 +109,26 @@ export default function PostHistoryScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* HEADER */}
-
-      <LinearGradient colors={["#10B981", "#059669"]} style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={24} color="#fff" />
+      <LinearGradient colors={["#0A704F", "#10B981"]} style={styles.header}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+          <Ionicons name="chevron-back" size={22} color="#0F172A" />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Lịch sử bài đăng</Text>
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>Lịch sử bài đăng</Text>
+          <Text style={styles.headerSubtitle}>
+            Theo dõi các bài đăng thu gom
+          </Text>
+        </View>
 
-        <View style={{ width: 24 }} />
+        <View style={styles.backBtnPlaceholder} />
       </LinearGradient>
-
-      {/* LIST */}
 
       <FlatList
         data={posts}
         keyExtractor={(item: any) => item.id}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          padding: 16,
-          paddingBottom: 120,
-        }}
+        contentContainerStyle={styles.listContent}
         renderItem={({ item }: any) => {
           const images =
             item.images?.length > 0
@@ -143,11 +139,7 @@ export default function PostHistoryScreen() {
 
           return (
             <View style={styles.card}>
-              {/* IMAGES */}
-
               {renderImages(images)}
-
-              {/* CONTENT */}
 
               <View style={styles.content}>
                 <View style={styles.topRow}>
@@ -162,53 +154,49 @@ export default function PostHistoryScreen() {
 
                 <View style={styles.infoBox}>
                   <View style={styles.infoRow}>
-                    <Ionicons name="leaf-outline" size={16} color="#10B981" />
-
+                    <View style={[styles.infoIcon, styles.greenIcon]}>
+                      <Ionicons name="leaf-outline" size={15} color="#0A704F" />
+                    </View>
                     <Text style={styles.infoText}>{item.waste_type}</Text>
                   </View>
 
                   <View style={styles.infoRow}>
-                    <Ionicons
-                      name="location-outline"
-                      size={16}
-                      color="#3B82F6"
-                    />
-
+                    <View style={[styles.infoIcon, styles.blueIcon]}>
+                      <Ionicons
+                        name="location-outline"
+                        size={15}
+                        color="#2563EB"
+                      />
+                    </View>
                     <Text style={styles.infoText}>{item.address}</Text>
                   </View>
 
                   <View style={styles.infoRow}>
-                    <Ionicons name="call-outline" size={16} color="#F59E0B" />
-
+                    <View style={[styles.infoIcon, styles.orangeIcon]}>
+                      <Ionicons name="call-outline" size={15} color="#D97706" />
+                    </View>
                     <Text style={styles.infoText}>
                       {item.contact_phone || "Không có"}
                     </Text>
                   </View>
 
                   <View style={styles.infoRow}>
-                    <Ionicons
-                      name="calendar-outline"
-                      size={16}
-                      color="#EF4444"
-                    />
-
+                    <View style={[styles.infoIcon, styles.redIcon]}>
+                      <Ionicons
+                        name="calendar-outline"
+                        size={15}
+                        color="#DC2626"
+                      />
+                    </View>
                     <Text style={styles.infoText}>
                       {new Date(item.created_at).toLocaleDateString("vi-VN")}
                     </Text>
                   </View>
                 </View>
 
-                {/* COLLECTION STATUS */}
-
-                <View
-                  style={{
-                    marginTop: 14,
-                  }}
-                >
-                  {renderCollectionStatus(
-                    item.collection_status,
-                    item.status,
-                  )}
+                <View style={styles.statusBox}>
+                  <Text style={styles.statusLabel}>Trạng thái thu gom</Text>
+                  {renderCollectionStatus(item.collection_status, item.status)}
                 </View>
               </View>
             </View>
@@ -218,48 +206,79 @@ export default function PostHistoryScreen() {
     </SafeAreaView>
   );
 }
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F4F7FB",
+    backgroundColor: "#F8FAFC",
   },
 
   header: {
-    height: 64,
+    height: 82,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
     paddingHorizontal: 18,
+    paddingBottom: 10,
+  },
+
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  backBtnPlaceholder: {
+    width: 40,
+    height: 40,
+  },
+
+  headerCenter: {
+    flex: 1,
+    alignItems: "center",
   },
 
   headerTitle: {
-    color: "#fff",
-    fontSize: 18,
-    fontWeight: "700",
+    color: "#FFFFFF",
+    fontSize: 19,
+    fontWeight: "800",
+  },
+
+  headerSubtitle: {
+    marginTop: 3,
+    color: "#DCFCE7",
+    fontSize: 12,
+    fontWeight: "500",
+  },
+
+  listContent: {
+    padding: 18,
+    paddingBottom: 120,
   },
 
   card: {
-    backgroundColor: "#fff",
+    backgroundColor: "#FFFFFF",
     borderRadius: 24,
-    marginBottom: 20,
+    marginBottom: 18,
     overflow: "hidden",
-
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.07,
+    shadowRadius: 14,
     shadowOffset: {
       width: 0,
-      height: 4,
+      height: 6,
     },
-
     elevation: 4,
   },
 
   multiImage: {
-    width: width * 0.72,
+    width: width * 0.74,
     height: 220,
     marginRight: 10,
+    backgroundColor: "#E2E8F0",
   },
 
   content: {
@@ -268,30 +287,34 @@ const styles = StyleSheet.create({
 
   topRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    justifyContent: "space-between",
   },
 
   title: {
     fontSize: 18,
-    fontWeight: "700",
-    color: "#111827",
+    fontWeight: "800",
+    color: "#0F172A",
     marginTop: 14,
+    lineHeight: 24,
   },
 
   caption: {
     marginTop: 8,
     fontSize: 14,
-    lineHeight: 22,
-    color: "#6B7280",
+    lineHeight: 21,
+    color: "#64748B",
+    fontWeight: "500",
   },
 
   infoBox: {
     marginTop: 16,
-    backgroundColor: "#F9FAFB",
-    borderRadius: 16,
-    padding: 14,
-    gap: 12,
+    backgroundColor: "#F8FAFC",
+    borderRadius: 18,
+    padding: 13,
+    gap: 11,
+    borderWidth: 1,
+    borderColor: "#EEF2F7",
   },
 
   infoRow: {
@@ -299,12 +322,53 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
+  infoIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 10,
+  },
+
+  greenIcon: {
+    backgroundColor: "#DCFCE7",
+  },
+
+  blueIcon: {
+    backgroundColor: "#DBEAFE",
+  },
+
+  orangeIcon: {
+    backgroundColor: "#FEF3C7",
+  },
+
+  redIcon: {
+    backgroundColor: "#FEE2E2",
+  },
+
   infoText: {
-    marginLeft: 10,
     flex: 1,
     fontSize: 14,
-    color: "#374151",
+    color: "#334155",
     lineHeight: 20,
+    fontWeight: "600",
+  },
+
+  statusBox: {
+    marginTop: 14,
+    padding: 12,
+    borderRadius: 16,
+    backgroundColor: "#F0FDF4",
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+  },
+
+  statusLabel: {
+    fontSize: 12,
+    color: "#64748B",
+    fontWeight: "700",
+    marginBottom: 4,
   },
 
   badge: {
@@ -327,30 +391,31 @@ const styles = StyleSheet.create({
 
   badgeText: {
     fontSize: 12,
-    fontWeight: "700",
+    fontWeight: "800",
+    color: "#0F172A",
   },
 
   waitingText: {
     color: "#D97706",
-    fontWeight: "700",
+    fontWeight: "800",
     fontSize: 14,
   },
 
   collectorText: {
     color: "#2563EB",
-    fontWeight: "700",
+    fontWeight: "800",
     fontSize: 14,
   },
 
   completedText: {
     color: "#16A34A",
-    fontWeight: "700",
+    fontWeight: "800",
     fontSize: 14,
   },
 
   cancelledText: {
     color: "#DC2626",
-    fontWeight: "700",
+    fontWeight: "800",
     fontSize: 14,
   },
 });

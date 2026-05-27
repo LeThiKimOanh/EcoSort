@@ -229,7 +229,7 @@ export default function ProfileScreen() {
         </View>
 
         <View style={styles.activitiesCard}>
-          <Text style={styles.cardTitle}>Theo đề tài của bạn</Text>
+          <Text style={styles.cardTitle}>Lịch sử hoạt động</Text>
           {activities.map((activity) => (
             <TouchableOpacity
               key={activity.key}
@@ -246,6 +246,10 @@ export default function ProfileScreen() {
                 }
                 if (activity.key === "pickup-my-posts") {
                   router.push("/my_pickup_posts");
+                }
+                if (activity.key === "post-history") {
+                  router.push("/(tabs)/profile/post_history");
+                  return;
                 }
               }}
             >
@@ -301,6 +305,7 @@ export default function ProfileScreen() {
                   router.push("/user_accept");
                   return;
                 }
+
                 if (isLogout) {
                   setIsLogoutModalOpen(true);
                 }

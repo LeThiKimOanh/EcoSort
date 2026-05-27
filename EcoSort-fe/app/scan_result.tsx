@@ -28,7 +28,7 @@ const COLORS = {
 };
 const ITEM_NAME_VI: Record<string, string> = {
   "plastic bottle": "Chai nhựa",
-  "drink can": "Lon nước ngọt",
+  "drink can": "Lon nước",
   paper: "Giấy",
   cardboard: "Bìa carton",
   "glass bottle": "Chai thủy tinh",
