@@ -30,11 +30,6 @@ export default function PostHistoryScreen() {
   const router = useRouter();
 
   const [posts, setPosts] = useState<any[]>([]);
-
-  useEffect(() => {
-    loadPosts();
-  }, []);
-
   const loadPosts = async () => {
     try {
       const res = await getMyCollectionPosts();
@@ -44,6 +39,27 @@ export default function PostHistoryScreen() {
       console.log(err);
     }
   };
+  useEffect(() => {
+    let active = true;
+
+    const fetchPosts = async () => {
+      try {
+        const res = await getMyCollectionPosts();
+
+        if (active) {
+          setPosts(res.data || []);
+        }
+      } catch (err) {
+        console.error("LOAD MY POSTS ERROR:", err);
+      }
+    };
+
+    void fetchPosts();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const renderApprovalStatus = (status: string) => {
     switch (status) {
@@ -77,9 +93,7 @@ export default function PostHistoryScreen() {
     const key = normalizeCollectionFlowStatus(
       collectionStatus || statusFallback,
     );
-    const label = collectionFlowStatusLabel(
-      collectionStatus || statusFallback,
-    );
+    const label = collectionFlowStatusLabel(collectionStatus || statusFallback);
     const style =
       key === "COLLECTING"
         ? styles.collectorText
@@ -205,10 +219,7 @@ export default function PostHistoryScreen() {
                     marginTop: 14,
                   }}
                 >
-                  {renderCollectionStatus(
-                    item.collection_status,
-                    item.status,
-                  )}
+                  {renderCollectionStatus(item.collection_status, item.status)}
                 </View>
               </View>
             </View>

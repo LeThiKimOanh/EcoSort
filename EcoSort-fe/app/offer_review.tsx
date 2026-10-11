@@ -207,17 +207,30 @@ export default function OfferReviewScreen() {
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
         <Pressable style={styles.backBtn} onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={20} color="#111827" />
+          <Ionicons name="chevron-back" size={21} color="#0F172A" />
         </Pressable>
 
-        <Text style={styles.headerTitle}>Xác nhận người thu gom</Text>
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>Xác nhận người thu gom</Text>
+          <Text style={styles.headerSubtitle}>
+            Kiểm tra thông tin trước khi duyệt
+          </Text>
+        </View>
 
-        <View style={styles.backBtn} />
+        <View style={styles.backBtnPlaceholder} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Người thu gom</Text>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionIcon}>
+              <Ionicons name="person-outline" size={18} color="#0A704F" />
+            </View>
+            <Text style={styles.sectionTitle}>Người thu gom</Text>
+          </View>
 
           <View style={styles.collectorRow}>
             {detail.collector.avatar_url ? (
@@ -235,22 +248,37 @@ export default function OfferReviewScreen() {
               </View>
             )}
 
-            <View style={{ flex: 1 }}>
+            <View style={styles.collectorInfo}>
               <Text style={styles.name}>{detail.collector.full_name}</Text>
 
-              <Text style={styles.sub}>
-                SĐT: {detail.collector.phone || "Chưa cập nhật"}
-              </Text>
+              <View style={styles.miniInfoRow}>
+                <Ionicons name="call-outline" size={14} color="#64748B" />
+                <Text style={styles.sub}>
+                  {detail.collector.phone || "Chưa cập nhật"}
+                </Text>
+              </View>
 
-              <Text style={styles.sub}>
-                Lượt đánh giá: {detail.collector.rating_count || 0}
-              </Text>
+              <View style={styles.miniInfoRow}>
+                <Ionicons name="star-outline" size={14} color="#F59E0B" />
+                <Text style={styles.sub}>
+                  {detail.collector.rating_count || 0} lượt đánh giá
+                </Text>
+              </View>
             </View>
           </View>
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Thông tin bài đăng</Text>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionIcon}>
+              <Ionicons
+                name="document-text-outline"
+                size={18}
+                color="#0A704F"
+              />
+            </View>
+            <Text style={styles.sectionTitle}>Thông tin bài đăng</Text>
+          </View>
 
           {detail.post.image_url ? (
             <Image
@@ -262,33 +290,65 @@ export default function OfferReviewScreen() {
           ) : null}
 
           <View style={styles.stateBox}>
-            <Text style={styles.stateLabel}>Trạng thái hiện tại</Text>
-
-            <Text style={styles.stateValue}>{statusLabel}</Text>
+            <View>
+              <Text style={styles.stateLabel}>Trạng thái hiện tại</Text>
+              <Text style={styles.stateValue}>{statusLabel}</Text>
+            </View>
+            <View style={styles.stateBadge}>
+              <Ionicons name="ellipse" size={7} color="#0A704F" />
+              <Text style={styles.stateBadgeText}>Đang xử lý</Text>
+            </View>
           </View>
 
-          <Text style={styles.row}>
-            Loại rác: {detail.post.waste_type || "-"}
-          </Text>
+          <View style={styles.infoBox}>
+            <View style={styles.infoRow}>
+              <Ionicons name="trash-outline" size={16} color="#64748B" />
+              <Text style={styles.infoLabel}>Loại rác</Text>
+              <Text style={styles.infoValue}>
+                {detail.post.waste_type || "-"}
+              </Text>
+            </View>
 
-          <Text style={styles.row}>Số lượng: {quantityText}</Text>
+            <View style={styles.infoRow}>
+              <Ionicons name="scale-outline" size={16} color="#64748B" />
+              <Text style={styles.infoLabel}>Số lượng</Text>
+              <Text style={styles.infoValue}>{quantityText}</Text>
+            </View>
 
-          <Text style={styles.row}>Địa chỉ: {detail.post.address || "-"}</Text>
+            <View style={styles.addressRow}>
+              <Ionicons name="location-outline" size={16} color="#64748B" />
+              <View style={styles.addressContent}>
+                <Text style={styles.infoLabel}>Địa chỉ</Text>
+                <Text style={styles.addressText}>
+                  {detail.post.address || "-"}
+                </Text>
+              </View>
+            </View>
+          </View>
 
           <Text style={styles.label}>Số điện thoại liên hệ</Text>
 
-          <TextInput
-            style={styles.input}
-            value={contactPhone}
-            onChangeText={setContactPhone}
-            placeholder="Nhập số điện thoại liên hệ"
-            keyboardType="phone-pad"
-            placeholderTextColor="#94A3B8"
-          />
+          <View style={styles.inputWrap}>
+            <Ionicons name="call-outline" size={17} color="#64748B" />
+            <TextInput
+              style={styles.input}
+              value={contactPhone}
+              onChangeText={setContactPhone}
+              placeholder="Nhập số điện thoại liên hệ"
+              keyboardType="phone-pad"
+              placeholderTextColor="#94A3B8"
+            />
+          </View>
 
-          <Text style={styles.row}>
-            Phương thức thanh toán: Tiền mặt (cash)
-          </Text>
+          <View style={styles.paymentBox}>
+            <View style={styles.paymentIcon}>
+              <Ionicons name="cash-outline" size={18} color="#0A704F" />
+            </View>
+            <View>
+              <Text style={styles.paymentLabel}>Phương thức thanh toán</Text>
+              <Text style={styles.paymentValue}>Tiền mặt (cash)</Text>
+            </View>
+          </View>
         </View>
       </ScrollView>
 
@@ -301,6 +361,7 @@ export default function OfferReviewScreen() {
             onPress={handleCancelPost}
             disabled={saving}
           >
+            <Ionicons name="close-circle-outline" size={18} color="#B91C1C" />
             <Text style={styles.cancelText}>Hủy đơn</Text>
           </Pressable>
 
@@ -309,6 +370,15 @@ export default function OfferReviewScreen() {
             onPress={handleAccept}
             disabled={saving}
           >
+            {saving ? (
+              <ActivityIndicator color="#fff" size="small" />
+            ) : (
+              <Ionicons
+                name="checkmark-circle-outline"
+                size={18}
+                color="#fff"
+              />
+            )}
             <Text style={styles.acceptText}>
               {saving ? "Đang xử lý..." : "Chấp nhận thu gom"}
             </Text>
@@ -316,6 +386,11 @@ export default function OfferReviewScreen() {
         </View>
       ) : (
         <View style={styles.bottomReadonly}>
+          <Ionicons
+            name="information-circle-outline"
+            size={18}
+            color="#64748B"
+          />
           <Text style={styles.bottomReadonlyText}>
             Đơn này không còn ở trạng thái chờ xác nhận.
           </Text>
@@ -324,80 +399,121 @@ export default function OfferReviewScreen() {
     </SafeAreaView>
   );
 }
-
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: "#F8FAFC",
   },
 
   center: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: "#F8FAFC",
   },
 
   empty: {
     color: "#64748B",
     fontSize: 14,
+    fontWeight: "500",
   },
 
   header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    paddingBottom: 14,
+    backgroundColor: "#F8FAFC",
   },
 
   backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#D1D5DB",
-    backgroundColor: "#FFF",
+    borderColor: "#E2E8F0",
+    backgroundColor: "#FFFFFF",
+  },
+
+  backBtnPlaceholder: {
+    width: 40,
+    height: 40,
+  },
+
+  headerCenter: {
+    flex: 1,
+    alignItems: "center",
   },
 
   headerTitle: {
-    fontSize: 17,
-    fontWeight: "700",
-    color: "#111827",
+    fontSize: 18,
+    fontWeight: "800",
+    color: "#0F172A",
+  },
+
+  headerSubtitle: {
+    marginTop: 2,
+    fontSize: 12,
+    color: "#64748B",
+    fontWeight: "500",
   },
 
   content: {
-    padding: 16,
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    paddingBottom: 150,
     gap: 14,
-    paddingBottom: 140,
   },
 
   card: {
-    backgroundColor: "#FFF",
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: "#E5E7EB",
-    borderRadius: 16,
-    padding: 14,
+    borderColor: "#E2E8F0",
+    borderRadius: 22,
+    padding: 16,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.06,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 3,
+  },
+
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 14,
+  },
+
+  sectionIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    backgroundColor: "#ECFDF5",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 10,
   },
 
   sectionTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#111827",
-    marginBottom: 10,
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#0F172A",
   },
 
   collectorRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
   },
 
   avatar: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    marginRight: 14,
+    backgroundColor: "#E2E8F0",
   },
 
   avatarFallback: {
@@ -407,28 +523,132 @@ const styles = StyleSheet.create({
   },
 
   avatarText: {
-    color: "#fff",
-    fontWeight: "700",
-    fontSize: 18,
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 22,
+  },
+
+  collectorInfo: {
+    flex: 1,
   },
 
   name: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#111827",
+    fontSize: 17,
+    fontWeight: "800",
+    color: "#0F172A",
+    marginBottom: 7,
+  },
+
+  miniInfoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 3,
   },
 
   sub: {
     color: "#64748B",
-    marginTop: 3,
     fontSize: 13,
+    fontWeight: "500",
   },
 
   postImage: {
     width: "100%",
     height: 220,
-    borderRadius: 12,
-    marginBottom: 12,
+    borderRadius: 18,
+    marginBottom: 14,
+    backgroundColor: "#E2E8F0",
+  },
+
+  stateBox: {
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+    borderRadius: 16,
+    padding: 13,
+    marginBottom: 14,
+    backgroundColor: "#F0FDF4",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+
+  stateLabel: {
+    color: "#64748B",
+    fontSize: 12,
+    marginBottom: 4,
+    fontWeight: "600",
+  },
+
+  stateValue: {
+    color: "#0F172A",
+    fontWeight: "800",
+    fontSize: 14,
+  },
+
+  stateBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#DCFCE7",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+
+  stateBadgeText: {
+    color: "#0A704F",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+
+  infoBox: {
+    borderRadius: 16,
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: "#EEF2F7",
+    padding: 12,
+    marginBottom: 14,
+  },
+
+  infoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 6,
+  },
+
+  infoLabel: {
+    width: 82,
+    fontSize: 13,
+    color: "#64748B",
+    fontWeight: "600",
+  },
+
+  infoValue: {
+    flex: 1,
+    textAlign: "right",
+    fontSize: 13,
+    color: "#0F172A",
+    fontWeight: "700",
+  },
+
+  addressRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    paddingVertical: 6,
+  },
+
+  addressContent: {
+    flex: 1,
+  },
+
+  addressText: {
+    marginTop: 4,
+    fontSize: 13,
+    color: "#0F172A",
+    lineHeight: 19,
+    fontWeight: "600",
   },
 
   row: {
@@ -438,44 +658,65 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  stateBox: {
-    borderWidth: 1,
-    borderColor: "#D1D5DB",
-    borderRadius: 10,
-    padding: 10,
-    marginBottom: 10,
-    backgroundColor: "#F8FAFC",
-  },
-
-  stateLabel: {
-    color: "#64748B",
-    fontSize: 12,
-    marginBottom: 3,
-  },
-
-  stateValue: {
-    color: "#0F172A",
-    fontWeight: "700",
-    fontSize: 13,
-  },
-
   label: {
     color: "#334155",
     fontSize: 13,
-    fontWeight: "600",
-    marginTop: 6,
-    marginBottom: 6,
+    fontWeight: "700",
+    marginBottom: 7,
+  },
+
+  inputWrap: {
+    height: 48,
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    borderRadius: 15,
+    paddingHorizontal: 12,
+    marginBottom: 14,
+    backgroundColor: "#FFFFFF",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
 
   input: {
-    borderWidth: 1,
-    borderColor: "#D1D5DB",
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 10,
-    backgroundColor: "#fff",
+    flex: 1,
     color: "#0F172A",
+    fontSize: 14,
+    fontWeight: "600",
+    paddingVertical: 0,
+  },
+
+  paymentBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: "#EEF2F7",
+    borderRadius: 16,
+    padding: 12,
+  },
+
+  paymentIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 13,
+    backgroundColor: "#ECFDF5",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 10,
+  },
+
+  paymentLabel: {
+    fontSize: 12,
+    color: "#64748B",
+    fontWeight: "600",
+    marginBottom: 2,
+  },
+
+  paymentValue: {
+    fontSize: 14,
+    color: "#0F172A",
+    fontWeight: "800",
   },
 
   bottomBar: {
@@ -483,12 +724,13 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingTop: 12,
     paddingBottom: 30,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: "#FFFFFF",
     borderTopWidth: 1,
-    borderTopColor: "#E5E7EB",
+    borderTopColor: "#E2E8F0",
+    flexDirection: "row",
     gap: 10,
   },
 
@@ -497,49 +739,63 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingHorizontal: 18,
+    paddingTop: 14,
     paddingBottom: 30,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: "#FFFFFF",
     borderTopWidth: 1,
-    borderTopColor: "#E5E7EB",
+    borderTopColor: "#E2E8F0",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
   },
 
   bottomReadonlyText: {
     textAlign: "center",
     color: "#64748B",
     fontSize: 13,
-    fontWeight: "600",
+    fontWeight: "700",
   },
 
   btn: {
-    height: 48,
-    borderRadius: 12,
+    flex: 1,
+    height: 50,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
+    flexDirection: "row",
+    gap: 7,
   },
 
   cancelBtn: {
-    backgroundColor: "#fff",
+    backgroundColor: "#FEF2F2",
     borderWidth: 1,
     borderColor: "#FCA5A5",
   },
 
   cancelText: {
     color: "#B91C1C",
-    fontWeight: "700",
+    fontWeight: "800",
+    fontSize: 14,
   },
 
   acceptBtn: {
     backgroundColor: "#0A704F",
+    shadowColor: "#0A704F",
+    shadowOpacity: 0.24,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 4,
   },
 
   acceptText: {
-    color: "#fff",
-    fontWeight: "700",
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 14,
   },
 
   disabled: {
-    opacity: 0.6,
+    opacity: 0.65,
   },
 });

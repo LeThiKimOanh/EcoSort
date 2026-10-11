@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect } from "expo-router/react-navigation";
 
 import {
   View,
@@ -63,12 +63,6 @@ export default function CollectionPostsScreen() {
   const [posts, setPosts] = useState([]);
   const [likedPosts, setLikedPosts] = useState<string[]>([]);
 
-  useFocusEffect(
-    useCallback(() => {
-      fetchPosts();
-    }, []),
-  );
-
   const fetchPosts = async () => {
     try {
       const res = await getCollectionPosts();
@@ -78,6 +72,13 @@ export default function CollectionPostsScreen() {
       console.log(err);
     }
   };
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchPosts();
+    }, []),
+  );
+
   const formatTimeAgo = (seconds: number) => {
     if (!seconds) return "Vừa xong";
 

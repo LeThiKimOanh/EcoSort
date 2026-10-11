@@ -35,10 +35,6 @@ export default function PostDetailScreen() {
 
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadPost();
-  }, [id]);
-
   const loadPost = async () => {
     try {
       const postId = Array.isArray(id) ? id[0] : id;
@@ -52,6 +48,43 @@ export default function PostDetailScreen() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    let active = true;
+
+    const fetchPost = async () => {
+      const postId = Array.isArray(id) ? id[0] : id;
+
+      if (!postId) {
+        if (active) setLoading(false);
+        return;
+      }
+
+      try {
+        const data = await getCollectionPostById(String(postId));
+
+        if (active) {
+          setPost(data);
+        }
+      } catch (err) {
+        console.error("LOAD POST ERROR:", err);
+
+        if (active) {
+          setPost(null);
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void fetchPost();
+
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
   const openPhone = () => {
     if (!post?.contact_phone) return;
@@ -104,7 +137,11 @@ export default function PostDetailScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <SafeAreaView style={styles.container} edges={["top"]}>
         <LinearGradient colors={["#059669", "#10B981"]} style={styles.header}>
-          <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={10}>
+          <Pressable
+            style={styles.backBtn}
+            onPress={() => router.back()}
+            hitSlop={10}
+          >
             <Ionicons name="chevron-back" size={22} color="#fff" />
           </Pressable>
           <View style={styles.headerCenter}>
@@ -116,109 +153,109 @@ export default function PostDetailScreen() {
           <View style={styles.headerSpacer} />
         </LinearGradient>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
-        {/* IMAGES */}
-        <FlatList
-          data={images}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          keyExtractor={(item, index) => `${index}`}
-          renderItem={({ item }) => (
-            <Image
-              source={{
-                uri: item,
-              }}
-              style={styles.postImage}
-            />
-          )}
-        />
+        <ScrollView showsVerticalScrollIndicator={false}>
+          {/* IMAGES */}
+          <FlatList
+            data={images}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            keyExtractor={(item, index) => `${index}`}
+            renderItem={({ item }) => (
+              <Image
+                source={{
+                  uri: item,
+                }}
+                style={styles.postImage}
+              />
+            )}
+          />
 
-        {/* CONTENT */}
-        <View style={styles.content}>
-          {/* TYPE */}
-          <View style={styles.typeBadge}>
-            <Text style={styles.typeText}>{post.waste_type}</Text>
+          {/* CONTENT */}
+          <View style={styles.content}>
+            {/* TYPE */}
+            <View style={styles.typeBadge}>
+              <Text style={styles.typeText}>{post.waste_type}</Text>
+            </View>
+
+            {/* TITLE */}
+            <Text style={styles.title}>{post.title}</Text>
+
+            {/* CAPTION */}
+            {post.caption ? (
+              <Text style={styles.caption}>{post.caption}</Text>
+            ) : null}
+
+            {/* DESCRIPTION */}
+            {post.description ? (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Mô tả</Text>
+
+                <Text style={styles.description}>{post.description}</Text>
+              </View>
+            ) : null}
+
+            {/* INFO */}
+            <View style={styles.infoBox}>
+              <View style={styles.infoRow}>
+                <Ionicons name="cube-outline" size={18} color="#16A34A" />
+
+                <Text style={styles.infoText}>
+                  Số lượng: {post.quantity_value} {post.quantity_unit}
+                </Text>
+              </View>
+
+              <View style={styles.infoRow}>
+                <Ionicons name="location-outline" size={18} color="#2563EB" />
+
+                <Text style={styles.infoText}>{post.address}</Text>
+              </View>
+
+              <View style={styles.infoRow}>
+                <Ionicons name="call-outline" size={18} color="#DC2626" />
+
+                <Text style={styles.infoText}>
+                  {post.contact_phone || "Không có"}
+                </Text>
+              </View>
+
+              <View style={styles.infoRow}>
+                <Ionicons name="calendar-outline" size={18} color="#9333EA" />
+
+                <Text style={styles.infoText}>
+                  {new Date(post.created_at).toLocaleDateString()}
+                </Text>
+              </View>
+            </View>
+
+            {/* STATUS */}
+            <View style={styles.statusContainer}>
+              <View style={styles.statusBadge}>
+                <Text style={styles.statusText}>
+                  {collectionFlowStatusLabel(
+                    post.collection_status || post.status,
+                  )}
+                </Text>
+              </View>
+            </View>
+
+            {/* ACTION BUTTONS */}
+            <View style={styles.buttonRow}>
+              <TouchableOpacity style={styles.callButton} onPress={openPhone}>
+                <Ionicons name="call" size={18} color="#fff" />
+
+                <Text style={styles.buttonText}>Gọi điện</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.mapButton} onPress={openMap}>
+                <Ionicons name="navigate" size={18} color="#fff" />
+
+                <Text style={styles.buttonText}>Chỉ đường</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-
-          {/* TITLE */}
-          <Text style={styles.title}>{post.title}</Text>
-
-          {/* CAPTION */}
-          {post.caption ? (
-            <Text style={styles.caption}>{post.caption}</Text>
-          ) : null}
-
-          {/* DESCRIPTION */}
-          {post.description ? (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Mô tả</Text>
-
-              <Text style={styles.description}>{post.description}</Text>
-            </View>
-          ) : null}
-
-          {/* INFO */}
-          <View style={styles.infoBox}>
-            <View style={styles.infoRow}>
-              <Ionicons name="cube-outline" size={18} color="#16A34A" />
-
-              <Text style={styles.infoText}>
-                Số lượng: {post.quantity_value} {post.quantity_unit}
-              </Text>
-            </View>
-
-            <View style={styles.infoRow}>
-              <Ionicons name="location-outline" size={18} color="#2563EB" />
-
-              <Text style={styles.infoText}>{post.address}</Text>
-            </View>
-
-            <View style={styles.infoRow}>
-              <Ionicons name="call-outline" size={18} color="#DC2626" />
-
-              <Text style={styles.infoText}>
-                {post.contact_phone || "Không có"}
-              </Text>
-            </View>
-
-            <View style={styles.infoRow}>
-              <Ionicons name="calendar-outline" size={18} color="#9333EA" />
-
-              <Text style={styles.infoText}>
-                {new Date(post.created_at).toLocaleDateString()}
-              </Text>
-            </View>
-          </View>
-
-          {/* STATUS */}
-          <View style={styles.statusContainer}>
-            <View style={styles.statusBadge}>
-              <Text style={styles.statusText}>
-                {collectionFlowStatusLabel(
-                  post.collection_status || post.status,
-                )}
-              </Text>
-            </View>
-          </View>
-
-          {/* ACTION BUTTONS */}
-          <View style={styles.buttonRow}>
-            <TouchableOpacity style={styles.callButton} onPress={openPhone}>
-              <Ionicons name="call" size={18} color="#fff" />
-
-              <Text style={styles.buttonText}>Gọi điện</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.mapButton} onPress={openMap}>
-              <Ionicons name="navigate" size={18} color="#fff" />
-
-              <Text style={styles.buttonText}>Chỉ đường</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+        </ScrollView>
+      </SafeAreaView>
     </>
   );
 }

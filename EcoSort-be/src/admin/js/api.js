@@ -27,7 +27,7 @@ function resolveBaseApi() {
 
   if (
     staticPorts.has(effectivePort) &&
-    (hostname === "localhost" || hostname === "127.0.0.1")
+    (hostname === "localhost" || hostname === "192.168.1.14")
   ) {
     return `${proto}//${hostname}:${backendPort}/api`;
   }
@@ -250,7 +250,9 @@ const API = {
       adminRequest(`/collector-revoke-requests${params ? `?${params}` : ""}`),
     GET_DETAIL: (id) => adminRequest(`/collector-revoke-requests/${id}`),
     APPROVE: (id) =>
-      adminRequest(`/collector-revoke-requests/${id}/approve`, { method: "POST" }),
+      adminRequest(`/collector-revoke-requests/${id}/approve`, {
+        method: "POST",
+      }),
     REJECT: (id, adminNote) =>
       adminRequest(`/collector-revoke-requests/${id}/reject`, {
         method: "POST",

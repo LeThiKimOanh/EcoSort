@@ -76,6 +76,20 @@ const BIN_MAP: Record<
     },
   ],
 
+  metal: [
+    {
+      icon: "cube-outline",
+
+      title: "Thùng tái chế kim loại",
+
+      desc: "Dành cho lon nhôm, lon kim loại, sắt, thép, đồng và inox",
+
+      bg: "#E0F2FE",
+
+      color: "#0284C7",
+    },
+  ],
+
   organic: [
     {
       icon: "leaf",
@@ -124,16 +138,90 @@ function getBinKey(category?: string) {
 
   const c = category.toLowerCase();
 
-  if (c.includes("plastic") || c.includes("nhựa")) return "plastic";
+  if (
+    c.includes("plastic") ||
+    c.includes("nhựa") ||
+    c.includes("plastic bottle") ||
+    c.includes("plastic bag") ||
+    c.includes("plastic cup") ||
+    c.includes("straw") ||
+    c.includes("styrofoam")
+  )
+    return "plastic";
 
-  if (c.includes("paper") || c.includes("giấy")) return "paper";
+  if (
+    c.includes("paper") ||
+    c.includes("giấy") ||
+    c.includes("cardboard") ||
+    c.includes("carton") ||
+    c.includes("paper cup") ||
+    c.includes("newspaper") ||
+    c.includes("magazine")
+  )
+    return "paper";
 
-  if (c.includes("glass") || c.includes("thủy tinh")) return "glass";
+  if (
+    c.includes("glass") ||
+    c.includes("thủy tinh") ||
+    c.includes("glass bottle") ||
+    c.includes("bottle") ||
+    c.includes("jar")
+  )
+    return "glass";
 
-  if (c.includes("organic") || c.includes("food") || c.includes("hữu cơ"))
+  if (
+    c.includes("metal") ||
+    c.includes("kim loại") ||
+    c.includes("đồ kim loại") ||
+    c.includes("aluminum") ||
+    c.includes("aluminium") ||
+    c.includes("nhôm") ||
+    c.includes("drink can") ||
+    c.includes("can") ||
+    c.includes("lon") ||
+    c.includes("lon nước") ||
+    c.includes("lon kim loại") ||
+    c.includes("lon nhôm") ||
+    c.includes("tin") ||
+    c.includes("tin can") ||
+    c.includes("sắt") ||
+    c.includes("iron") ||
+    c.includes("steel") ||
+    c.includes("thép") ||
+    c.includes("inox") ||
+    c.includes("copper") ||
+    c.includes("đồng") ||
+    c.includes("bronze") ||
+    c.includes("scrap metal") ||
+    c.includes("metal scrap")
+  )
+    return "metal";
+
+  if (
+    c.includes("organic") ||
+    c.includes("food") ||
+    c.includes("food waste") ||
+    c.includes("hữu cơ") ||
+    c.includes("thức ăn") ||
+    c.includes("rác thực phẩm") ||
+    c.includes("leaves") ||
+    c.includes("lá cây")
+  )
     return "organic";
 
-  if (c.includes("hazard") || c.includes("battery") || c.includes("pin"))
+  if (
+    c.includes("hazard") ||
+    c.includes("battery") ||
+    c.includes("pin") ||
+    c.includes("electronic waste") ||
+    c.includes("rác điện tử") ||
+    c.includes("bulb") ||
+    c.includes("bóng đèn") ||
+    c.includes("charger") ||
+    c.includes("cable") ||
+    c.includes("phone") ||
+    c.includes("laptop")
+  )
     return "hazard";
 
   return "general";
@@ -145,6 +233,8 @@ const CATEGORY_VI: Record<string, string> = {
   paper: "Giấy",
 
   glass: "Thủy tinh",
+
+  metal: "Kim loại",
 
   organic: "Hữu cơ",
 

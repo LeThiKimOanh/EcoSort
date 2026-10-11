@@ -134,6 +134,12 @@ export const ACTIVITY_BY_ROLE: Record<UserRole, ProfileActivityItem[]> = {
       subtitle: "Gửi yêu cầu để hệ thống web admin duyệt.",
       icon: "person-add-outline",
     },
+    {
+      key: "post-history",
+      title: "Lịch sử bài đăng",
+      subtitle: "Xem lại các bài đăng thu gom bạn đã tạo và kết quả của chúng.",
+      icon: "time-outline",
+    },
   ],
   collector: [
     {
@@ -159,6 +165,12 @@ export const ACTIVITY_BY_ROLE: Record<UserRole, ProfileActivityItem[]> = {
       title: "Yêu cầu hủy tư cách thu gom",
       subtitle: "Gửi đơn xin hủy tư cách và theo dõi trạng thái xét duyệt.",
       icon: "person-remove-outline",
+    },
+    {
+      key: "post-history",
+      title: "Lịch sử bài đăng",
+      subtitle: "Xem lại các bài đăng thu gom bạn đã tạo và kết quả của chúng.",
+      icon: "time-outline",
     },
   ],
 };

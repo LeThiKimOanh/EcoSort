@@ -12,8 +12,8 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
-import { useFocusEffect } from "@react-navigation/native";
+import { useBottomTabBarHeight } from "expo-router/js-tabs";
+import { useFocusEffect } from "expo-router/react-navigation";
 import { useRouter } from "expo-router";
 import {
   ACTIVITY_BY_ROLE,
@@ -24,7 +24,10 @@ import { getCollectorSummary } from "@/services/collection_post.service";
 import UserAvatar from "@/components/UserAvatar";
 import { useProfileContext } from "@/contexts/profile-context";
 import { removeToken } from "@/utils/storage";
-import { getMyRevokeStatus, REVOKE_LOCK_MESSAGE } from "@/services/collector.service";
+import {
+  getMyRevokeStatus,
+  REVOKE_LOCK_MESSAGE,
+} from "@/services/collector.service";
 import { getMyStats } from "@/services/profile.service";
 
 export default function ProfileScreen() {
@@ -274,6 +277,10 @@ export default function ProfileScreen() {
                 }
                 if (activity.key === "pickup-my-posts") {
                   router.push("/my_pickup_posts");
+                }
+                if (activity.key === "post-history") {
+                  router.push("/(tabs)/profile/post_history");
+                  return;
                 }
               }}
             >

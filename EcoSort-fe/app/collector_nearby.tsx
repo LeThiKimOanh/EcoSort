@@ -17,7 +17,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect } from "expo-router/react-navigation";
 
 import {
   createCollectionOffer,
@@ -66,51 +66,51 @@ export default function CollectorNearbyScreen() {
   const isApprovedCollector =
     profile.role === "collector" && profile.collectorStatus === "approved";
 
-  const fetchNearby = useCallback(async (silent = false) => {
-    if (!isApprovedCollector) return;
+  const fetchNearby = useCallback(
+    async (silent = false) => {
+      if (!isApprovedCollector) return;
 
-    try {
-      if (!silent) setLoadState("locating");
-      setErrorMsg(null);
+      try {
+        if (!silent) setLoadState("locating");
+        setErrorMsg(null);
 
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") {
-        setLoadState("denied");
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== "granted") {
+          setLoadState("denied");
+          setPosts([]);
+          return;
+        }
+
+        setLoadState("loading");
+        const position = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+
+        const { latitude, longitude } = position.coords;
+        setCoordsLabel(`${latitude.toFixed(4)}, ${longitude.toFixed(4)}`);
+
+        const res = await getNearbyCollectionPosts(latitude, longitude);
+        setPosts(Array.isArray(res.data) ? res.data : []);
+        setLoadState("ready");
+      } catch (e: unknown) {
+        const axiosMsg = (e as { response?: { data?: { message?: string } } })
+          ?.response?.data?.message;
+        const isGps =
+          e instanceof Error && /location|gps|position/i.test(e.message);
+        setErrorMsg(
+          axiosMsg ||
+            (isGps
+              ? "Không lấy được vị trí GPS. Bật định vị và thử lại."
+              : "Lỗi mạng hoặc máy chủ. Kiểm tra kết nối."),
+        );
+        setLoadState("error");
         setPosts([]);
-        return;
+      } finally {
+        setRefreshing(false);
       }
-
-      setLoadState("loading");
-      const position = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
-
-      const { latitude, longitude } = position.coords;
-      setCoordsLabel(
-        `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`,
-      );
-
-      const res = await getNearbyCollectionPosts(latitude, longitude);
-      setPosts(Array.isArray(res.data) ? res.data : []);
-      setLoadState("ready");
-    } catch (e: unknown) {
-      const axiosMsg = (e as { response?: { data?: { message?: string } } })
-        ?.response?.data?.message;
-      const isGps =
-        e instanceof Error &&
-        /location|gps|position/i.test(e.message);
-      setErrorMsg(
-        axiosMsg ||
-          (isGps
-            ? "Không lấy được vị trí GPS. Bật định vị và thử lại."
-            : "Lỗi mạng hoặc máy chủ. Kiểm tra kết nối."),
-      );
-      setLoadState("error");
-      setPosts([]);
-    } finally {
-      setRefreshing(false);
-    }
-  }, [isApprovedCollector]);
+    },
+    [isApprovedCollector],
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -253,18 +253,25 @@ export default function CollectorNearbyScreen() {
     );
   };
 
-  const showList = loadState === "ready" || (loadState === "error" && posts.length > 0);
+  const showList =
+    loadState === "ready" || (loadState === "error" && posts.length > 0);
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <LinearGradient colors={["#059669", "#10B981"]} style={styles.header}>
-        <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={10}>
+        <Pressable
+          style={styles.backBtn}
+          onPress={() => router.back()}
+          hitSlop={10}
+        >
           <Ionicons name="chevron-back" size={22} color="#fff" />
         </Pressable>
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>Gần bạn</Text>
           <Text style={styles.headerSub} numberOfLines={1}>
-            {coordsLabel ? `GPS: ${coordsLabel}` : "Yêu cầu thu gom theo vị trí"}
+            {coordsLabel
+              ? `GPS: ${coordsLabel}`
+              : "Yêu cầu thu gom theo vị trí"}
           </Text>
         </View>
         <Pressable

@@ -1,6 +1,6 @@
 // app/(tabs)/index.tsx
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 
 import {
   ScrollView,
@@ -38,58 +38,60 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const [homeData, setHomeData] = useState<any>(null);
-  const [nearbyPosts, setNearbyPosts] = useState([]);
+  const [nearbyPosts, setNearbyPosts] = useState<any[]>([]);
 
-  useEffect(() => {
-    fetchHomeData();
-  }, []);
-  const fetchHomeData = async () => {
+  const fetchHomeData = useCallback(async () => {
     try {
-      setLoading(true);
-
       const res = await api.get("/home");
-
       console.log("HOME DATA:", res.data);
-
       setHomeData(res.data.data);
     } catch (err) {
       console.log("HOME ERROR:", err);
     } finally {
       setLoading(false);
     }
-  };
-  const onRefresh = async () => {
-    try {
-      setRefreshing(true);
+  }, []);
 
-      await fetchHomeData();
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
-  const loadNearbyPosts = async () => {
+  const loadNearbyPosts = useCallback(async () => {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
 
-      if (status !== "granted") return;
+      if (status !== "granted") {
+        console.log("Chưa được cấp quyền truy cập vị trí");
+        return;
+      }
 
       const location = await Location.getCurrentPositionAsync({});
 
-      const latitude = location.coords.latitude;
-
-      const longitude = location.coords.longitude;
+      const { latitude, longitude } = location.coords;
 
       const res = await getNearbyCollectionPosts(latitude, longitude);
 
       setNearbyPosts(res.data || []);
     } catch (err) {
-      console.log(err);
+      console.log("NEARBY POSTS ERROR:", err);
     }
-  };
-  useEffect(() => {
-    loadNearbyPosts();
   }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void fetchHomeData();
+      void loadNearbyPosts();
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [fetchHomeData, loadNearbyPosts]);
+
+  const onRefresh = useCallback(async () => {
+    try {
+      setRefreshing(true);
+
+      await Promise.all([fetchHomeData(), loadNearbyPosts()]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [fetchHomeData, loadNearbyPosts]);
+
   if (loading) {
     return (
       <SafeAreaView

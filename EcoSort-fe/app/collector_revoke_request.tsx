@@ -16,7 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect } from "expo-router/react-navigation";
 
 import {
   getMyRevokeStatus,
@@ -161,13 +161,16 @@ export default function CollectorRevokeRequestScreen() {
   /** Luôn hiển thị card trạng thái khi đã có đơn (trừ lúc đang mở form gửi lại) */
   const showStatusCard = Boolean(existing) && !resubmitMode;
   const showForm =
-    !isLocked &&
-    (resubmitMode || (!existing && isApprovedCollector));
+    !isLocked && (resubmitMode || (!existing && isApprovedCollector));
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <LinearGradient colors={["#DC2626", "#EF4444"]} style={styles.header}>
-        <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={10}>
+        <Pressable
+          style={styles.backBtn}
+          onPress={() => router.back()}
+          hitSlop={10}
+        >
           <Ionicons name="chevron-back" size={22} color="#fff" />
         </Pressable>
         <View style={styles.headerCenter}>
@@ -195,8 +198,8 @@ export default function CollectorRevokeRequestScreen() {
             <View style={styles.warningBox}>
               <Ionicons name="warning-outline" size={20} color="#B45309" />
               <Text style={styles.warningText}>
-                Sau khi admin duyệt, tất cả quyền thu gom sẽ bị thu hồi. Bạn vẫn có thể đăng ký
-                lại sau.
+                Sau khi admin duyệt, tất cả quyền thu gom sẽ bị thu hồi. Bạn vẫn
+                có thể đăng ký lại sau.
               </Text>
             </View>
 
@@ -249,7 +252,10 @@ export default function CollectorRevokeRequestScreen() {
               />
             ) : null}
 
-            {!isLocked && !showForm && !showStatusCard && !isApprovedCollector ? (
+            {!isLocked &&
+            !showForm &&
+            !showStatusCard &&
+            !isApprovedCollector ? (
               <View style={styles.center}>
                 <Ionicons name="shield-outline" size={40} color="#94A3B8" />
                 <Text style={styles.blockedText}>
@@ -292,9 +298,13 @@ function ExistingRequestCard({
         <Ionicons name={s.icon} size={28} color={s.color} />
         <View style={{ flex: 1 }}>
           <View style={[styles.statusBadge, { backgroundColor: s.bg }]}>
-            <Text style={[styles.statusBadgeText, { color: s.color }]}>{s.label}</Text>
+            <Text style={[styles.statusBadgeText, { color: s.color }]}>
+              {s.label}
+            </Text>
           </View>
-          <Text style={styles.existingDate}>Gửi lúc: {fmtDate(req.createdAt)}</Text>
+          <Text style={styles.existingDate}>
+            Gửi lúc: {fmtDate(req.createdAt)}
+          </Text>
         </View>
       </View>
 
@@ -308,7 +318,11 @@ function ExistingRequestCard({
 
       {req.status === "rejected" && req.adminNote ? (
         <View style={styles.adminNoteBox}>
-          <Ionicons name="information-circle-outline" size={16} color="#DC2626" />
+          <Ionicons
+            name="information-circle-outline"
+            size={16}
+            color="#DC2626"
+          />
           <View style={{ flex: 1 }}>
             <Text style={styles.adminNoteLabel}>Lý do admin từ chối</Text>
             <Text style={styles.adminNoteText}>{req.adminNote}</Text>
@@ -317,23 +331,51 @@ function ExistingRequestCard({
       ) : null}
 
       {req.status === "revoked_by_admin" && req.adminNote ? (
-        <View style={[styles.adminNoteBox, { backgroundColor: "#EEF2FF", borderColor: "#C7D2FE" }]}>
-          <Ionicons name="information-circle-outline" size={16} color="#4338CA" />
+        <View
+          style={[
+            styles.adminNoteBox,
+            { backgroundColor: "#EEF2FF", borderColor: "#C7D2FE" },
+          ]}
+        >
+          <Ionicons
+            name="information-circle-outline"
+            size={16}
+            color="#4338CA"
+          />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.adminNoteLabel, { color: "#4338CA" }]}>Ghi chú xử lý</Text>
-            <Text style={[styles.adminNoteText, { color: "#312E81" }]}>{req.adminNote}</Text>
+            <Text style={[styles.adminNoteLabel, { color: "#4338CA" }]}>
+              Ghi chú xử lý
+            </Text>
+            <Text style={[styles.adminNoteText, { color: "#312E81" }]}>
+              {req.adminNote}
+            </Text>
           </View>
         </View>
       ) : null}
 
       {req.status === "approved" || req.status === "revoked_by_admin" ? (
-        <View style={req.status === "approved" ? styles.approvedNote : [styles.approvedNote, { backgroundColor: "#EEF2FF" }]}>
+        <View
+          style={
+            req.status === "approved"
+              ? styles.approvedNote
+              : [styles.approvedNote, { backgroundColor: "#EEF2FF" }]
+          }
+        >
           <Ionicons
-            name={req.status === "approved" ? "checkmark-circle" : "shield-checkmark"}
+            name={
+              req.status === "approved"
+                ? "checkmark-circle"
+                : "shield-checkmark"
+            }
             size={18}
             color={req.status === "approved" ? "#047857" : "#4338CA"}
           />
-          <Text style={[styles.approvedText, req.status === "revoked_by_admin" && { color: "#312E81" }]}>
+          <Text
+            style={[
+              styles.approvedText,
+              req.status === "revoked_by_admin" && { color: "#312E81" },
+            ]}
+          >
             {req.status === "approved"
               ? "Tài khoản của bạn đã được chuyển về người dùng thông thường."
               : "Admin đã tước tư cách thu gom trực tiếp. Đơn yêu cầu hủy tư cách không còn hiệu lực."}
@@ -359,7 +401,9 @@ function ExistingRequestCard({
           onPress={handleResubmitPress}
         >
           <Ionicons name="refresh-outline" size={18} color="#fff" />
-          <Text style={styles.resubmitBtnText}>Gửi lại đơn yêu cầu hủy tư cách</Text>
+          <Text style={styles.resubmitBtnText}>
+            Gửi lại đơn yêu cầu hủy tư cách
+          </Text>
         </Pressable>
       ) : null}
     </View>
@@ -376,19 +420,29 @@ function SectionRow({ label, value }: { label: string; value: string }) {
 }
 
 function SubmitForm({
-  reason, setReason,
-  contactNote, setContactNote,
-  additionalInfo, setAdditionalInfo,
-  confirmedNoPending, setConfirmedNoPending,
-  submitting, onSubmit,
+  reason,
+  setReason,
+  contactNote,
+  setContactNote,
+  additionalInfo,
+  setAdditionalInfo,
+  confirmedNoPending,
+  setConfirmedNoPending,
+  submitting,
+  onSubmit,
   isResubmit,
   onCancelResubmit,
 }: {
-  reason: string; setReason: (v: string) => void;
-  contactNote: string; setContactNote: (v: string) => void;
-  additionalInfo: string; setAdditionalInfo: (v: string) => void;
-  confirmedNoPending: boolean; setConfirmedNoPending: (v: boolean) => void;
-  submitting: boolean; onSubmit: () => void;
+  reason: string;
+  setReason: (v: string) => void;
+  contactNote: string;
+  setContactNote: (v: string) => void;
+  additionalInfo: string;
+  setAdditionalInfo: (v: string) => void;
+  confirmedNoPending: boolean;
+  setConfirmedNoPending: (v: boolean) => void;
+  submitting: boolean;
+  onSubmit: () => void;
   isResubmit?: boolean;
   onCancelResubmit?: () => void;
 }) {
@@ -408,7 +462,10 @@ function SubmitForm({
         required
       >
         <TextInput
-          style={[styles.textarea, reason.length > 0 && reason.length < 20 && styles.inputError]}
+          style={[
+            styles.textarea,
+            reason.length > 0 && reason.length < 20 && styles.inputError,
+          ]}
           multiline
           numberOfLines={5}
           placeholder="VD: Tôi hiện không có đủ thời gian để tiếp tục công việc thu gom do thay đổi công việc chính..."
@@ -417,7 +474,9 @@ function SubmitForm({
           onChangeText={setReason}
           textAlignVertical="top"
         />
-        <Text style={[styles.charCount, reason.length < 20 && { color: "#DC2626" }]}>
+        <Text
+          style={[styles.charCount, reason.length < 20 && { color: "#DC2626" }]}
+        >
           {reason.length}/20 ký tự tối thiểu
         </Text>
       </FieldBlock>
@@ -464,20 +523,27 @@ function SubmitForm({
           thumbColor={confirmedNoPending ? "#DC2626" : "#94A3B8"}
         />
         <Text style={styles.checkLabel}>
-          Tôi xác nhận không còn đơn thu gom đang dang dở và đã hoàn thành toàn bộ
-          nghĩa vụ với người dùng{" "}
-          <Text style={{ color: "#DC2626" }}>*</Text>
+          Tôi xác nhận không còn đơn thu gom đang dang dở và đã hoàn thành toàn
+          bộ nghĩa vụ với người dùng <Text style={{ color: "#DC2626" }}>*</Text>
         </Text>
       </View>
 
       <View style={styles.formActions}>
         {onCancelResubmit ? (
-          <Pressable style={styles.cancelBtn} onPress={onCancelResubmit} disabled={submitting}>
+          <Pressable
+            style={styles.cancelBtn}
+            onPress={onCancelResubmit}
+            disabled={submitting}
+          >
             <Text style={styles.cancelBtnText}>Hủy</Text>
           </Pressable>
         ) : null}
         <Pressable
-          style={[styles.submitBtn, submitting && styles.submitBtnDisabled, onCancelResubmit && { flex: 1 }]}
+          style={[
+            styles.submitBtn,
+            submitting && styles.submitBtnDisabled,
+            onCancelResubmit && { flex: 1 },
+          ]}
           onPress={onSubmit}
           disabled={submitting}
         >
@@ -498,9 +564,15 @@ function SubmitForm({
 }
 
 function FieldBlock({
-  label, hint, children, required,
+  label,
+  hint,
+  children,
+  required,
 }: {
-  label: string; hint?: string; children: React.ReactNode; required?: boolean;
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+  required?: boolean;
 }) {
   return (
     <View style={styles.fieldBlock}>
@@ -524,28 +596,41 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   backBtn: {
-    width: 36, height: 36, borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     backgroundColor: "rgba(255,255,255,0.22)",
-    alignItems: "center", justifyContent: "center",
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerCenter: { flex: 1 },
   headerTitle: { color: "#fff", fontSize: 17, fontWeight: "800" },
   headerSub: { color: "rgba(255,255,255,0.88)", fontSize: 11, marginTop: 1 },
   center: {
-    flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 48,
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 48,
   },
   scroll: { padding: 14, gap: 14, paddingBottom: 36 },
   warningBox: {
-    flexDirection: "row", gap: 10, alignItems: "flex-start",
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "flex-start",
     backgroundColor: "#FEF3C7",
-    borderRadius: 12, padding: 12,
-    borderWidth: 1, borderColor: "#FDE68A",
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: "#FDE68A",
   },
   warningText: { flex: 1, fontSize: 13, color: "#92400E", lineHeight: 19 },
   form: {
-    backgroundColor: "#fff", borderRadius: 16,
-    padding: 16, gap: 14,
-    borderWidth: 1, borderColor: "#FCA5A5",
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    padding: 16,
+    gap: 14,
+    borderWidth: 1,
+    borderColor: "#FCA5A5",
   },
   formTitle: { fontSize: 16, fontWeight: "800", color: "#0F172A" },
   formSub: { fontSize: 12, color: "#64748B", marginTop: -8 },
@@ -553,41 +638,65 @@ const styles = StyleSheet.create({
   fieldLabel: { fontSize: 13, fontWeight: "700", color: "#334155" },
   fieldHint: { fontSize: 11, color: "#94A3B8", lineHeight: 16 },
   input: {
-    borderWidth: 1, borderColor: "#CBD5E1",
-    borderRadius: 10, padding: 11,
-    fontSize: 14, color: "#0F172A", backgroundColor: "#FAFAFA",
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    borderRadius: 10,
+    padding: 11,
+    fontSize: 14,
+    color: "#0F172A",
+    backgroundColor: "#FAFAFA",
   },
   inputError: { borderColor: "#DC2626" },
   textarea: {
-    borderWidth: 1, borderColor: "#CBD5E1",
-    borderRadius: 10, padding: 11, minHeight: 90,
-    fontSize: 14, color: "#0F172A", backgroundColor: "#FAFAFA",
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    borderRadius: 10,
+    padding: 11,
+    minHeight: 90,
+    fontSize: 14,
+    color: "#0F172A",
+    backgroundColor: "#FAFAFA",
     textAlignVertical: "top",
   },
   charCount: { fontSize: 11, color: "#64748B", alignSelf: "flex-end" },
   checkRow: {
-    flexDirection: "row", alignItems: "center", gap: 12,
-    backgroundColor: "#FFF1F2", borderRadius: 12, padding: 12,
-    borderWidth: 1, borderColor: "#FCA5A5",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "#FFF1F2",
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: "#FCA5A5",
   },
   checkLabel: { flex: 1, fontSize: 13, color: "#334155", lineHeight: 19 },
   submitBtn: {
-    flexDirection: "row", alignItems: "center", justifyContent: "center",
-    gap: 8, backgroundColor: "#DC2626",
-    paddingVertical: 14, borderRadius: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#DC2626",
+    paddingVertical: 14,
+    borderRadius: 14,
     marginTop: 4,
   },
   submitBtnDisabled: { opacity: 0.65 },
   submitBtnText: { color: "#fff", fontWeight: "800", fontSize: 15 },
   blockedText: {
-    marginTop: 12, fontSize: 14, color: "#64748B",
-    textAlign: "center", lineHeight: 21,
+    marginTop: 12,
+    fontSize: 14,
+    color: "#64748B",
+    textAlign: "center",
+    lineHeight: 21,
   },
   // existing card
   existingCard: {
-    backgroundColor: "#fff", borderRadius: 16,
-    padding: 16, gap: 12,
-    borderWidth: 1, borderColor: "#E2E8F0",
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    padding: 16,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
   },
   statusSectionTitle: {
     fontSize: 12,
@@ -598,25 +707,47 @@ const styles = StyleSheet.create({
   },
   existingHeader: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   statusBadge: {
-    alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 4,
+    alignSelf: "flex-start",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 999,
   },
   statusBadgeText: { fontSize: 12, fontWeight: "700" },
   existingDate: { fontSize: 11, color: "#94A3B8", marginTop: 4 },
   sectionRow: { gap: 2 },
-  sectionLabel: { fontSize: 12, fontWeight: "700", color: "#64748B", textTransform: "uppercase" },
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#64748B",
+    textTransform: "uppercase",
+  },
   sectionValue: { fontSize: 14, color: "#1E293B", lineHeight: 21 },
   adminNoteBox: {
-    flexDirection: "row", gap: 10, alignItems: "flex-start",
-    backgroundColor: "#FEF2F2", borderRadius: 10, padding: 12,
-    borderWidth: 1, borderColor: "#FCA5A5",
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "flex-start",
+    backgroundColor: "#FEF2F2",
+    borderRadius: 10,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: "#FCA5A5",
   },
-  adminNoteLabel: { fontSize: 11, fontWeight: "700", color: "#DC2626", marginBottom: 3 },
+  adminNoteLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#DC2626",
+    marginBottom: 3,
+  },
   adminNoteText: { fontSize: 13, color: "#7F1D1D", lineHeight: 20 },
   approvedNote: {
-    flexDirection: "row", gap: 8, alignItems: "flex-start",
-    backgroundColor: "#ECFDF5", borderRadius: 10, padding: 12,
-    borderWidth: 1, borderColor: "#A7F3D0",
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "flex-start",
+    backgroundColor: "#ECFDF5",
+    borderRadius: 10,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: "#A7F3D0",
   },
   approvedText: { flex: 1, fontSize: 13, color: "#065F46", lineHeight: 20 },
   reviewedAt: { fontSize: 11, color: "#94A3B8", marginTop: 4 },
