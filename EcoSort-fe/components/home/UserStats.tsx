@@ -1,59 +1,64 @@
 import React from "react";
-
-import { View, Text } from "react-native";
-
+import { Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import styles from "@/styles/home.styles";
 
-interface Props {
-  stats?: any;
-}
+type Props = {
+  stats?: { scans?: number; posts?: number; points?: number } | null;
+};
 
 export default function UserStats({ stats }: Props) {
+  if (!stats) return null;
+  const values = [
+    {
+      key: "scans",
+      label: "Lượt phân loại",
+      value: stats.scans,
+      icon: "scan-outline" as const,
+    },
+    {
+      key: "posts",
+      label: "Bài đăng",
+      value: stats.posts,
+      icon: "albums-outline" as const,
+    },
+    {
+      key: "points",
+      label: "Điểm xanh",
+      value: stats.points,
+      icon: "leaf-outline" as const,
+    },
+  ];
   return (
     <View style={styles.sectionContainer}>
-      <View style={styles.statsContainer}>
-        <Text style={styles.sectionTitleSmall}>THỐNG KÊ CỦA BẠN</Text>
-
+      <View style={styles.statsCard}>
+        <View style={styles.statsHeadingRow}>
+          <View>
+            <Text style={styles.sectionEyebrow}>HÀNH TRÌNH CỦA BẠN</Text>
+            <Text style={styles.statsTitle}>Dấu chân xanh</Text>
+          </View>
+          <View style={styles.statsBadge}>
+            <Ionicons name="trending-up-outline" size={15} color="#34724A" />
+            <Text style={styles.statsBadgeText}>Của bạn</Text>
+          </View>
+        </View>
         <View style={styles.statsRow}>
-          <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{stats?.scans || 0}</Text>
-
-            <Text style={styles.statLabel}>PHÂN LOẠI</Text>
-          </View>
-
-          <View style={styles.statDivider} />
-
-          <View style={styles.statItem}>
-            <Text
-              style={[
-                styles.statNumber,
-                {
-                  color: "#0A704F",
-                },
-              ]}
-            >
-              {stats?.posts || 0}
-            </Text>
-
-            <Text style={styles.statLabel}>BÀI ĐĂNG</Text>
-          </View>
-
-          <View style={styles.statDivider} />
-
-          <View style={styles.statItem}>
-            <Text
-              style={[
-                styles.statNumber,
-                {
-                  color: "#0A704F",
-                },
-              ]}
-            >
-              {stats?.points || 0}
-            </Text>
-
-            <Text style={styles.statLabel}>ĐIỂM</Text>
-          </View>
+          {values.map((item, index) => (
+            <React.Fragment key={item.key}>
+              {index > 0 && <View style={styles.statDivider} />}
+              <View style={styles.statItem}>
+                <View style={styles.statIcon}>
+                  <Ionicons name={item.icon} size={17} color="#34724A" />
+                </View>
+                <Text style={styles.statNumber}>
+                  {typeof item.value === "number"
+                    ? item.value.toLocaleString("vi-VN")
+                    : "—"}
+                </Text>
+                <Text style={styles.statLabel}>{item.label}</Text>
+              </View>
+            </React.Fragment>
+          ))}
         </View>
       </View>
     </View>

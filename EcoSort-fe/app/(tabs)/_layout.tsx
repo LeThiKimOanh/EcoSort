@@ -22,7 +22,7 @@ export default function TabLayout() {
                 color={focused ? "#0A704F" : "#999"}
               />
               <Text style={focused ? styles.tabTextActive : styles.tabText}>
-                Home
+                Trang chủ
               </Text>
             </View>
           ),
@@ -39,7 +39,7 @@ export default function TabLayout() {
                 color={focused ? "#0A704F" : "#999"}
               />
               <Text style={focused ? styles.tabTextActive : styles.tabText}>
-                Scan
+                Quét rác
               </Text>
             </View>
           ),
@@ -56,7 +56,7 @@ export default function TabLayout() {
                 color={focused ? "#0A704F" : "#999"}
               />
               <Text style={focused ? styles.tabTextActive : styles.tabText}>
-                Collection
+                Bài đăng
               </Text>
             </View>
           ),
@@ -73,7 +73,7 @@ export default function TabLayout() {
                 color={focused ? "#0A704F" : "#999"}
               />
               <Text style={focused ? styles.tabTextActive : styles.tabText}>
-                Profile
+                Cá nhân
               </Text>
             </View>
           ),

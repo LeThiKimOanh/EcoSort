@@ -1,58 +1,81 @@
 import React from "react";
-
-import { View, Text, TouchableOpacity } from "react-native";
-
-import { Ionicons, Feather, MaterialCommunityIcons } from "@expo/vector-icons";
-
+import { Text, TouchableOpacity, View } from "react-native";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-
 import styles from "@/styles/home.styles";
 
-interface Props {
-  actions?: any[];
-}
-
-export default function ActionCards({ actions = [] }: Props) {
+export default function ActionCards() {
   const router = useRouter();
+  const actions = [
+    {
+      title: "Quét bằng AI",
+      subtitle: "Nhận diện rác",
+      icon: "scan-outline" as const,
+      tone: "green",
+      onPress: () => router.push("/camera"),
+    },
+    {
+      title: "Tạo yêu cầu",
+      subtitle: "Hẹn lịch thu gom",
+      icon: "add-circle-outline" as const,
+      tone: "cream",
+      onPress: () => router.push("/create_post"),
+    },
+    {
+      title: "Bài đăng",
+      subtitle: "Khám phá quanh bạn",
+      icon: "newspaper-outline" as const,
+      tone: "sage",
+      onPress: () => router.push("/(tabs)/collection_post"),
+    },
+    {
+      title: "Tìm người gom",
+      subtitle: "Xem đơn gần đây",
+      icon: "location-outline" as const,
+      tone: "sand",
+      onPress: () => router.push("/collector_nearby"),
+    },
+  ];
 
   return (
     <View style={styles.sectionContainer}>
-      <TouchableOpacity
-        style={styles.aiCard}
-        activeOpacity={0.9}
-        onPress={() => router.push("/camera")}
-      >
-        <View style={styles.aiCardIcon}>
-          <Ionicons name="scan" size={28} color="#fff" />
+      <View style={styles.sectionHeadingRow}>
+        <View>
+          <Text style={styles.sectionEyebrow}>BẮT ĐẦU TỪ ĐÂU?</Text>
+          <Text style={styles.sectionTitle}>Bạn muốn làm gì?</Text>
         </View>
-
-        <MaterialCommunityIcons
-          name="head-lightbulb-outline"
-          size={60}
-          color="rgba(255,255,255,0.1)"
-          style={styles.aiCardBgIcon}
-        />
-
-        <Text style={styles.aiCardTitle}>Quét rác bằng AI</Text>
-
-        <Text style={styles.aiCardSubtitle}>Chụp ảnh để phân loại rác</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={styles.postCard}
-        activeOpacity={0.9}
-        onPress={() => router.push("/collection_post")}
-      >
-        <View style={styles.postCardIcon}>
-          <Feather name="plus-square" size={24} color="#0A704F" />
-        </View>
-
-        <Text style={styles.postCardTitle}>Đăng rác thu gom</Text>
-
-        <Text style={styles.postCardSubtitle}>
-          Đăng rác để được thu gom nhanh
-        </Text>
-      </TouchableOpacity>
+        <MaterialCommunityIcons name="sprout" size={26} color="#71956D" />
+      </View>
+      <View style={styles.actionGrid}>
+        {actions.map((action) => {
+          const toneStyle =
+            action.tone === "green"
+              ? styles.action_green
+              : action.tone === "cream"
+                ? styles.action_cream
+                : action.tone === "sage"
+                  ? styles.action_sage
+                  : styles.action_sand;
+          return (
+            <TouchableOpacity
+              key={action.title}
+              style={[styles.actionCard, toneStyle]}
+              onPress={action.onPress}
+              activeOpacity={0.86}
+              accessibilityRole="button"
+            >
+              <View style={styles.actionIconCircle}>
+                <Ionicons name={action.icon} size={23} color="#28583D" />
+              </View>
+              <Text style={styles.actionTitle}>{action.title}</Text>
+              <Text style={styles.actionSubtitle}>{action.subtitle}</Text>
+              <View style={styles.actionArrow}>
+                <Ionicons name="arrow-up-outline" size={14} color="#28583D" />
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
     </View>
   );
 }

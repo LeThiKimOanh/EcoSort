@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from "react";
+import React, { useRef, useState, useEffect, useCallback } from "react";
 import { View, StyleSheet, Alert, Platform } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
@@ -8,7 +8,7 @@ import CameraPermission from "../components/camera/CameraPermission";
 import CameraHeader from "../components/camera/CameraHeader";
 import ScannerFrame from "../components/camera/ScannerFrame";
 import CameraActions from "../components/camera/CameraActions";
-import axios from "axios";
+import axios, { isAxiosError } from "axios";
 import Constants from "expo-constants";
 import { getWasteCategoriesAPI } from "../services/waste.service";
 import { uploadImage } from "../services/upload.service";
@@ -41,7 +41,7 @@ function resolveMlBaseUrl(): string {
       return `${u.protocol}//${u.hostname}:5000`;
     } catch {}
   }
-  return "http://172.26.18.179:5000";
+  return "http://192.168.1.14:5000";
 }
 
 const mlBaseUrl = resolveMlBaseUrl();
@@ -60,7 +60,7 @@ async function ensureMlReachable(): Promise<void> {
       timeout: mlHealthTimeoutMs,
     });
   } catch (e: unknown) {
-    if (axios.isAxiosError(e)) {
+    if (isAxiosError(e)) {
       const timedOut = e.code === "ECONNABORTED" || /timeout/i.test(e.message);
       throw new Error(
         timedOut
@@ -83,7 +83,7 @@ async function postPredict(formData: FormData): Promise<any> {
     );
     return res.data;
   } catch (e: unknown) {
-    if (axios.isAxiosError(e)) {
+    if (isAxiosError(e)) {
       const timedOut =
         e.code === "ECONNABORTED" ||
         /timeout/i.test(e.message) ||
@@ -146,33 +146,25 @@ export default function CameraScreen() {
 
   const router = useRouter();
 
-  useEffect(() => {
-    console.log("[camera] Flask ML URL:", mlBaseUrl);
-    requestCameraPermission();
-    requestMediaLibraryPermission();
-    fetchCategories();
-  }, []);
-
-  const fetchCategories = async () => {
+  const fetchCategories = useCallback(async () => {
     try {
       const res = await getWasteCategoriesAPI();
-
       setCategories(res.data?.data || []);
     } catch (error) {
       console.error("Fetch categories error:", error);
     }
-  };
+  }, []);
 
-  const requestCameraPermission = async () => {
+  const requestCameraPermission = useCallback(async () => {
     const { status } = (await requestPermission?.()) || {
       status: "undetermined",
     };
     if (status !== "granted") {
       Alert.alert("Camera permission required", "Please allow camera access");
     }
-  };
+  }, [requestPermission]);
 
-  const requestMediaLibraryPermission = async () => {
+  const requestMediaLibraryPermission = useCallback(async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
       Alert.alert(
@@ -180,7 +172,22 @@ export default function CameraScreen() {
         "Please allow media library access",
       );
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    console.log("[camera] Flask ML URL:", mlBaseUrl);
+
+    void (async () => {
+      await requestCameraPermission();
+      await requestMediaLibraryPermission();
+      await fetchCategories();
+    })();
+  }, [
+    requestPermission,
+    requestCameraPermission,
+    requestMediaLibraryPermission,
+    fetchCategories,
+  ]);
 
   const takePicture = async () => {
     if (!cameraRef.current) return;
@@ -240,7 +247,7 @@ export default function CameraScreen() {
         label: prediction,
         confidence: confidence,
       });
-      const { scanId, data } = scanRes.data;
+      const { scanId } = scanRes.data;
       console.log("SCAN RAW:", scanRes.data);
       const scanData = scanRes.data.data;
 
@@ -389,25 +396,24 @@ export default function CameraScreen() {
         facing="back"
         ref={cameraRef}
         flash={isFlashOn ? "on" : "off"}
-      >
-        <SafeAreaView style={styles.overlay}>
-          <CameraHeader onClose={handleClose} onInfo={handleInfoPress} />
-          <ScannerFrame
-            isDetecting={isDetecting}
-            detectedItem={detectedItem}
-            categories={categories}
-          />
-          <CameraActions
-            onTakePicture={takePicture}
-            onPickImage={pickImage}
-            onToggleFlash={toggleFlash}
-            isFlashOn={isFlashOn}
-            isDetecting={isDetecting}
-            detectedItem={detectedItem}
-            onActionButtonPress={handleActionButtonPress}
-          />
-        </SafeAreaView>
-      </CameraView>
+      />
+      <SafeAreaView style={styles.overlay}>
+        <CameraHeader onClose={handleClose} onInfo={handleInfoPress} />
+        <ScannerFrame
+          isDetecting={isDetecting}
+          detectedItem={detectedItem}
+          categories={categories}
+        />
+        <CameraActions
+          onTakePicture={takePicture}
+          onPickImage={pickImage}
+          onToggleFlash={toggleFlash}
+          isFlashOn={isFlashOn}
+          isDetecting={isDetecting}
+          detectedItem={detectedItem}
+          onActionButtonPress={handleActionButtonPress}
+        />
+      </SafeAreaView>
     </View>
   );
 }
@@ -420,8 +426,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   overlay: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     flex: 1,
     justifyContent: "space-between",
     backgroundColor: "rgba(0,0,0,0.3)",
+    zIndex: 1,
   },
 });
