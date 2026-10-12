@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin - User Management</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <link rel="stylesheet" href="../css/style.css" />
+  </head>
+  <body>
+    <div class="app-container">
+      <div class="dashboard-wrapper">
+        <div id="navbarContainer"></div>
+
+        <main class="main-content">
+          <div id="topbarContainer"></div>
+
+          <div class="page-header">
+            <div class="page-title">
+              <h1>User Management</h1>
+              <p>
+                Oversee and curate the Luminous ecosystem participant network.
+              </p>
+            </div>
+            <button class="btn-primary">
+              <i class="fa-solid fa-user-plus"></i> Add New User
+            </button>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-title">Total Users</div>
+              <div class="stat-value" id="totalUsersCount">0</div>
+              <div class="stat-desc text-green">
+                <i class="fa-solid fa-arrow-trend-up"></i> Tất cả người dùng
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-title">Active Now</div>
+              <div class="stat-value" id="activeUsersCount">0</div>
+              <div class="stat-desc" style="color: var(--text-muted)">
+                <i class="fa-solid fa-users"></i> Đang hoạt động
+              </div>
+            </div>
+            <div class="stat-card green-card">
+              <div class="stat-title">Inactive</div>
+              <div class="stat-value" id="inactiveUsersCount">0</div>
+              <div class="progress-bar"><div class="progress-fill"></div></div>
+              <div class="stat-desc" id="inactivePercentage">0%</div>
+            </div>
+          </div>
+
+          <div class="table-section">
+            <div class="table-toolbar">
+              <div class="filter-group">
+                <div class="table-search">
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                  <input
+                    type="text"
+                    placeholder="Filter users by name or email..."
+                  />
+                </div>
+                <button class="btn-filter">
+                  <i class="fa-solid fa-filter"></i> Filters
+                </button>
+              </div>
+              <div class="toolbar-actions">
+                <button class="icon-btn">
+                  <i class="fa-solid fa-download"></i>
+                </button>
+                <button class="icon-btn">
+                  <i class="fa-solid fa-ellipsis-vertical"></i>
+                </button>
+              </div>
+            </div>
+
+            <table>
+              <thead>
+                <tr>
+                  <th>USER CODE</th>
+                  <th>TÀI KHOẢN</th>
+                  <th>EMAIL</th>
+                  <th>PHONE</th>
+                  <th>TYPE</th>
+                  <th>TRẠNG THÁI</th>
+                  <th>ACTIONS</th>
+                </tr>
+              </thead>
+              <tbody id="userTableBody">
+                <tr>
+                  <td colspan="7" class="text-center">Đang tải dữ liệu...</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="pagination">
+              <div class="page-info">
+                Showing <strong>1 - 4</strong> of <strong>1,204</strong> users
+              </div>
+              <div class="page-controls">
+                <button class="page-btn">
+                  <i class="fa-solid fa-chevron-left"></i>
+                </button>
+                <button class="page-btn active">1</button>
+                <button class="page-btn">2</button>
+                <button class="page-btn">3</button>
+                <span style="color: var(--text-muted); margin: 0 4px">...</span>
+                <button class="page-btn">120</button>
+                <button class="page-btn">
+                  <i class="fa-solid fa-chevron-right"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <!-- Edit User Modal -->
+    <div id="editUserModal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>Sửa thông tin người dùng</h2>
+          <button class="modal-close" onclick="closeEditModal()">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <form id="editUserForm" onsubmit="handleEditSubmit(event)">
+          <div class="form-group">
+            <label for="editFullName">Họ và Tên</label>
+            <input
+              type="text"
+              id="editFullName"
+              name="full_name"
+              placeholder="Nhập họ và tên"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label for="editEmail">Email</label>
+            <input
+              type="email"
+              id="editEmail"
+              name="email"
+              placeholder="Nhập email"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label for="editPhone">Số điện thoại</label>
+            <input
+              type="tel"
+              id="editPhone"
+              name="phone"
+              placeholder="Nhập số điện thoại"
+            />
+          </div>
+          <div class="form-group">
+            <label for="editRole">Vai trò</label>
+            <select id="editRole" name="role" required>
+              <option value="user">Người dùng</option>
+              <option value="admin">Admin</option>
+              <option value="moderator">Moderator</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editStatus">Trạng thái</label>
+            <select id="editStatus" name="is_active" required>
+              <option value="true">Hoạt động</option>
+              <option value="false">Bị khóa</option>
+            </select>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn-cancel" onclick="closeEditModal()">
+              Hủy
+            </button>
+            <button type="submit" class="btn-save">Lưu thay đổi</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <div id="userProfileModal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>User Profile</h2>
+
+          <button class="modal-close" onclick="closeUserProfile()">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div class="profile-body">
+          <div class="profile-grid">
+            <div class="profile-item">
+              <span class="label">Name</span>
+              <span id="p-name" class="value"></span>
+            </div>
+
+            <div class="profile-item">
+              <span class="label">Email</span>
+              <span id="p-email" class="value"></span>
+            </div>
+
+            <div class="profile-item">
+              <span class="label">Phone</span>
+              <span id="p-phone" class="value"></span>
+            </div>
+
+            <div class="profile-item">
+              <span class="label">Role</span>
+              <span id="p-role" class="value badge"></span>
+            </div>
+
+            <div class="profile-item">
+              <span class="label">Status</span>
+              <span id="p-status" class="value badge status"></span>
+            </div>
+
+            <div class="profile-item">
+              <span class="label">User Code</span>
+              <span id="p-code" class="value"></span>
+            </div>
+
+            <div class="profile-item">
+              <span class="label">Date of Birth</span>
+              <span id="p-dob" class="value"></span>
+            </div>
+
+            <div class="profile-item">
+              <span class="label">District</span>
+              <span id="p-district" class="value"></span>
+            </div>
+
+            <div class="profile-item full">
+              <span class="label">Address</span>
+              <span id="p-address" class="value"></span>
+            </div>
+
+            <div class="profile-item">
+              <span class="label">Collector Status</span>
+              <span id="p-collector" class="value badge"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="../js/api.js"></script>
+    <script src="../js/admin-guard.js"></script>
+    <script src="../js/navbar.js"></script>
+    <script src="../js/user.js"></script>
+  </body>
+</html>

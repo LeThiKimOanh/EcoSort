@@ -1,0 +1,23 @@
+# Python
+venv/
+env/
+__pycache__/
+*.pyc
+
+# Node
+node_modules/
+
+# ML / AI models
+*.h5
+*.keras
+*.pt
+*.pth
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+
+# Env
+.env

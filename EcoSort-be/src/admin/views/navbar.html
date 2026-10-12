@@ -1,0 +1,87 @@
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-icon"><i class="fa-solid fa-leaf"></i></div>
+    <div class="brand-text">
+      <h2>Admin Panel</h2>
+    </div>
+  </div>
+
+  <ul class="nav-menu">
+    <li class="nav-item">
+      <a href="dashboard.html"
+        ><i class="fa-solid fa-border-all"></i> Bảng điều khiển</a
+      >
+    </li>
+    <li class="nav-item">
+      <a href="users.html"
+        ><i class="fa-solid fa-users"></i> Quản lý người dùng</a
+      >
+    </li>
+    <li class="nav-item">
+      <a href="waste.html"
+        ><i class="fa-solid fa-layer-group"></i> Quản lý rác</a
+      >
+    </li>
+    <li class="nav-item">
+      <a href="collector-applications.html">
+        <i class="fa-solid fa-users-gear"></i> Duyệt người thu gom
+      </a>
+    </li>
+    <li class="nav-item">
+      <a href="collectors.html">
+        <i class="fa-solid fa-helmet-safety"></i> Quản lý người thu gom
+      </a>
+    </li>
+
+    <li class="nav-item">
+      <a href="collection-posts.html"
+        ><i class="fa-solid fa-gear"></i> Quản lý bài đăng</a
+      >
+    </li>
+    <li class="nav-item">
+      <a href="admin-profile.html"
+        ><i class="fa-solid fa-id-card"></i> Hồ sơ quản trị</a
+      >
+    </li>
+  </ul>
+
+  <div class="logout">
+    <a href="#" id="sidebarLogout">
+      <i class="fa-solid fa-arrow-right-from-bracket"></i> Đăng xuất
+    </a>
+  </div>
+</aside>
+
+<header class="topbar">
+  <div class="search-bar">
+    <i class="fa-solid fa-magnifying-glass"></i>
+    <input type="text" placeholder="Search curated data..." />
+  </div>
+  <div class="topbar-right">
+    <button class="icon-btn" type="button">
+      <i class="fa-regular fa-bell"></i>
+    </button>
+    <button class="icon-btn" type="button">
+      <i class="fa-regular fa-circle-question"></i>
+    </button>
+    <a
+      href="admin-profile.html"
+      class="user-profile"
+      id="topbarAdminLink"
+      style="text-decoration: none; color: inherit"
+    >
+      <div class="user-info">
+        <h4 id="topbarAdminName">Admin</h4>
+        <p>Hồ sơ quản trị</p>
+      </div>
+      <img
+        id="topbarAdminAvatar"
+        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect fill='%23ecfdf5' width='40' height='40' rx='20'/%3E%3Ctext x='50%25' y='52%25' dominant-baseline='middle' text-anchor='middle' fill='%23047857' font-family='sans-serif' font-size='14'%3EA%3C/text%3E%3C/svg%3E"
+        alt=""
+        class="avatar"
+        width="40"
+        height="40"
+      />
+    </a>
+  </div>
+</header>

@@ -1,0 +1,299 @@
+/**
+ * Backend API URL.
+ *
+ * Khi mở HTML admin bằng Live Server (vd. :5500) hoặc Vite (:5173), request gửi tới cùng cổng
+ * sẽ không phải Express → hay gặp 405. Ghi đè: window.ECOSORT_API_BASE = "http://127.0.0.1:3000/api"
+ * Hoặc: mở trực tiếp từ máy chủ Node: http://localhost:PORT/admin/views/portal.html
+ */
+function resolveBaseApi() {
+  if (typeof window === "undefined") {
+    return "/api";
+  }
+  const custom = String(window.ECOSORT_API_BASE || "").trim();
+  if (custom) {
+    const s = custom.replace(/\/$/, "");
+    return s.endsWith("/api") ? s : `${s}/api`;
+  }
+
+  const { protocol, hostname, port } = window.location;
+  const proto = protocol === "https:" ? "https:" : "http:";
+  const effectivePort =
+    port || (protocol === "https:" ? "443" : protocol === "http:" ? "80" : "");
+
+  const staticPorts = new Set(["5500", "5501", "8080", "5173", "4173"]);
+
+  const backendPort =
+    String(window.ECOSORT_BACKEND_PORT || "3000").trim() || "3000";
+
+  if (
+    staticPorts.has(effectivePort) &&
+    (hostname === "localhost" || hostname === "192.168.1.14")
+  ) {
+    return `${proto}//${hostname}:${backendPort}/api`;
+  }
+
+  return `${window.location.protocol}//${window.location.host}/api`;
+}
+
+const BASE_API = resolveBaseApi();
+
+const ADMIN_JWT_STORAGE = "ecosort_admin_jwt";
+const ADMIN_EMAIL_STORAGE = "ecosort_admin_email";
+
+function getStoredAdminJwt() {
+  try {
+    return sessionStorage.getItem(ADMIN_JWT_STORAGE) || "";
+  } catch {
+    return "";
+  }
+}
+
+function setStoredAdminJwt(token, emailHint) {
+  try {
+    if (token && String(token).trim()) {
+      sessionStorage.setItem(ADMIN_JWT_STORAGE, String(token).trim());
+      if (emailHint)
+        sessionStorage.setItem(ADMIN_EMAIL_STORAGE, String(emailHint));
+    } else {
+      sessionStorage.removeItem(ADMIN_JWT_STORAGE);
+      sessionStorage.removeItem(ADMIN_EMAIL_STORAGE);
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+function clearStoredAdminSession() {
+  setStoredAdminJwt("");
+}
+
+async function request(url, options = {}) {
+  try {
+    const isFormData = options.body instanceof FormData;
+
+    const res = await fetch(url, {
+      ...options,
+      headers: {
+        ...(options.headers || {}),
+        ...(isFormData ? {} : { "Content-Type": "application/json" }),
+      },
+    });
+
+    const data = await res.json();
+    return data;
+  } catch (error) {
+    console.error("API ERROR:", error);
+    throw error;
+  }
+}
+
+async function adminRequest(path, options = {}) {
+  const url = `${BASE_API}/admin${path.startsWith("/") ? path : `/${path}`}`;
+  const token = getStoredAdminJwt();
+  const isFormData = options.body instanceof FormData;
+  const headers = {
+    ...(options.headers || {}),
+    ...(isFormData ? {} : { "Content-Type": "application/json" }),
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(url, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.message || res.statusText || "Admin API lỗi");
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+async function adminAuthRequest(path, options = {}) {
+  const url = `${BASE_API}/admin-auth${path.startsWith("/") ? path : `/${path}`}`;
+  const token = getStoredAdminJwt();
+  const isFormData = options.body instanceof FormData;
+  const headers = {
+    ...(options.headers || {}),
+    ...(isFormData ? {} : { "Content-Type": "application/json" }),
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(url, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.message || res.statusText || "Admin auth lỗi");
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+const API = {
+  USERS: {
+    GET_ALL: () => request(`${BASE_API}/user/all`),
+    GET_BY_ID: (id) => request(`${BASE_API}/user/${id}`),
+    DELETE: (id) => request(`${BASE_API}/user/${id}`, { method: "DELETE" }),
+    UPDATE: (id, data) =>
+      request(`${BASE_API}/user/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(data),
+      }),
+  },
+
+  PROFILE: {
+    ME: () => request(`${BASE_API}/profile/me`),
+  },
+
+  WASTE: {
+    GET_ALL: () => request(`${BASE_API}/waste/categories`),
+    GET_CATEGORIES: () => request(`${BASE_API}/waste/categories`),
+    GET_ITEMS: () => request(`${BASE_API}/waste/categories`),
+
+    CREATE_ITEM: (data) =>
+      request(`${BASE_API}/waste/items`, {
+        method: "POST",
+        body: data,
+      }),
+
+    UPDATE_CATEGORY: (id, data) =>
+      request(`${BASE_API}/waste/categories/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(data),
+      }),
+
+    DELETE_CATEGORY: (id) =>
+      request(`${BASE_API}/waste/categories/${id}`, {
+        method: "DELETE",
+      }),
+
+    UPDATE_ITEM: (id, data) =>
+      request(`${BASE_API}/waste/items/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(data),
+      }),
+
+    DELETE_ITEM: (id) =>
+      request(`${BASE_API}/waste/items/${id}`, {
+        method: "DELETE",
+      }),
+  },
+
+  ADMIN_AUTH: {
+    REGISTER: (body) =>
+      fetch(`${BASE_API}/admin-auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }).then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || "Đăng ký thất bại");
+        return data;
+      }),
+
+    VERIFY_EMAIL: (body) =>
+      fetch(`${BASE_API}/admin-auth/verify-email`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }).then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || "Xác thực thất bại");
+        return data;
+      }),
+
+    RESEND_OTP: (email) =>
+      fetch(`${BASE_API}/admin-auth/resend-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      }).then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || "Gửi lại OTP thất bại");
+        return data;
+      }),
+
+    async LOGIN(email, password) {
+      const res = await fetch(`${BASE_API}/admin-auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || "Đăng nhập thất bại");
+      }
+      return data;
+    },
+
+    ME: () => adminAuthRequest("/me"),
+    PATCH_ME: (body) =>
+      adminAuthRequest("/me", { method: "PATCH", body: JSON.stringify(body) }),
+    AVATAR: (formData) =>
+      adminAuthRequest("/avatar", { method: "POST", body: formData }),
+  },
+
+  /** Cần đăng nhập admin (JWT lưu session) */
+  ADMIN_COLLECTOR: {
+    LIST: (params = "") =>
+      adminRequest(`/collector-applications${params ? `?${params}` : ""}`),
+    APPROVE: (id) =>
+      adminRequest(`/collector-applications/${id}/approve`, { method: "POST" }),
+    REJECT: (id, reason) =>
+      adminRequest(`/collector-applications/${id}/reject`, {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      }),
+  },
+  ADMIN_REVOKE: {
+    LIST_REQUESTS: (params = "") =>
+      adminRequest(`/collector-revoke-requests${params ? `?${params}` : ""}`),
+    GET_DETAIL: (id) => adminRequest(`/collector-revoke-requests/${id}`),
+    APPROVE: (id) =>
+      adminRequest(`/collector-revoke-requests/${id}/approve`, {
+        method: "POST",
+      }),
+    REJECT: (id, adminNote) =>
+      adminRequest(`/collector-revoke-requests/${id}/reject`, {
+        method: "POST",
+        body: JSON.stringify({ adminNote }),
+      }),
+    LIST_COLLECTORS: (params = "") =>
+      adminRequest(`/collectors${params ? `?${params}` : ""}`),
+    DIRECT_REVOKE: (userId, reason, violations) =>
+      adminRequest(`/collectors/${userId}/revoke`, {
+        method: "POST",
+        body: JSON.stringify({ reason, violations }),
+      }),
+  },
+  ADMIN_COLLECTION_POSTS: {
+    LIST: () => adminRequest("/collection-posts/all"),
+
+    APPROVE: (id) =>
+      adminRequest(`/collection-posts/${id}/approve`, {
+        method: "PUT",
+      }),
+
+    REJECT: (id) =>
+      adminRequest(`/collection-posts/${id}/reject`, {
+        method: "PUT",
+      }),
+
+    DELETE: (id) =>
+      adminRequest(`/collection-posts/${id}`, {
+        method: "DELETE",
+      }),
+  },
+};
+
+window.ecosortAdminLogout = clearStoredAdminSession;
+window.ecosortAdminGetJwt = () => Boolean(getStoredAdminJwt());
+window.ecosortAdminSaveSession = (token, email) =>
+  setStoredAdminJwt(token, email);
+window.ecosortAdminSetEmailHint = (email) => {
+  try {
+    if (email) sessionStorage.setItem(ADMIN_EMAIL_STORAGE, String(email));
+  } catch {
+    /* ignore */
+  }
+};

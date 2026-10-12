@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin - Waste Management</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <link rel="stylesheet" href="../css/style.css" />
+    <link rel="stylesheet" href="../css/waste.css" />
+  </head>
+  <body>
+    <div class="app-container">
+      <div class="dashboard-wrapper">
+        <div id="navbarContainer"></div>
+
+        <main class="main-content">
+          <div id="topbarContainer"></div>
+
+          <div class="page-header">
+            <div class="page-title">
+              <h1>Quản lý rác</h1>
+              <p>Giám sát nhóm rác và các mục rác đối với dữ liệu tái chế.</p>
+            </div>
+          </div>
+
+          <div class="tabs-nav">
+            <button class="tab-btn active" onclick="switchTab('categories')">
+              Waste Categories
+            </button>
+            <button class="tab-btn" onclick="switchTab('items')">
+              Waste Items
+            </button>
+          </div>
+
+          <div id="tab-categories" class="tab-content active">
+            <div
+              style="
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-bottom: 20px;
+              "
+            >
+              <h2>Danh sách nhóm rác</h2>
+              <button class="btn-primary">
+                <i class="fa-solid fa-plus"></i> Thêm danh mục rác
+              </button>
+            </div>
+
+            <div class="stats-grid">
+              <div class="stat-card">
+                <div class="stat-title">SỐ NHÓM</div>
+                <div class="stat-value" id="categoryCount">0</div>
+                <div class="stat-desc text-green">
+                  <i class="fa-solid fa-check"></i> Nhóm có sẵn
+                </div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-title">TỔNG SỐ MỤC</div>
+                <div class="stat-value" id="categoryItemCount">0</div>
+                <div class="stat-desc" style="color: var(--text-muted)">
+                  <i class="fa-solid fa-layer-group"></i> Tổng các mục trong
+                  nhóm
+                </div>
+              </div>
+              <div class="stat-card green-card">
+                <div class="stat-title">TÁI CHẾ</div>
+                <div class="stat-value" id="recyclableItemCount">0</div>
+                <div class="progress-bar">
+                  <div class="progress-fill"></div>
+                </div>
+                <div class="stat-desc" id="categoryRecycleRate">0%</div>
+              </div>
+            </div>
+
+            <div class="table-section">
+              <div class="table-toolbar">
+                <div class="table-search">
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                  <input
+                    type="text"
+                    id="categorySearchInput"
+                    placeholder="Tìm kiếm nhóm hoặc mục..."
+                  />
+                </div>
+                <div class="toolbar-actions">
+                  <button class="icon-btn" title="Refresh">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                  </button>
+                </div>
+              </div>
+
+              <table>
+                <thead>
+                  <tr>
+                    <th><input type="checkbox" id="selectAllCategories" /></th>
+                    <th>NHÓM RÁC</th>
+                    <th>MÔ TẢ</th>
+                    <th>SỐ MỤC</th>
+                    <th>TÁI CHẾ</th>
+                    <th>ACTIONS</th>
+                  </tr>
+                </thead>
+                <tbody id="categoryTableBody">
+                  <tr>
+                    <td colspan="6" class="text-center">Đang tải dữ liệu...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="tab-items" class="tab-content">
+            <div
+              style="
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-bottom: 20px;
+              "
+            >
+              <h2>Danh sách mục rác</h2>
+              <button class="btn-primary">
+                <i class="fa-solid fa-plus"></i> Thêm mục rác
+              </button>
+            </div>
+
+            <div class="stats-grid">
+              <div class="stat-card">
+                <div class="stat-title">TỔNG MỤC</div>
+                <div class="stat-value" id="itemCount">0</div>
+                <div class="stat-desc text-green">
+                  <i class="fa-solid fa-box-archive"></i> Dữ liệu từ DB
+                </div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-title">TỈ LỆ TÁI CHẾ</div>
+                <div class="stat-value" id="recyclableRate">0%</div>
+                <div class="stat-desc text-green">
+                  <i class="fa-solid fa-leaf"></i> Tỷ lệ thực tế
+                </div>
+              </div>
+              <div class="stat-card green-card">
+                <div class="stat-title">AI LABEL</div>
+                <div class="stat-value" id="aiLabelCount">0</div>
+                <div class="progress-bar">
+                  <div class="progress-fill"></div>
+                </div>
+                <div class="stat-desc">Số mục có nhãn AI</div>
+              </div>
+            </div>
+
+            <div class="table-section">
+              <div class="table-toolbar">
+                <div class="table-search">
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                  <input
+                    type="text"
+                    id="itemSearchInput"
+                    placeholder="Tìm kiếm mục hoặc nhóm..."
+                  />
+                </div>
+                <div class="toolbar-actions">
+                  <button class="icon-btn" title="Refresh">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                  </button>
+                  <button id="openAddWasteItemBtn" class="btn-primary">
+                    <i class="fa-solid fa-plus"></i> Thêm mục
+                  </button>
+                </div>
+              </div>
+
+              <div class="filters" style="margin: 16px 0">
+                <select id="categoryFilter"></select>
+                <select id="recycleFilter">
+                  <option value="all">Tất cả trạng thái</option>
+                  <option value="recyclable">Có thể tái chế</option>
+                  <option value="nonrecyclable">Không thể tái chế</option>
+                </select>
+              </div>
+
+              <table>
+                <thead>
+                  <tr>
+                   
+                    <th>ẢNH</th>
+                    <th>TÊN MỤC</th>
+                    <th>DANH MỤC</th>
+                    <th>AI LABEL</th>
+                    <th>MÔ TẢ</th>
+                    <th>TÁI CHẾ</th>
+                    <th>HƯỚNG DẪN</th>
+                    <th>ACTIONS</th>
+                  </tr>
+                </thead>
+                <tbody id="itemTableBody">
+                  <tr>
+                    <td colspan="9" class="text-center">Đang tải dữ liệu...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <div id="addWasteItemModal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>Thêm mục rác mới</h2>
+          <button class="modal-close" onclick="closeAddWasteItemModal()">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <form id="addWasteItemForm" onsubmit="handleAddWasteItemSubmit(event)">
+          <div class="form-group">
+            <label for="newWasteItemName">Tên mục</label>
+            <input
+              type="text"
+              id="newWasteItemName"
+              name="name"
+              placeholder="Nhập tên mục"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label for="newWasteItemCategory">Danh mục</label>
+            <select
+              id="newWasteItemCategory"
+              name="category_id"
+              required
+            ></select>
+          </div>
+          <div class="form-group">
+            <label for="newWasteItemAiLabel">AI Label</label>
+            <input
+              type="text"
+              id="newWasteItemAiLabel"
+              name="ai_label"
+              placeholder="Nhập AI label"
+            />
+          </div>
+          <div class="form-group">
+            <label for="newWasteItemInstruction">Hướng dẫn xử lý</label>
+            <textarea
+              id="newWasteItemInstruction"
+              name="disposal_instruction"
+              placeholder="Nhập hướng dẫn"
+              rows="3"
+            ></textarea>
+          </div>
+          <div class="form-group">
+            <label for="newWasteItemDescription">Mô tả</label>
+            <textarea
+              id="newWasteItemDescription"
+              name="description"
+              placeholder="Nhập mô tả chi tiết"
+              rows="3"
+            ></textarea>
+          </div>
+          <div class="form-group">
+            <label for="newWasteItemRecyclable">Có thể tái chế</label>
+            <select id="newWasteItemRecyclable" name="is_recyclable" required>
+              <option value="true">Có</option>
+              <option value="false">Không</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="newWasteItemImage">Ảnh minh họa</label>
+            <input
+              type="file"
+              id="newWasteItemImage"
+              name="image"
+              accept="image/*"
+            />
+            <img
+              id="newWasteItemImagePreview"
+              class="image-preview"
+              src=""
+              alt="Preview ảnh"
+              style="display: none"
+            />
+          </div>
+          <div class="modal-footer">
+            <button
+              type="button"
+              class="btn-cancel"
+              onclick="closeAddWasteItemModal()"
+            >
+              Hủy
+            </button>
+            <button type="submit" class="btn-save">Thêm mục</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="editWasteItemModal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>Sửa thông tin mục rác</h2>
+          <button class="modal-close" onclick="closeEditWasteItemModal()">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <form
+          id="editWasteItemForm"
+          onsubmit="handleEditWasteItemSubmit(event)"
+        >
+          <div class="form-group">
+            <label for="editWasteItemName">Tên mục</label>
+            <input
+              type="text"
+              id="editWasteItemName"
+              name="name"
+              placeholder="Nhập tên mục"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label for="editWasteItemCategory">Danh mục</label>
+            <select
+              id="editWasteItemCategory"
+              name="category_id"
+              required
+            ></select>
+          </div>
+          <div class="form-group">
+            <label for="editWasteItemAiLabel">AI Label</label>
+            <input
+              type="text"
+              id="editWasteItemAiLabel"
+              name="ai_label"
+              placeholder="Nhập AI label"
+            />
+          </div>
+          <div class="form-group">
+            <label for="editWasteItemInstruction">Hướng dẫn xử lý</label>
+            <textarea
+              id="editWasteItemInstruction"
+              name="disposal_instruction"
+              placeholder="Nhập hướng dẫn"
+              rows="3"
+            ></textarea>
+          </div>
+          <div class="form-group">
+            <label for="editWasteItemDescription">Mô tả</label>
+            <textarea
+              id="editWasteItemDescription"
+              name="description"
+              placeholder="Nhập mô tả chi tiết"
+              rows="3"
+            ></textarea>
+          </div>
+          <div class="form-group">
+            <label for="editWasteItemRecyclable">Có thể tái chế</label>
+            <select id="editWasteItemRecyclable" name="is_recyclable" required>
+              <option value="true">Có</option>
+              <option value="false">Không</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editWasteItemImage">Ảnh minh họa</label>
+            <input
+              type="file"
+              id="editWasteItemImage"
+              name="image"
+              accept="image/*"
+            />
+            <img
+              id="editWasteItemImagePreview"
+              class="image-preview"
+              src=""
+              alt="Preview ảnh"
+              style="display: none"
+            />
+          </div>
+          <div class="modal-footer">
+            <button
+              type="button"
+              class="btn-cancel"
+              onclick="closeEditWasteItemModal()"
+            >
+              Hủy
+            </button>
+            <button type="submit" class="btn-save">Lưu thay đổi</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="viewWasteItemModal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>Thông tin mục rác</h2>
+          <button class="modal-close" onclick="closeViewWasteItemModal()">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="view-content">
+          <div class="view-group">
+            <label>Tên mục:</label>
+            <div id="viewWasteItemName" class="view-value"></div>
+          </div>
+          <div class="view-group">
+            <label>Danh mục:</label>
+            <div id="viewWasteItemCategory" class="view-value"></div>
+          </div>
+          <div class="view-group">
+            <label>AI Label:</label>
+            <div id="viewWasteItemAiLabel" class="view-value">-</div>
+          </div>
+          <div class="view-group">
+            <label>Hướng dẫn xử lý:</label>
+            <div id="viewWasteItemInstruction" class="view-value">-</div>
+          </div>
+          <div class="view-group">
+            <label>Mô tả:</label>
+            <div id="viewWasteItemDescription" class="view-value">-</div>
+          </div>
+          <div class="view-group">
+            <label>Có thể tái chế:</label>
+            <div id="viewWasteItemRecyclable" class="view-value"></div>
+          </div>
+          <div class="view-group">
+            <label>Ảnh minh họa:</label>
+            <div id="viewWasteItemImage" class="view-image"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn-cancel"
+            onclick="closeViewWasteItemModal()"
+          >
+            Đóng
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="viewWasteCategoryModal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>Thông tin nhóm rác</h2>
+          <button class="modal-close" onclick="closeViewWasteCategoryModal()">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="view-content">
+          <div class="view-group">
+            <label>Tên nhóm:</label>
+            <div id="viewWasteCategoryName" class="view-value"></div>
+          </div>
+          <div class="view-group">
+            <label>Mô tả:</label>
+            <div id="viewWasteCategoryDescription" class="view-value">-</div>
+          </div>
+          <div class="view-group">
+            <label>Số mục rác:</label>
+            <div id="viewWasteCategoryItemCount" class="view-value"></div>
+          </div>
+          <div class="view-group">
+            <label>Mục có thể tái chế:</label>
+            <div id="viewWasteCategoryRecyclableCount" class="view-value"></div>
+          </div>
+          <div class="view-group">
+            <label>Danh sách mục rác:</label>
+            <div id="viewWasteCategoryItems" class="view-items-list"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn-cancel"
+            onclick="closeViewWasteCategoryModal()"
+          >
+            Đóng
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script src="../js/api.js"></script>
+    <script src="../js/admin-guard.js"></script>
+    <script src="../js/navbar.js"></script>
+    <script src="../js/waste.js"></script>
+
+    <script>
+      function switchTab(tabId) {
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+          btn.classList.remove("active");
+        });
+
+        document.querySelectorAll(".tab-content").forEach((content) => {
+          content.classList.remove("active");
+        });
+
+        if (tabId === "categories") {
+          document.querySelectorAll(".tab-btn")[0].classList.add("active");
+          document.getElementById("tab-categories").classList.add("active");
+        } else if (tabId === "items") {
+          document.querySelectorAll(".tab-btn")[1].classList.add("active");
+          document.getElementById("tab-items").classList.add("active");
+        }
+      }
+    </script>
+  </body>
+</html>
