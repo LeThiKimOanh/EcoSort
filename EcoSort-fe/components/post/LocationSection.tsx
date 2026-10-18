@@ -1,5 +1,4 @@
 import React from "react";
-
 import {
   View,
   Text,
@@ -7,79 +6,78 @@ import {
   TouchableOpacity,
   StyleSheet,
 } from "react-native";
-
-import COLORS from "../../constants/colors";
-
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 export default function LocationSection({
   address,
   setAddress,
   onGetCurrentLocation,
 }: any) {
   return (
-    <View style={styles.card}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Địa điểm lấy hàng</Text>
-
-        <TouchableOpacity onPress={onGetCurrentLocation}>
-          <Text style={styles.action}>📍 Vị trí hiện tại</Text>
+    <View style={s.card}>
+      <View style={s.header}>
+        <View style={s.heading}>
+          <MaterialCommunityIcons
+            name="truck-fast-outline"
+            size={23}
+            color="#078653"
+          />
+          <Text style={s.title}>Địa điểm lấy hàng</Text>
+        </View>
+        <TouchableOpacity style={s.action} onPress={onGetCurrentLocation}>
+          <MaterialCommunityIcons name="map-marker" size={16} color="#078653" />
+          <Text style={s.actionText}>Dùng vị trí hiện tại</Text>
         </TouchableOpacity>
       </View>
-
       <TextInput
         value={address}
         onChangeText={setAddress}
         placeholder="Nhập địa chỉ lấy hàng"
+        placeholderTextColor="#91A0B8"
         multiline
-        style={styles.input}
+        style={s.input}
       />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const s = StyleSheet.create({
   card: {
-    backgroundColor: COLORS.cardBg,
-
-    borderRadius: 24,
-
-    padding: 20,
+    backgroundColor: "#FFF",
+    borderRadius: 23,
+    padding: 17,
+    borderWidth: 1,
+    borderColor: "#E8F4ED",
+    shadowColor: "#14532D",
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    elevation: 2,
   },
-
   header: {
     flexDirection: "row",
-
     justifyContent: "space-between",
-
     alignItems: "center",
-
-    marginBottom: 16,
+    marginBottom: 11,
+    gap: 8,
   },
-
-  title: {
-    fontSize: 18,
-
-    fontWeight: "700",
-
-    color: COLORS.textDark,
-  },
-
+  heading: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
+  title: { fontSize: 16, fontWeight: "800", color: "#172D35", flexShrink: 1 },
   action: {
-    color: COLORS.primary,
-
-    fontWeight: "700",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    backgroundColor: "#E5F6EF",
+    borderRadius: 11,
+    paddingHorizontal: 8,
+    paddingVertical: 7,
   },
-
+  actionText: { color: "#078653", fontWeight: "800", fontSize: 10 },
   input: {
-    backgroundColor: COLORS.background,
-
-    borderRadius: 18,
-
-    padding: 16,
-
-    minHeight: 90,
-
-    textAlignVertical: "top",
-
-    lineHeight: 22,
+    backgroundColor: "#F4F7F7",
+    borderRadius: 14,
+    padding: 13,
+    minHeight: 52,
+    textAlignVertical: "center",
+    fontSize: 13,
+    lineHeight: 19,
+    color: "#172D35",
   },
 });

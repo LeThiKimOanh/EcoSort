@@ -27,7 +27,7 @@ function resolveBaseApi() {
 
   if (
     staticPorts.has(effectivePort) &&
-    (hostname === "localhost" || hostname === "192.168.1.14")
+    (hostname === "localhost" || hostname === "192.168.1.16")
   ) {
     return `${proto}//${hostname}:${backendPort}/api`;
   }

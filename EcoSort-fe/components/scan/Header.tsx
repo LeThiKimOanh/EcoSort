@@ -1,17 +1,19 @@
 import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
-import { Feather } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { View, Text, StyleSheet } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 
 const Header = () => (
   <View style={styles.headerContainer}>
-    {/* <TouchableOpacity onPress={() => router.back()} style={styles.headerButton}>
-      <Feather name="arrow-left" size={24} color="#1A1A1A" />
-    </TouchableOpacity> */}
-    <Text style={styles.headerTitle}>Hướng dẫn phân loại</Text>
-    <TouchableOpacity style={styles.headerButton}>
-      <Feather name="help-circle" size={24} color="#666" />
-    </TouchableOpacity>
+    <View style={styles.brandMark}>
+      <Ionicons name="leaf" size={19} color="#FFFFFF" />
+    </View>
+    <View style={styles.titleWrap}>
+      <Text style={styles.brandName}>EcoSort</Text>
+      <Text style={styles.headerTitle}>Quét rác · Phân loại thông minh</Text>
+    </View>
+    <View style={styles.headerAccent}>
+      <Ionicons name="scan-outline" size={21} color="#28734D" />
+    </View>
   </View>
 );
 
@@ -19,17 +21,35 @@ const styles = StyleSheet.create({
   headerContainer: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingHorizontal: 18,
+    paddingTop: 25,
+    paddingBottom: 12,
+    gap: 10,
   },
-  headerButton: {
-    padding: 4,
+  brandMark: {
+    width: 38,
+    height: 38,
+    borderRadius: 14,
+    backgroundColor: "#087653",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#0A704F",
+  titleWrap: { flex: 1 },
+  brandName: {
+    color: "#28734D",
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+    marginBottom: 2,
+  },
+  headerTitle: { fontSize: 17, fontWeight: "800", color: "#173C2D" },
+  headerAccent: {
+    width: 38,
+    height: 38,
+    borderRadius: 14,
+    backgroundColor: "#E4F2E8",
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
 

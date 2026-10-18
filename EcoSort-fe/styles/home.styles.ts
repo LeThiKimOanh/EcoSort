@@ -29,6 +29,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     marginBottom: 19,
   },
+
   headerDecorCircle: {
     position: "absolute",
     right: -55,
@@ -665,7 +666,7 @@ const styles = StyleSheet.create({
   },
   greenBannerContent: { flex: 1, zIndex: 1, paddingRight: 4 },
   greenBannerTitle: {
-    color: "#245B3C",
+    color: "#146807",
     fontSize: 19,
     lineHeight: 25,
     fontWeight: "900",

@@ -15,6 +15,7 @@ import DateTimePicker, {
 } from "@react-native-community/datetimepicker";
 
 import COLORS from "../../constants/colors";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 export default function DateRangeSection({
   startDate,
@@ -100,29 +101,40 @@ export default function DateRangeSection({
       <Text style={styles.title}>Khoảng thời gian thu gom</Text>
 
       {/* START DATE */}
-      <TouchableOpacity
-        style={styles.input}
-        onPress={() => openPicker("start")}
-      >
-        <Text style={styles.inputText}>
-          {toDisplayDate(startDate) || "📅 Từ ngày"}
-        </Text>
-      </TouchableOpacity>
-
-      {/* END DATE */}
-      <TouchableOpacity
-        style={[
-          styles.input,
-          {
-            marginTop: 12,
-          },
-        ]}
-        onPress={() => openPicker("end")}
-      >
-        <Text style={styles.inputText}>
-          {toDisplayDate(endDate) || "📅 Đến ngày"}
-        </Text>
-      </TouchableOpacity>
+      <View style={styles.dateRow}>
+        <View style={styles.dateColumn}>
+          <Text style={styles.dateLabel}>Từ ngày</Text>
+          <TouchableOpacity
+            style={styles.input}
+            onPress={() => openPicker("start")}
+          >
+            <MaterialCommunityIcons
+              name="calendar-outline"
+              size={18}
+              color="#334155"
+            />
+            <Text style={styles.inputText}>
+              {toDisplayDate(startDate) || "Chọn ngày bắt đầu"}
+            </Text>
+          </TouchableOpacity>
+        </View>
+        <View style={styles.dateColumn}>
+          <Text style={styles.dateLabel}>Đến ngày</Text>
+          <TouchableOpacity
+            style={styles.input}
+            onPress={() => openPicker("end")}
+          >
+            <MaterialCommunityIcons
+              name="calendar-outline"
+              size={18}
+              color="#334155"
+            />
+            <Text style={styles.inputText}>
+              {toDisplayDate(endDate) || "Chọn ngày kết thúc"}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
 
       {/* START PICKER */}
       {Platform.OS === "ios" ? (
@@ -174,35 +186,36 @@ export default function DateRangeSection({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: "#FFF",
-
-    borderRadius: 24,
-
-    padding: 20,
+    borderRadius: 23,
+    padding: 17,
+    borderWidth: 1,
+    borderColor: "#E8F4ED",
+    shadowColor: "#14532D",
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    elevation: 2,
   },
-
   title: {
-    fontSize: 18,
-
-    fontWeight: "700",
-
-    marginBottom: 16,
+    fontSize: 17,
+    fontWeight: "800",
+    color: "#172D35",
+    marginBottom: 14,
   },
 
+  dateRow: { flexDirection: "row", gap: 10 },
+  dateColumn: { flex: 1, minWidth: 0, gap: 7 },
+  dateLabel: { color: "#526477", fontSize: 12, fontWeight: "700" },
   input: {
     backgroundColor: COLORS.background,
-
-    borderRadius: 16,
-
-    paddingHorizontal: 16,
-
-    paddingVertical: 18,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 13,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    minHeight: 48,
   },
-
-  inputText: {
-    color: COLORS.textDark,
-
-    fontSize: 15,
-  },
+  inputText: { color: COLORS.textDark, fontSize: 11, flexShrink: 1 },
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.35)",

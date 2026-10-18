@@ -30,7 +30,7 @@ export default function EcoSortCTA({
       <View style={styles.overlay}>
         <View style={styles.copyContainer}>
           <Text style={styles.eyebrow}>ECOSORT · SỐNG XANH MỖI NGÀY</Text>
-          <Text style={styles.title}>Rác tái chế,{"\n"}giá trị mới</Text>
+          <Text style={styles.title}>Tái sinh nguồn năng lượng xanh</Text>
           <Text style={styles.description}>
             Kết nối nguồn phế liệu với người thu gom, để mỗi món đồ cũ có thêm
             một cơ hội được tái sinh.
@@ -75,6 +75,7 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     backgroundColor: "#E7F0DF",
     marginHorizontal: 10,
+    marginVertical: 12,
   },
   backgroundImage: {
     borderRadius: 25,
@@ -86,28 +87,28 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     paddingVertical: 20,
     paddingHorizontal: 27,
-    backgroundColor: "rgba(231, 240, 223, 0.08)",
+    backgroundColor: "rgba(231, 240, 223, 0.17)",
   },
   copyContainer: {
-    width: "68%",
+    width: "78%",
     zIndex: 1,
   },
   eyebrow: {
-    color: "#557A4D",
-    fontSize: 9,
+    color: "#0b3102",
+    fontSize: 12,
     fontWeight: "800",
     letterSpacing: 0.8,
     marginBottom: 8,
   },
   title: {
-    color: "#24583B",
-    fontSize: 20,
+    color: "#74d3a8",
+    fontSize: 22,
     lineHeight: 25,
     fontWeight: "800",
-    marginBottom: 8,
+    marginBottom: 16,
   },
   description: {
-    color: "#355A40",
+    color: "#dbe1dd",
     fontSize: 11,
     lineHeight: 17,
     marginBottom: 14,

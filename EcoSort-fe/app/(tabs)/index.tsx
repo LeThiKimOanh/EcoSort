@@ -206,7 +206,7 @@ export default function HomeScreen() {
 
         {/* Banner cuối trang */}
         <EcoSortCTA
-          backgroundImage={require("@/assets/images/bg-home.png")}
+          backgroundImage={require("@/assets/images/phongcanh.jpg")}
           onPress={() => router.push("/collection_post")}
         />
 
