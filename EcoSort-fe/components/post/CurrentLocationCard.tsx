@@ -1,53 +1,65 @@
 import React from "react";
-
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
-
-import COLORS from "../../constants/colors";
-
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 export default function CurrentLocationCard({ address, onRefresh }: any) {
   return (
-    <View style={styles.card}>
-      <View style={styles.row}>
-        <View>
-          <Text style={styles.label}>📍 Vị trí hiện tại</Text>
-
-          <Text style={styles.address}>{address || "Chưa có vị trí"}</Text>
+    <View style={s.card}>
+      <View style={s.top}>
+        <View style={s.labelRow}>
+          <MaterialCommunityIcons name="map-marker" size={22} color="#078653" />
+          <Text style={s.label}>Vị trí hiện tại</Text>
         </View>
-
-        <TouchableOpacity onPress={onRefresh}>
-          <Text style={styles.refresh}>Làm mới</Text>
+        <TouchableOpacity style={s.refresh} onPress={onRefresh}>
+          <MaterialCommunityIcons
+            name="crosshairs-gps"
+            size={16}
+            color="#078653"
+          />
+          <Text style={s.refreshText}>Làm mới</Text>
         </TouchableOpacity>
       </View>
+      <Text style={s.address}>
+        {address || "Chưa xác định vị trí hiện tại"}
+      </Text>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const s = StyleSheet.create({
   card: {
     backgroundColor: "#FFF",
-    borderRadius: 24,
-    padding: 20,
+    borderRadius: 23,
+    padding: 17,
+    borderWidth: 1,
+    borderColor: "#E8F4ED",
+    shadowColor: "#14532D",
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    elevation: 2,
   },
-
-  row: {
+  top: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
+    marginBottom: 10,
   },
-
-  label: {
-    color: COLORS.primary,
-    fontWeight: "700",
-    marginBottom: 6,
-  },
-
-  address: {
-    color: COLORS.textDark,
-    width: 240,
-    lineHeight: 22,
-  },
-
+  labelRow: { flexDirection: "row", alignItems: "center", gap: 9 },
+  label: { fontSize: 17, fontWeight: "800", color: "#172D35" },
   refresh: {
-    color: COLORS.primary,
-    fontWeight: "700",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "#E5F6EF",
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  refreshText: { color: "#078653", fontWeight: "800", fontSize: 12 },
+  address: {
+    backgroundColor: "#F4F7F7",
+    borderRadius: 14,
+    padding: 13,
+    color: "#53677D",
+    fontSize: 13,
+    lineHeight: 19,
   },
 });

@@ -1,89 +1,70 @@
 import React from "react";
-
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-} from "react-native";
-
-import COLORS from "../../constants/colors";
-
+import { View, Text, TextInput, StyleSheet } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 export default function QuantitySection({ quantity, setQuantity, unit }: any) {
   return (
-    <View style={styles.card}>
-      <Text style={styles.title}>Khối lượng ước tính</Text>
-
-      <View style={styles.row}>
+    <View style={s.card}>
+      <View style={s.heading}>
+        <MaterialCommunityIcons
+          name="scale-bathroom"
+          size={23}
+          color="#078653"
+        />
+        <Text style={s.title}>Khối lượng ước tính</Text>
+      </View>
+      <View style={s.row}>
         <TextInput
           value={quantity}
-          onChangeText={setQuantity}
+          onChangeText={(v) =>
+            setQuantity(v.replace(/[^0-9.,]/g, "").replace(",", "."))
+          }
           placeholder="0.0"
-          keyboardType="numeric"
-          style={styles.input}
+          placeholderTextColor="#91A0B8"
+          keyboardType="decimal-pad"
+          style={s.input}
         />
-
-        <TouchableOpacity style={styles.unitButton}>
-          <Text style={styles.unitText}>{unit}</Text>
-        </TouchableOpacity>
+        <View style={s.unit}>
+          <Text style={s.unitText}>{unit}</Text>
+        </View>
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const s = StyleSheet.create({
   card: {
-    backgroundColor: COLORS.cardBg,
-
-    borderRadius: 24,
-
-    padding: 20,
+    backgroundColor: "#FFF",
+    borderRadius: 23,
+    padding: 17,
+    borderWidth: 1,
+    borderColor: "#E8F4ED",
+    shadowColor: "#14532D",
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    elevation: 2,
   },
-
-  title: {
-    fontSize: 18,
-
-    fontWeight: "700",
-
-    color: COLORS.textDark,
-
-    marginBottom: 16,
-  },
-
-  row: {
+  heading: {
     flexDirection: "row",
-
-    gap: 12,
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 12,
   },
-
+  title: { fontSize: 18, fontWeight: "800", color: "#172D35" },
+  row: { flexDirection: "row", gap: 10 },
   input: {
     flex: 1,
-
-    backgroundColor: COLORS.background,
-
-    borderRadius: 16,
-
-    paddingHorizontal: 16,
-
-    paddingVertical: 16,
-
-    fontSize: 16,
+    backgroundColor: "#F4F7F7",
+    borderRadius: 15,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    fontSize: 15,
+    color: "#172D35",
   },
-
-  unitButton: {
-    backgroundColor: COLORS.primaryLight,
-
-    borderRadius: 16,
-
-    paddingHorizontal: 22,
-
+  unit: {
+    minWidth: 72,
+    backgroundColor: "#E1F5ED",
+    borderRadius: 15,
+    alignItems: "center",
     justifyContent: "center",
   },
-
-  unitText: {
-    color: COLORS.primary,
-
-    fontWeight: "700",
-  },
+  unitText: { color: "#078653", fontWeight: "800", fontSize: 15 },
 });

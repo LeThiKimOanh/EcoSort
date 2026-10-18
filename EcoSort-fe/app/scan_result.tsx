@@ -236,101 +236,147 @@ export default function ScanResultScreen() {
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
-        <LinearGradient colors={["#059669", "#10B981"]} style={styles.header}>
+        <View style={styles.header}>
           <Pressable
             style={styles.backBtn}
             onPress={() => router.back()}
             hitSlop={10}
           >
-            <Ionicons name="chevron-back" size={22} color="#fff" />
+            <Ionicons name="chevron-back" size={28} color="#087A45" />
           </Pressable>
 
           <View style={styles.headerCenter}>
             <Text style={styles.headerTitle}>
-              {fromHistory ? "Chi tiết phân loại" : "Kết quả quét"}
+              {fromHistory ? "Chi tiết phân loại" : "Kết quả nhận diện"}
             </Text>
             <Text style={styles.headerSub}>
-              {itemData.matchPercentage}% chính xác
+              🌱 AI giúp bạn phân loại rác chính xác hơn
             </Text>
           </View>
 
           <View style={styles.headerSpacer} />
-        </LinearGradient>
+        </View>
 
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.imageContainer}>
-            <Image
-              source={{
-                uri: imageUri || "https://via.placeholder.com/400",
-              }}
-              style={styles.mainImage}
-              resizeMode="cover"
-            />
-            <View style={styles.matchBadge}>
-              <Text style={styles.matchText}>
-                ✨ {itemData.matchPercentage}% Chính xác
-              </Text>
+            {imageUri ? (
+              <Image
+                source={{ uri: imageUri }}
+                style={styles.mainImage}
+                resizeMode="cover"
+              />
+            ) : (
+              <View style={[styles.mainImage, styles.imagePlaceholder]}>
+                <Ionicons name="image-outline" size={42} color="#8AA497" />
+                <Text style={styles.imagePlaceholderText}>
+                  Không có ảnh minh họa
+                </Text>
+              </View>
+            )}
+            <View style={styles.imageOverlay}>
+              <Ionicons name="search-outline" size={16} color="#FFFFFF" />
+              <Text style={styles.imageOverlayText}>Ảnh vừa quét</Text>
             </View>
           </View>
 
           <View style={styles.contentWrapper}>
-            <View style={styles.section}>
-              <Text style={styles.title}>{translateItem(itemData.name)}</Text>
-
-              <View style={styles.tagsContainer}>
-                <View style={[styles.tag, styles.tagCategory]}>
-                  <Text style={styles.tagCategoryText}>
-                    {translateCategory(itemData.category)}
+            <View style={[styles.section, styles.resultCard]}>
+              <View style={styles.materialIconBox}>
+                <Ionicons name="water-outline" size={54} color="#168BE1" />
+              </View>
+              <View style={styles.resultDetails}>
+                <View style={styles.recyclableBadge}>
+                  <Ionicons name="sync-circle" size={16} color="#FFFFFF" />
+                  <Text style={styles.recyclableText}>
+                    {itemData.type?.toLowerCase() === "recyclable"
+                      ? "Có thể tái chế"
+                      : translateType(itemData.type) || "Đã nhận diện"}
                   </Text>
                 </View>
-                <View style={[styles.tag, styles.tagType]}>
-                  <Text style={styles.tagTypeText}>
-                    {translateType(itemData.type)}
-                  </Text>
+                <Text style={styles.title} numberOfLines={2}>
+                  {translateItem(itemData.name)}
+                </Text>
+                <Text style={styles.confidenceText}>
+                  Độ tin cậy: {itemData.matchPercentage}%
+                </Text>
+                <View style={styles.progressTrack}>
+                  <View
+                    style={[
+                      styles.progressFill,
+                      {
+                        width: `${Math.max(0, Math.min(100, Number(itemData.matchPercentage) || 0))}%`,
+                      },
+                    ]}
+                  />
+                </View>
+                <View style={styles.tagsContainer}>
+                  <View style={[styles.tag, styles.tagCategory]}>
+                    <Ionicons name="pricetag" size={14} color="#087A45" />
+                    <Text style={styles.tagCategoryText}>
+                      Danh mục: {translateCategory(itemData.category) || "—"}
+                    </Text>
+                  </View>
+                  <View style={[styles.tag, styles.tagType]}>
+                    <Ionicons name="layers" size={14} color="#087A45" />
+                    <Text style={styles.tagTypeText}>
+                      Loại vật liệu: {translateType(itemData.type) || "—"}
+                    </Text>
+                  </View>
                 </View>
               </View>
             </View>
 
             <View style={[styles.section, styles.impactCard]}>
               <View style={styles.impactHeader}>
-                <Text style={styles.sectionTitle}>
-                  🌍 Giá trị xanh cho môi trường
-                </Text>
-                <Text style={styles.impactSubtitle}>
-                  Tại sao bạn nên phân loại đúng cách?
-                </Text>
+                <View style={styles.headingRow}>
+                  <Ionicons name="leaf" size={27} color="#0B8A50" />
+                  <Text style={styles.sectionTitle}>
+                    Giá trị xanh cho môi trường
+                  </Text>
+                  <Ionicons
+                    name="information-circle-outline"
+                    size={20}
+                    color="#668A7A"
+                  />
+                </View>
               </View>
 
               <View style={styles.impactGrid}>
                 <View style={styles.impactItem}>
-                  <Text style={styles.impactIcon}>🌱</Text>
+                  <View style={[styles.impactIconCircle, styles.co2Circle]}>
+                    <Ionicons name="cloud" size={25} color="#FFFFFF" />
+                  </View>
                   <View style={styles.impactTextWrap}>
-                    <Text style={styles.impactLabel}>Giảm CO2</Text>
+                    <Text style={styles.impactLabel}>Giảm CO₂</Text>
                     <Text style={styles.impactValue}>
-                      {itemData.co2Saved || "Không có dữ liệu"}
+                      {itemData.co2Saved || "—"}
                     </Text>
                   </View>
                 </View>
 
                 <View style={styles.impactItem}>
-                  <Text style={styles.impactIcon}>💧</Text>
+                  <View style={[styles.impactIconCircle, styles.waterCircle]}>
+                    <Ionicons name="water" size={25} color="#FFFFFF" />
+                  </View>
                   <View style={styles.impactTextWrap}>
                     <Text style={styles.impactLabel}>Tiết kiệm nước</Text>
                     <Text style={styles.impactValue}>
-                      {itemData.waterSaved || "Không có dữ liệu"}
+                      {itemData.waterSaved || "—"}
                     </Text>
                   </View>
                 </View>
 
                 <View style={styles.impactItem}>
-                  <Text style={styles.impactIcon}>⏳</Text>
+                  <View style={[styles.impactIconCircle, styles.timeCircle]}>
+                    <Ionicons name="leaf" size={25} color="#FFFFFF" />
+                  </View>
                   <View style={styles.impactTextWrap}>
                     <Text style={styles.impactLabel}>Thời gian phân hủy</Text>
                     <Text style={styles.impactValue}>
-                      {itemData.decomposeTime || "Không có dữ liệu"}
+                      {itemData.decomposeTime || "—"}
                     </Text>
                   </View>
                 </View>
@@ -338,14 +384,19 @@ export default function ScanResultScreen() {
             </View>
 
             <View style={[styles.section, styles.instructionCard]}>
-              <Text style={styles.sectionTitle}>♻️ Hướng dẫn xử lý</Text>
+              <View style={styles.headingRow}>
+                <Ionicons name="reader" size={26} color="#0B8A50" />
+                <Text style={styles.sectionTitle}>Hướng dẫn xử lý</Text>
+              </View>
               <View style={styles.instructionBody}>
                 {itemData.action
                   ?.split(/\r?\n/)
                   .filter((line) => line.trim() !== "")
                   .map((line: string, i: number) => (
                     <View key={i} style={styles.bulletRow}>
-                      <View style={styles.bulletPoint} />
+                      <View style={styles.stepNumber}>
+                        <Text style={styles.stepNumberText}>{i + 1}</Text>
+                      </View>
                       <Text style={styles.instructionText}>{line.trim()}</Text>
                     </View>
                   ))}
@@ -357,37 +408,71 @@ export default function ScanResultScreen() {
         </ScrollView>
 
         <View style={styles.bottomBar}>
-          {renderPrimaryAction()}
-
-          {!fromHistory && status === "pending" && (
-            <View style={styles.secondaryRow}>
-              <TouchableOpacity
-                style={styles.secondaryButton}
-                onPress={goCreatePost}
-                disabled={loading}
-              >
-                <Text style={styles.secondaryButtonText}>📢 Tạo bài đăng</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.secondaryButton}
-                onPress={() => router.replace("/camera")}
-              >
-                <Text style={styles.secondaryButtonText}>🔄 Quét lại</Text>
-              </TouchableOpacity>
+          <View style={styles.actionsHeading}>
+            <Ionicons name="flash" size={23} color="#0B8A50" />
+            <Text style={styles.actionsTitle}>Hành động tiếp theo</Text>
+          </View>
+          {status === "done" ? (
+            <View style={styles.processedBox}>
+              <Ionicons name="checkmark-circle" size={20} color="#047857" />
+              <Text style={styles.processedTitle}>
+                Đã bỏ vào thùng thành công
+              </Text>
+              <Text style={styles.processedSub}>
+                {fromHistory
+                  ? "Lần quét này đã được xử lý"
+                  : `+${points} điểm xanh 🌱`}
+              </Text>
             </View>
-          )}
-
-          {fromHistory && status === "pending" && (
+          ) : status === "posted" ? (
+            <View style={[styles.processedBox, styles.processedBoxPosted]}>
+              <Ionicons name="checkmark-circle" size={20} color="#1D4ED8" />
+              <Text
+                style={[styles.processedTitle, styles.processedTitlePosted]}
+              >
+                Đã tạo bài đăng
+              </Text>
+            </View>
+          ) : null}
+          <View style={styles.actionRow}>
             <TouchableOpacity
-              style={styles.secondaryButtonFull}
-              onPress={goCreatePost}
-              disabled={loading}
+              style={[styles.actionButton, styles.rescanButton]}
+              onPress={() => router.replace("/camera")}
             >
-              <Text style={styles.secondaryButtonText}>
-                📢 Tạo bài đăng thu gom
+              <Ionicons name="sync" size={23} color="#087A45" />
+              <Text style={[styles.actionButtonText, styles.rescanText]}>
+                Quét lại
               </Text>
             </TouchableOpacity>
-          )}
+            <TouchableOpacity
+              style={[styles.actionButton, styles.postButton]}
+              onPress={goCreatePost}
+              disabled={loading || status === "posted"}
+            >
+              <Ionicons name="cart" size={24} color="#087A45" />
+              <Text style={[styles.actionButtonText, styles.postText]}>
+                Tạo bài đăng bán phế liệu
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.actionButton,
+                styles.binButton,
+                (loading || isProcessed) && styles.disabledButton,
+              ]}
+              onPress={handleBin}
+              disabled={loading || isProcessed || fromHistory}
+            >
+              <Ionicons
+                name={loading ? "hourglass" : "trash-bin"}
+                size={23}
+                color="#FFFFFF"
+              />
+              <Text style={[styles.actionButtonText, styles.binText]}>
+                {loading ? "Đang xử lý..." : "Bỏ vào thùng tích điểm"}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </SafeAreaView>
     </>
@@ -395,197 +480,240 @@ export default function ScanResultScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  centerAll: {
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  loading: {
-    fontSize: 16,
-    color: COLORS.textMuted,
-  },
+  container: { flex: 1, backgroundColor: "#F0F8F5" },
+  centerAll: { justifyContent: "center", alignItems: "center" },
+  loading: { fontSize: 16, color: COLORS.textMuted },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 14,
+    gap: 10,
+    backgroundColor: "#F0F8F5",
   },
   backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.2)",
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
+    elevation: 3,
+    shadowColor: "#184B35",
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
   },
-  headerCenter: {
-    flex: 1,
-  },
-  headerTitle: {
-    color: "#fff",
-    fontSize: 17,
-    fontWeight: "800",
-  },
-  headerSub: {
-    color: "rgba(255,255,255,0.88)",
-    fontSize: 11,
-    marginTop: 1,
-  },
-  headerSpacer: {
-    width: 36,
-  },
-  scrollContent: {
-    paddingBottom: 220,
-  },
+  headerCenter: { flex: 1, alignItems: "center" },
+  headerTitle: { color: "#0C2833", fontSize: 22, fontWeight: "900" },
+  headerSub: { color: "#58746E", fontSize: 12, marginTop: 4 },
+  headerSpacer: { width: 48 },
+  scrollContent: { paddingBottom: 230 },
   imageContainer: {
     width: "100%",
-    height: width * 0.72,
+    height: width * 0.48,
     position: "relative",
+    paddingHorizontal: 16,
+    paddingTop: 4,
   },
+  imagePlaceholder: {
+    backgroundColor: "#E8F0E8",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  imagePlaceholderText: { color: "#64786B", fontSize: 12 },
   mainImage: {
     width: "100%",
     height: "100%",
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    borderRadius: 24,
+    backgroundColor: "#E5F1EA",
   },
+  imageOverlay: {
+    position: "absolute",
+    right: 26,
+    bottom: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(20,38,33,0.58)",
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  imageOverlayText: { color: "#FFFFFF", fontSize: 12, fontWeight: "700" },
   matchBadge: {
     position: "absolute",
     bottom: -12,
-    right: 20,
-    backgroundColor: COLORS.cardBg,
+    right: 26,
+    backgroundColor: "#FFFFFF",
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 18,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 5,
+    elevation: 4,
   },
-  matchText: {
-    fontSize: 12,
-    color: COLORS.primary,
-    fontWeight: "800",
-  },
-  contentWrapper: {
-    paddingHorizontal: 16,
-    paddingTop: 24,
-    gap: 20,
-  },
-  section: {
-    marginBottom: 4,
-  },
-  title: {
-    fontSize: 30,
-    fontWeight: "800",
-    color: "#0F172A",
-    marginBottom: 14,
-    lineHeight: 36,
-    letterSpacing: -0.6,
-  },
-  tagsContainer: {
+  matchText: { fontSize: 12, color: COLORS.primary, fontWeight: "800" },
+  contentWrapper: { paddingHorizontal: 14, paddingTop: 12, gap: 12 },
+  section: { marginBottom: 0 },
+  resultCard: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  tag: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 999,
+    alignItems: "center",
+    position: "relative",
+    gap: 12,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    padding: 14,
     borderWidth: 1,
+    borderColor: "#E7F1EA",
+    elevation: 2,
   },
-  tagCategory: {
-    backgroundColor: COLORS.primaryLight,
-    borderColor: "transparent",
+  materialIconBox: {
+    width: 76,
+    height: 92,
+    borderRadius: 24,
+    backgroundColor: "#E5F5F3",
+    alignItems: "center",
+    justifyContent: "center",
   },
+  resultDetails: { flex: 1, minWidth: 0 },
+  title: {
+    fontSize: 23,
+    fontWeight: "900",
+    color: "#0C2833",
+    marginBottom: 6,
+    lineHeight: 29,
+  },
+  confidenceText: { fontSize: 14, color: "#183D35", marginBottom: 7 },
+  progressTrack: {
+    height: 8,
+    borderRadius: 8,
+    backgroundColor: "#E1E9E8",
+    overflow: "hidden",
+    marginBottom: 10,
+  },
+  progressFill: { height: "100%", borderRadius: 8, backgroundColor: "#08A35B" },
+  recyclableBadge: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderRadius: 18,
+    backgroundColor: "#24A943",
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    marginBottom: 6,
+    maxWidth: "100%",
+  },
+  recyclableText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "800",
+    flexShrink: 1,
+  },
+  tagsContainer: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  tag: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+    borderRadius: 18,
+    borderWidth: 1,
+    maxWidth: "100%",
+  },
+  tagCategory: { backgroundColor: "#E7F6EE", borderColor: "#E7F6EE" },
   tagCategoryText: {
-    color: "#15803D",
+    color: "#176B46",
     fontWeight: "700",
-    fontSize: 12,
+    fontSize: 10,
+    flexShrink: 1,
   },
-  tagType: {
-    backgroundColor: "#DBEAFE",
-    borderColor: COLORS.border,
-  },
+  tagType: { backgroundColor: "#EDF7F4", borderColor: "#E0E9E1" },
   tagTypeText: {
-    color: COLORS.textMuted,
-    fontWeight: "600",
-    fontSize: 12,
+    color: "#345A4A",
+    fontWeight: "700",
+    fontSize: 10,
+    flexShrink: 1,
   },
   impactCard: {
-    backgroundColor: "#e6fbec",
-    borderRadius: 28,
-    padding: 24,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    padding: 14,
     borderWidth: 1,
-    borderColor: "#DCFCE7",
+    borderColor: "#E7F1EA",
+    elevation: 2,
   },
-  impactHeader: {
-    marginBottom: 14,
+  impactHeader: { marginBottom: 12 },
+  headingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 3,
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: "700",
-    color: COLORS.textDark,
-    marginBottom: 4,
+    fontWeight: "900",
+    color: "#14563B",
+    flexShrink: 1,
   },
-  impactSubtitle: {
-    fontSize: 12,
-    color: COLORS.primary,
-    fontWeight: "500",
-  },
-  impactGrid: {
-    gap: 10,
-  },
+  impactSubtitle: { fontSize: 12, color: COLORS.primary, fontWeight: "500" },
+  impactGrid: { flexDirection: "row", gap: 7 },
   impactItem: {
-    flexDirection: "row",
+    flex: 1,
+    minWidth: 0,
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    padding: 18,
-    borderRadius: 22,
+    backgroundColor: "#EFF9F4",
+    paddingVertical: 10,
+    paddingHorizontal: 5,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: "#ECFDF5",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
   },
-  impactIcon: {
-    fontSize: 22,
-    marginRight: 12,
+  impactIconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
   },
-  impactTextWrap: {
-    flex: 1,
-  },
+  co2Circle: { backgroundColor: "#24A66A" },
+  waterCircle: { backgroundColor: "#2498EC" },
+  timeCircle: { backgroundColor: "#2FA66B" },
+  impactIcon: { fontSize: 22, marginRight: 12 },
+  impactTextWrap: { alignItems: "center", flex: 1, width: "100%" },
   impactLabel: {
-    fontSize: 11,
-    color: COLORS.textMuted,
-    marginBottom: 2,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
+    fontSize: 10,
+    color: "#58746E",
+    marginBottom: 3,
+    textAlign: "center",
   },
   impactValue: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.textDark,
+    fontSize: 12,
+    fontWeight: "900",
+    color: "#0C2833",
+    textAlign: "center",
   },
   instructionCard: {
-    backgroundColor: COLORS.cardBg,
-    borderRadius: 20,
-    padding: 18,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: "#E7F1EA",
+    elevation: 2,
   },
-  instructionBody: {
-    marginTop: 12,
-    gap: 10,
+  instructionBody: { marginTop: 10, gap: 9 },
+  bulletRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  stepNumber: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: "#138C55",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  bulletRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-  },
+  stepNumberText: { color: "#FFFFFF", fontSize: 12, fontWeight: "900" },
   bulletPoint: {
     width: 6,
     height: 6,
@@ -594,25 +722,55 @@ const styles = StyleSheet.create({
     marginTop: 7,
     marginRight: 10,
   },
-  instructionText: {
-    flex: 1,
-    fontSize: 14,
-    lineHeight: 22,
-    color: COLORS.textDark,
-  },
+  instructionText: { flex: 1, fontSize: 13, lineHeight: 20, color: "#243D35" },
   bottomBar: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 28,
-    backgroundColor: COLORS.background,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 14,
+    backgroundColor: "rgba(248,252,249,0.98)",
     borderTopWidth: 1,
-    borderColor: "rgba(0,0,0,0.05)",
-    gap: 10,
+    borderColor: "#E0ECE4",
+    gap: 8,
   },
+  actionsHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 3,
+  },
+  actionsTitle: { fontSize: 16, fontWeight: "900", color: "#14563B" },
+  actionRow: { flexDirection: "row", gap: 7 },
+  actionButton: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 58,
+    paddingHorizontal: 5,
+    paddingVertical: 8,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+  },
+  rescanButton: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#15945B",
+  },
+  postButton: { backgroundColor: "#DDF4E7" },
+  binButton: { backgroundColor: "#079653" },
+  actionButtonText: {
+    fontSize: 10,
+    lineHeight: 13,
+    textAlign: "center",
+    fontWeight: "900",
+  },
+  rescanText: { color: "#087A45" },
+  postText: { color: "#087A45" },
+  binText: { color: "#FFFFFF" },
   primaryButton: {
     backgroundColor: COLORS.primary,
     paddingVertical: 16,
@@ -620,46 +778,28 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  disabledButton: {
-    opacity: 0.7,
-  },
-  primaryButtonText: {
-    color: "#FFF",
-    fontSize: 15,
-    fontWeight: "800",
-  },
+  disabledButton: { opacity: 0.6 },
+  primaryButtonText: { color: "#FFF", fontSize: 15, fontWeight: "800" },
   processedBox: {
     backgroundColor: "#ECFDF5",
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
+    borderRadius: 14,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
     alignItems: "center",
     borderWidth: 1,
     borderColor: "#A7F3D0",
-    gap: 4,
+    gap: 3,
   },
-  processedBoxPosted: {
-    backgroundColor: "#EFF6FF",
-    borderColor: "#BFDBFE",
-  },
-  processedTitle: {
-    color: "#047857",
-    fontSize: 15,
-    fontWeight: "800",
-  },
-  processedTitlePosted: {
-    color: "#1D4ED8",
-  },
+  processedBoxPosted: { backgroundColor: "#EFF6FF", borderColor: "#BFDBFE" },
+  processedTitle: { color: "#047857", fontSize: 12, fontWeight: "800" },
+  processedTitlePosted: { color: "#1D4ED8" },
   processedSub: {
     color: COLORS.textMuted,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "600",
     textAlign: "center",
   },
-  secondaryRow: {
-    flexDirection: "row",
-    gap: 10,
-  },
+  secondaryRow: { flexDirection: "row", gap: 10 },
   secondaryButton: {
     flex: 1,
     backgroundColor: "#FFFFFF",

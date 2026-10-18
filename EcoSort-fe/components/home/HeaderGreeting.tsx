@@ -1,5 +1,5 @@
 import React, { useCallback } from "react";
-import { Text, TouchableOpacity, View } from "react-native";
+import { Text, TouchableOpacity, View, ImageBackground } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import UserAvatar from "@/components/UserAvatar";
@@ -39,7 +39,9 @@ export default function HeaderGreeting({ user }: Props) {
           </View>
           <View>
             <Text style={styles.logoText}>EcoSort</Text>
-            <Text style={styles.logoCaption}>Phân loại thông minh Vì một Việt Nam xanh</Text>
+            <Text style={styles.logoCaption}>
+              Phân loại thông minh Vì một Việt Nam xanh
+            </Text>
           </View>
         </View>
         <TouchableOpacity

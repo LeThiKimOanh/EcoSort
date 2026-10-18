@@ -11,13 +11,13 @@ import Animated, {
 interface ScannerFrameProps {
   isDetecting?: boolean;
   detectedItem?: any;
-  categories?: any[]; 
+  categories?: any[];
 }
 
 const ScannerFrame = ({
   isDetecting = false,
   detectedItem = null,
-  categories = [], 
+  categories = [],
 }: ScannerFrameProps) => {
   const rotation = useSharedValue(0);
 
@@ -76,13 +76,13 @@ const ScannerFrame = ({
               <Text style={styles.iconText}>📍</Text>
             </View>
             <View style={styles.itemInfo}>
-             
               <Text style={styles.itemDescription}>
-                Giữ máy song song và đặt vật thể vào giữa khung hình để nhận diện chính xác nhất.
+                Giữ máy song song và đặt vật thể vào giữa khung hình để nhận
+                diện chính xác nhất.
               </Text>
             </View>
           </View>
-      
+
           {categories.length > 0 && (
             <View style={styles.categoryList}>
               {categories.map((cat) => (

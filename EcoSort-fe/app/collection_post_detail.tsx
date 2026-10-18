@@ -8,7 +8,6 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  FlatList,
   Alert,
   useWindowDimensions,
 } from "react-native";
@@ -58,20 +57,20 @@ export default function CollectionPostDetailScreen() {
   const [commentsCount, setCommentsCount] = useState(post?.comments_count || 0);
 
   const [sharesCount, setSharesCount] = useState(post?.shares_count || 0);
-
   useEffect(() => {
-    fetchComments();
-  }, []);
+    if (!post?.id) return;
 
-  const fetchComments = async () => {
-    try {
-      const res = await getCollectionPostComments(post.id);
+    let isActive = true;
+    getCollectionPostComments(post.id)
+      .then((res) => {
+        if (isActive) setComments(res.data || []);
+      })
+      .catch((err) => console.log(err));
 
-      setComments(res.data || []);
-    } catch (err) {
-      console.log(err);
-    }
-  };
+    return () => {
+      isActive = false;
+    };
+  }, [post?.id]);
 
   const handleLike = async () => {
     try {

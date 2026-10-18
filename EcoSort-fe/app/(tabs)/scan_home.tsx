@@ -34,7 +34,9 @@ interface TrashType {
 }
 
 export default function ScanHomeScreen() {
-  const [selectedCategory, setSelectedCategory] = useState<TrashType | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<TrashType | null>(
+    null,
+  );
   const [isModalVisible, setIsModalVisible] = useState(false);
 
   const handleCategoryPress = (category: TrashType) => {
@@ -56,7 +58,7 @@ export default function ScanHomeScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
         >
-          <HeroBanner />
+          <HeroBanner onStartScan={() => router.push("/camera")} />
           <TrashTypesGrid onCategoryPress={handleCategoryPress} />
           <TipsList />
         </ScrollView>

@@ -5,6 +5,8 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
+  TextInput,
+  Image,
 } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { getWasteCategoriesAPI } from "../../services/waste.service";
@@ -188,6 +190,10 @@ const TrashTypesGrid: React.FC<TrashTypesGridProps> = ({ onCategoryPress }) => {
   const [types, setTypes] = useState<TrashType[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<
+    "all" | "recyclable" | "organic" | "hazardous"
+  >("all");
 
   useEffect(() => {
     const fetchWasteCategories = async () => {
@@ -244,13 +250,90 @@ const TrashTypesGrid: React.FC<TrashTypesGridProps> = ({ onCategoryPress }) => {
     fetchWasteCategories();
   }, []);
 
+  const normalized = (value: string) =>
+    value
+      .normalize("NFD")
+      .replace(/[\\u0300-\\u036f]/g, "")
+      .toLowerCase();
+  const filteredTypes = types.filter((item) => {
+    const matchesSearch =
+      !search.trim() ||
+      normalized(item.title).includes(normalized(search.trim())) ||
+      item.items.some((name) =>
+        normalized(name).includes(normalized(search.trim())),
+      );
+    const key = item.fullData?.name?.toLowerCase() || "";
+    const matchesFilter =
+      filter === "all" ||
+      (filter === "recyclable" &&
+        item.fullData?.items.some((waste) => waste.is_recyclable)) ||
+      (filter === "organic" &&
+        /organic|hữu cơ/i.test(`${key} ${item.title}`)) ||
+      (filter === "hazardous" &&
+        /hazard|nguy hại|gây hại|electronic/i.test(`${key} ${item.title}`));
+    return matchesSearch && matchesFilter;
+  });
+
   return (
     <View style={styles.sectionContainer}>
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Các loại rác hỗ trợ</Text>
-        {/* <TouchableOpacity>
-          <Text style={styles.seeAllText}>XEM TẤT CẢ</Text>
-        </TouchableOpacity> */}
+        <View>
+          <Text style={styles.sectionTitle}>Các loại rác hỗ trợ</Text>
+          <Text style={styles.sectionSubtitle}>
+            Tìm loại rác để xem cách phân loại phù hợp
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.searchBox}>
+        <Ionicons name="search-outline" size={19} color="#789087" />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Tìm loại rác..."
+          placeholderTextColor="#8A9B92"
+          style={styles.searchInput}
+          returnKeyType="search"
+          accessibilityLabel="Tìm theo tên danh mục hoặc tên mục rác"
+        />
+        {search.length > 0 && (
+          <TouchableOpacity
+            onPress={() => setSearch("")}
+            accessibilityLabel="Xóa tìm kiếm"
+          >
+            <Ionicons name="close-circle" size={18} color="#8A9B92" />
+          </TouchableOpacity>
+        )}
+      </View>
+
+      <View style={styles.filterRow}>
+        {(
+          [
+            ["all", "Tất cả"],
+            ["recyclable", "Có thể tái chế"],
+            ["organic", "Hữu cơ"],
+            ["hazardous", "Nguy hại"],
+          ] as const
+        ).map(([key, label]) => (
+          <TouchableOpacity
+            key={key}
+            onPress={() => setFilter(key)}
+            activeOpacity={0.8}
+            style={[
+              styles.filterChip,
+              filter === key && styles.filterChipActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.filterText,
+                filter === key && styles.filterTextActive,
+              ]}
+            >
+              {label}
+            </Text>
+          </TouchableOpacity>
+        ))}
       </View>
 
       {loading ? (
@@ -261,33 +344,83 @@ const TrashTypesGrid: React.FC<TrashTypesGridProps> = ({ onCategoryPress }) => {
         <View style={styles.errorContainer}>
           <Text style={styles.errorText}>{error}</Text>
         </View>
-      ) : types.length > 0 ? (
+      ) : filteredTypes.length > 0 ? (
         <View style={styles.gridContainer}>
-          {types.map((item) => (
-            <TouchableOpacity
-              key={item.id}
-              style={styles.gridCard}
-              onPress={() => onCategoryPress?.(item)}
-              activeOpacity={0.7}
-            >
-              <View style={[styles.iconBox, { backgroundColor: item.bgColor }]}>
-                <item.IconFamily
-                  name={item.icon as any}
-                  size={24}
-                  color={item.iconColor}
-                />
-              </View>
-              <Text style={styles.cardTitle}>{item.title}</Text>
-              {item.categoryDesc && (
-                <Text style={styles.cardDesc}>{item.categoryDesc}</Text>
-              )}
-              {item.desc && <Text style={styles.cardDesc}>{item.desc}</Text>}
-            </TouchableOpacity>
-          ))}
+          {filteredTypes.map((item) => {
+            const cover = item.fullData?.items.find(
+              (waste) => !!waste.image_url,
+            )?.image_url;
+            return (
+              <TouchableOpacity
+                key={item.id}
+                style={styles.gridCard}
+                onPress={() => onCategoryPress?.(item)}
+                activeOpacity={0.85}
+              >
+                <View style={styles.coverWrap}>
+                  {cover ? (
+                    <Image
+                      source={{ uri: cover }}
+                      style={styles.coverImage}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View
+                      style={[
+                        styles.coverPlaceholder,
+                        { backgroundColor: item.bgColor },
+                      ]}
+                    >
+                      <Ionicons
+                        name="image-outline"
+                        size={26}
+                        color={item.iconColor}
+                      />
+                      <Text style={styles.placeholderText}>
+                        Chưa có ảnh minh họa
+                      </Text>
+                    </View>
+                  )}
+                  <View style={styles.recycleMark}>
+                    <MaterialCommunityIcons
+                      name="recycle"
+                      size={17}
+                      color="#13845B"
+                    />
+                  </View>
+                </View>
+                <View style={styles.cardTitleRow}>
+                  <Text style={styles.cardTitle} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                </View>
+                {!!item.categoryDesc && (
+                  <Text style={styles.cardDesc} numberOfLines={1}>
+                    {item.categoryDesc}
+                  </Text>
+                )}
+                <View style={styles.cardFooter}>
+                  <View style={styles.countPill}>
+                    <Text style={styles.cardCount}>
+                      {item.items.length} mục
+                    </Text>
+                  </View>
+                  <View style={styles.arrowCircle}>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={16}
+                      color="#FFFFFF"
+                    />
+                  </View>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
         </View>
       ) : (
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>Không có dữ liệu</Text>
+          <Ionicons name="search-outline" size={28} color="#8A9B92" />
+          <Text style={styles.emptyText}>Không tìm thấy loại rác phù hợp</Text>
         </View>
       )}
     </View>
@@ -295,61 +428,127 @@ const TrashTypesGrid: React.FC<TrashTypesGridProps> = ({ onCategoryPress }) => {
 };
 
 const styles = StyleSheet.create({
-  sectionContainer: {
-    paddingHorizontal: 20,
-    marginBottom: 30,
-  },
+  sectionContainer: { paddingHorizontal: 16, marginBottom: 24 },
   sectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 16,
+    marginBottom: 13,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#1A1A1A",
+    fontSize: 21,
+    fontWeight: "800",
+    color: "#173C2D",
+    letterSpacing: -0.4,
   },
-  seeAllText: {
-    fontSize: 12,
-    fontWeight: "bold",
-    color: "#0A704F",
+  sectionSubtitle: { color: "#788A80", fontSize: 12, marginTop: 4 },
+  searchBox: {
+    minHeight: 46,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 13,
+    borderRadius: 16,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E2ECE6",
+    marginBottom: 10,
   },
+  searchInput: {
+    flex: 1,
+    color: "#173C2D",
+    fontSize: 13,
+    paddingVertical: 9,
+    paddingHorizontal: 9,
+  },
+  filterRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 7,
+    marginBottom: 15,
+  },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 18,
+    backgroundColor: "#F0F4F1",
+  },
+  filterChipActive: { backgroundColor: "#087A55" },
+  filterText: { color: "#64756D", fontSize: 11, fontWeight: "600" },
+  filterTextActive: { color: "#FFFFFF" },
   gridContainer: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
   },
   gridCard: {
-    width: "48%",
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 16,
-    shadowColor: "#000",
-    shadowOpacity: 0.03,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-    minHeight: 140,
+    width: "48.4%",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 21,
+    padding: 9,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: "#E8EFEA",
+    shadowColor: "#174C36",
+    shadowOpacity: 0.035,
+    shadowOffset: { width: 0, height: 3 },
+    shadowRadius: 8,
+    elevation: 1,
   },
-  iconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  coverWrap: {
+    width: "100%",
+    height: 112,
+    borderRadius: 15,
+    overflow: "hidden",
+    marginBottom: 10,
+    backgroundColor: "#F0F5F1",
+  },
+  coverImage: { width: "100%", height: "100%" },
+  coverPlaceholder: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 12,
+    padding: 6,
   },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: "bold",
-    color: "#1A1A1A",
-    marginBottom: 4,
+  placeholderText: {
+    color: "#72847A",
+    fontSize: 9,
+    marginTop: 5,
+    textAlign: "center",
   },
-  cardDesc: {
-    fontSize: 12,
-    color: "#666",
-    lineHeight: 18,
+  recycleMark: {
+    position: "absolute",
+    right: 7,
+    top: 7,
+    width: 29,
+    height: 29,
+    borderRadius: 15,
+    backgroundColor: "rgba(255,255,255,0.94)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cardTitleRow: { flexDirection: "row", alignItems: "center", marginBottom: 3 },
+  cardTitle: { flex: 1, fontSize: 14, fontWeight: "800", color: "#18372B" },
+  cardDesc: { fontSize: 10, color: "#7A8B82", lineHeight: 14, minHeight: 14 },
+  cardFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 9,
+  },
+  countPill: {
+    backgroundColor: "#EFF5F1",
+    borderRadius: 14,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+  },
+  cardCount: { color: "#557568", fontSize: 10, fontWeight: "700" },
+  arrowCircle: {
+    width: 27,
+    height: 27,
+    borderRadius: 14,
+    backgroundColor: "#087A55",
+    alignItems: "center",
+    justifyContent: "center",
   },
   loadingContainer: {
     paddingVertical: 40,
@@ -363,20 +562,16 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFE8E8",
     borderRadius: 12,
   },
-  errorText: {
-    color: "#D32F2F",
-    fontSize: 14,
-    fontWeight: "500",
-  },
+  errorText: { color: "#D32F2F", fontSize: 14, fontWeight: "500" },
   emptyContainer: {
-    paddingVertical: 20,
+    paddingVertical: 28,
     alignItems: "center",
     justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
   },
-  emptyText: {
-    color: "#999",
-    fontSize: 14,
-  },
+  emptyText: { color: "#718078", fontSize: 13 },
 });
 
 export default TrashTypesGrid;
