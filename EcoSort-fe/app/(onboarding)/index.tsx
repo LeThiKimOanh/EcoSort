@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
   nextBtnText: { color: '#FFF', fontSize: 16, fontWeight: 'bold' },
 
   splashOverlay: { 
-    ...StyleSheet.absoluteFillObject, 
+    ...StyleSheet.absoluteFill, 
     backgroundColor: '#2ED17B', 
     justifyContent: 'center', 
     alignItems: 'center', 

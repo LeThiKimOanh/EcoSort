@@ -276,6 +276,12 @@ export default function CollectorNearbyScreen() {
         </View>
         <Pressable
           style={styles.refreshBtn}
+          onPress={() => router.push("/collector_map")}
+        >
+          <Ionicons name="map-outline" size={20} color="#fff" />
+        </Pressable>
+        <Pressable
+          style={styles.refreshBtn}
           onPress={() => fetchNearby()}
           disabled={loadState === "locating" || loadState === "loading"}
         >

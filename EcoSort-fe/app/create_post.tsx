@@ -27,6 +27,8 @@ import CurrentLocationCard from "../components/post/CurrentLocationCard";
 
 import LocationSection from "../components/post/LocationSection";
 
+import LocationMapPicker from "../components/post/LocationMapPicker";
+
 import DateRangeSection from "../components/post/DateRangeSection";
 
 import PickupTimeSection from "../components/post/PickupTimeSection";
@@ -278,6 +280,17 @@ ${place.city || ""}
           address={address}
           setAddress={setAddress}
           onGetCurrentLocation={getCurrentLocation}
+        />
+
+        {/* PICK LOCATION ON MAP */}
+        <LocationMapPicker
+          latitude={latitude}
+          longitude={longitude}
+          onPicked={(lat, lng, pickedAddress) => {
+            setLatitude(lat);
+            setLongitude(lng);
+            if (pickedAddress) setAddress(pickedAddress);
+          }}
         />
 
         {/* DATE RANGE */}

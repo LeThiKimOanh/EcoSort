@@ -671,7 +671,7 @@ const styles = StyleSheet.create({
     resizeMode: "cover",
   },
   imageLoading: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: "rgba(255,255,255,0.75)",

@@ -11,6 +11,7 @@ router.post("/", authRequired, collectionPostController.createPost);
 router.get("/me", authRequired, collectionPostController.getMyPosts);
 
 router.get("/nearby", authRequired, collectionPostController.getNearbyPosts);
+router.get("/map", authRequired, collectionPostController.getMapPosts);
 router.get(
   "/collector/assigned",
   authRequired,
