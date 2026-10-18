@@ -25,10 +25,9 @@ function resolveBaseApi() {
   const backendPort =
     String(window.ECOSORT_BACKEND_PORT || "3000").trim() || "3000";
 
-  if (
-    staticPorts.has(effectivePort) &&
-    (hostname === "localhost" || hostname === "192.168.1.16")
-  ) {
+  // Trang được mở bằng Live Server/Vite (cổng tĩnh) → API nằm ở backend Express cùng host, cổng 3000.
+  // Dùng chính hostname đang mở (localhost, 127.0.0.1 hoặc IP LAN) nên không phụ thuộc IP cố định.
+  if (staticPorts.has(effectivePort)) {
     return `${proto}//${hostname}:${backendPort}/api`;
   }
 

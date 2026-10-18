@@ -29,6 +29,18 @@ export const getCollectionPostById = async (id: string) => {
   return res.data;
 };
 
+/** Bản đồ yêu cầu thu gom — chỉ collector đã duyệt (BE kiểm tra). */
+export const getMapCollectionPosts = async (
+  latitude: number,
+  longitude: number,
+  radiusKm?: number,
+) => {
+  const res = await api.get("/collection-posts/map", {
+    params: { latitude, longitude, ...(radiusKm ? { radiusKm } : {}) },
+  });
+  return res.data;
+};
+
 export const getMyCollectionPosts = async () => {
   const res = await api.get("/collection-posts/me");
 
@@ -61,10 +73,15 @@ export const shareCollectionPost = async (id: string) => {
 export const getNearbyCollectionPosts = async (
   latitude: number,
   longitude: number,
+  radiusKm?: number,
 ) => {
-  const res = await api.get(
-    `/collection-posts/nearby?latitude=${latitude}&longitude=${longitude}`,
-  );
+  const res = await api.get("/collection-posts/nearby", {
+    params: {
+      latitude,
+      longitude,
+      ...(radiusKm ? { radiusKm } : {}),
+    },
+  });
 
   return res.data;
 };

@@ -423,6 +423,69 @@ async function getCurrentUser(userId) {
   return user;
 }
 
+/**
+ * Dữ liệu cho bản đồ "Khám phá" của người thu gom.
+ * - Chỉ collector đã được duyệt mới gọi được.
+ * - Chỉ trả các trường cần hiển thị (không có số điện thoại / email người đăng).
+ */
+exports.getMapPosts = async (req, res) => {
+  try {
+    const latitude = Number(req.query.latitude);
+    const longitude = Number(req.query.longitude);
+
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      return res.status(400).json({
+        message: "Thiếu hoặc sai tọa độ latitude/longitude",
+      });
+    }
+
+    let collector;
+    try {
+      collector = await getCurrentUser(req.user.id);
+    } catch (err) {
+      return res.status(400).json({ message: err.message });
+    }
+    if ((collector.collector_status || "none") !== APPROVED_COLLECTOR) {
+      return res.status(403).json({
+        message: "Chỉ người thu gom đã được duyệt mới xem được bản đồ yêu cầu",
+      });
+    }
+
+    const maxRadiusKm = Number(req.query.radiusKm) || 10;
+
+    const posts = await collectionPostModel.getNearbyPosts(
+      latitude,
+      longitude,
+      { excludeUserId: req.user.id, maxRadiusKm, limit: 50 },
+    );
+
+    const data = posts.map((p) => ({
+      id: p.id,
+      title: p.title,
+      description: p.description,
+      waste_type: p.waste_type,
+      quantity_value: p.quantity_value,
+      quantity_unit: p.quantity_unit,
+      image_url: p.image_url,
+      images: p.images,
+      address: p.address,
+      latitude: p.latitude,
+      longitude: p.longitude,
+      pickup_date: p.pickup_date,
+      pickup_time_from: p.pickup_time_from,
+      pickup_time_to: p.pickup_time_to,
+      created_at: p.created_at,
+      full_name: p.full_name,
+      distance: p.distance,
+    }));
+
+    res.json({ success: true, data });
+  } catch (err) {
+    console.error("GET MAP POSTS ERROR:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
 exports.createOffer = async (req, res) => {
   const collectorId = req.user.id;
   const postId = req.params.id;

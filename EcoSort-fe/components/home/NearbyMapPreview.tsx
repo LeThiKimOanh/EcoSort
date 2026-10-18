@@ -1,10 +1,48 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { Alert, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+
+import { useProfileContext } from "@/contexts/profile-context";
 import styles from "@/styles/home.styles";
 
-/** Decorative map placeholder, intentionally contains no invented map pins or coordinates. */
+/**
+ * Ô "Khám phá trên bản đồ" ở Home.
+ * - Người thu gom đã duyệt: mở bản đồ các yêu cầu thu gom quanh mình.
+ * - Người dùng khác: hiện hướng dẫn (đăng bài hoặc đăng ký thu gom).
+ * Không vẽ ghim giả; ghim thật nằm ở màn `collector_map`.
+ */
 export default function NearbyMapPreview() {
+  const router = useRouter();
+  const { profile } = useProfileContext();
+
+  const isCollector = profile.role === "collector";
+  const isApproved = isCollector && profile.collectorStatus === "approved";
+
+  const handlePress = () => {
+    if (isApproved) {
+      router.push("/collector_map");
+      return;
+    }
+
+    if (profile.collectorStatus === "pending") {
+      Alert.alert(
+        "Hồ sơ đang chờ duyệt",
+        "Bản đồ yêu cầu sẽ mở khi admin duyệt tài khoản thu gom của bạn.",
+      );
+      return;
+    }
+
+    Alert.alert(
+      "Bản đồ dành cho người thu gom",
+      "Người thu gom đã được duyệt xem được vị trí các yêu cầu bán phế liệu quanh mình. Bạn có thể đăng bài thu gom và chọn vị trí lấy hàng trên bản đồ.",
+      [
+        { text: "Để sau", style: "cancel" },
+        { text: "Đăng bài thu gom", onPress: () => router.push("/create_post") },
+      ],
+    );
+  };
+
   return (
     <View style={styles.sectionContainer}>
       <View style={styles.sectionHeadingRow}>
@@ -14,7 +52,15 @@ export default function NearbyMapPreview() {
         </View>
         <Ionicons name="map-outline" size={24} color="#71956D" />
       </View>
-      <View style={styles.mapPlaceholder}>
+      <Pressable
+        onPress={handlePress}
+        style={({ pressed }) => [
+          styles.mapPlaceholder,
+          pressed && { opacity: 0.9 },
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel="Mở bản đồ khám phá"
+      >
         <View style={[styles.mapRoad, styles.mapRoadOne]} />
         <View style={[styles.mapRoad, styles.mapRoadTwo]} />
         <View style={[styles.mapRoad, styles.mapRoadThree]} />
@@ -27,12 +73,16 @@ export default function NearbyMapPreview() {
         </View>
         <View style={styles.mapOverlay}>
           <Ionicons name="map-outline" size={18} color="#426B4C" />
-          <Text style={styles.mapOverlayTitle}>Bản đồ đang chờ dữ liệu</Text>
+          <Text style={styles.mapOverlayTitle}>
+            {isApproved ? "Xem yêu cầu thu gom quanh bạn" : "Khám phá bản đồ"}
+          </Text>
           <Text style={styles.mapOverlayDescription}>
-            Chưa có danh sách điểm thu gom để hiển thị ghim.
+            {isApproved
+              ? "Chạm để mở bản đồ và xem các điểm cần thu gom."
+              : "Chạm để xem hướng dẫn sử dụng bản đồ."}
           </Text>
         </View>
-      </View>
+      </Pressable>
     </View>
   );
 }

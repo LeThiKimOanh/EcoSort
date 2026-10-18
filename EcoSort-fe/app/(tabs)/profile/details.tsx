@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   avatarLoading: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(0,0,0,0.35)",
     borderRadius: 44,
     alignItems: "center",
