@@ -18,6 +18,10 @@ const adminRoutes = require("./src/routes/admin.routes");
 const adminAuthRoutes = require("./src/routes/admin_auth.routes");
 const homeRoutes = require("./src/routes/home.routes");
 const adminCollectionPostRoutes = require("./src/routes/adminCollectionPost.routes");
+const {
+  publicRouter: collectionPointRoutes,
+  adminRouter: adminCollectionPointRoutes,
+} = require("./src/routes/collectionPoint.routes");
 
 const app = express();
 
@@ -55,5 +59,7 @@ app.use("/api/admin-auth", adminAuthRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/home", homeRoutes);
 app.use("/api/admin/collection-posts", adminCollectionPostRoutes);
+app.use("/api/collection-points", collectionPointRoutes);
+app.use("/api/admin/collection-points", adminCollectionPointRoutes);
 
 module.exports = app;

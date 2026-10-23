@@ -32,6 +32,8 @@ export type CollectorMapViewProps = {
   onSelect: (id: string | null) => void;
   /** Tăng giá trị này để yêu cầu bản đồ căn lại khung nhìn. */
   fitSignal: number;
+  /** Kiểu nền bản đồ: thường hoặc vệ tinh (kèm nhãn đường/địa danh). */
+  mapType?: "standard" | "hybrid";
 };
 
 /** Chuyển tọa độ của bài đăng thành số hợp lệ, hoặc null nếu thiếu/sai. */
