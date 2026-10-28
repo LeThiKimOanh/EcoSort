@@ -21,9 +21,7 @@ exports.getHistory = async (req, res) => {
         matchPercentage: Math.round(confidence * 100),
         itemName: row.item_name,
         category: row.category_name,
-        type: row.is_recyclable
-          ? "CÓ THỂ TÁI CHẾ"
-          : "KHÔNG THỂ TÁI CHẾ",
+        type: row.is_recyclable ? "CÓ THỂ TÁI CHẾ" : "KHÔNG THỂ TÁI CHẾ",
         action: row.disposal_instruction || "",
         co2Saved: row.co2_saved || "Chưa cập nhật",
         waterSaved: row.water_saved || "Chưa cập nhật",
@@ -85,7 +83,10 @@ exports.scan = async (req, res) => {
     console.log("Mapped label:", mappedLabel);
 
     const itemResult = await pool.query(
-      `SELECT * FROM waste_items WHERE ai_label = $1 LIMIT 1`,
+      `SELECT wi.*, sm.id AS scrap_material_id, sm.min_price, sm.max_price, sm.unit AS price_unit
+       FROM waste_items wi
+       LEFT JOIN scrap_materials sm ON sm.waste_item_id = wi.id AND sm.is_active = TRUE
+       WHERE wi.ai_label = $1 LIMIT 1`,
       [mappedLabel],
     );
 
@@ -127,6 +128,9 @@ exports.scan = async (req, res) => {
         co2Saved: item.co2_saved || "Chưa cập nhật",
         waterSaved: item.water_saved || "Chưa cập nhật",
         decomposeTime: item.decompose_time || "Chưa cập nhật",
+        minPrice: item.min_price ?? null,
+        maxPrice: item.max_price ?? null,
+        priceUnit: item.price_unit || null,
       },
     });
   } catch (err) {

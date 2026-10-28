@@ -17,10 +17,12 @@ import {
   MessageCircle,
   Share2,
   MapPin,
-  Clock3,
   Package,
   Truck,
   Send,
+  ChevronLeft,
+  CalendarDays,
+  BadgeCheck,
 } from "lucide-react-native";
 
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -35,6 +37,10 @@ import {
   getCollectionPostComments,
   shareCollectionPost,
 } from "../services/collection_post.service";
+import {
+  getScrapMaterialPrices,
+  ScrapMaterialPrice,
+} from "../services/scrap_material.service";
 
 export default function CollectionPostDetailScreen() {
   const router = useRouter();
@@ -57,6 +63,11 @@ export default function CollectionPostDetailScreen() {
   const [commentsCount, setCommentsCount] = useState(post?.comments_count || 0);
 
   const [sharesCount, setSharesCount] = useState(post?.shares_count || 0);
+  const [priceMaterial, setPriceMaterial] =
+    useState<ScrapMaterialPrice | null>(null);
+  const [priceLoading, setPriceLoading] = useState(true);
+  const [priceLoadError, setPriceLoadError] = useState(false);
+
   useEffect(() => {
     if (!post?.id) return;
 
@@ -71,6 +82,81 @@ export default function CollectionPostDetailScreen() {
       isActive = false;
     };
   }, [post?.id]);
+
+  useEffect(() => {
+    if (!post) return;
+
+    let isActive = true;
+    getScrapMaterialPrices()
+      .then((prices) => {
+        if (!isActive) return;
+
+        const normalize = (value: unknown) =>
+          String(value || "")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLocaleLowerCase("vi");
+        const wasteType = normalize(post.waste_type);
+        const title = normalize(post.title);
+        const exactMatch = prices.find((item) => {
+          const materialName = normalize(item.name);
+          return materialName === wasteType || materialName === title;
+        });
+        const relatedMatch = prices.find((item) => {
+          const materialName = normalize(item.name);
+          return materialName.length > 1 && title.includes(materialName);
+        });
+        const categoryByType: Record<string, string> = {
+          plastic: "nhua",
+          paper: "giay",
+          metal: "kim loai",
+          glass: "thuy tinh",
+          organic: "huu co",
+          electronic: "dien tu",
+          general: "khac",
+        };
+        const categoryName = categoryByType[wasteType] || wasteType;
+        const categoryPrices = prices.filter(
+          (item) => normalize(item.category_name) === categoryName,
+        );
+
+        if (exactMatch || relatedMatch) {
+          setPriceMaterial(exactMatch || relatedMatch || null);
+        } else if (categoryPrices.length > 0) {
+          const unitPrices = categoryPrices.filter(
+            (item) => item.unit === categoryPrices[0].unit,
+          );
+          const minPrices = unitPrices
+            .filter((item) => item.min_price != null && item.min_price !== "")
+            .map((item) => Number(item.min_price))
+            .filter(Number.isFinite);
+          const maxPrices = unitPrices
+            .filter((item) => item.max_price != null && item.max_price !== "")
+            .map((item) => Number(item.max_price))
+            .filter(Number.isFinite);
+          setPriceMaterial({
+            ...categoryPrices[0],
+            name: categoryPrices[0].category_name || categoryPrices[0].name,
+            min_price: minPrices.length ? Math.min(...minPrices) : null,
+            max_price: maxPrices.length ? Math.max(...maxPrices) : null,
+          });
+        } else {
+          setPriceMaterial(null);
+        }
+        setPriceLoading(false);
+      })
+      .catch((error) => {
+        console.error("LOAD POST MATERIAL PRICE ERROR:", error);
+        if (isActive) {
+          setPriceLoadError(true);
+          setPriceLoading(false);
+        }
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [post]);
 
   const handleLike = async () => {
     try {
@@ -154,6 +240,51 @@ export default function CollectionPostDetailScreen() {
       : post?.image_url
         ? [post.image_url]
         : [];
+  const formatPrice = (value: number | string | null) => {
+    if (value == null || value === "") return null;
+    const numericValue = Number(value);
+    return Number.isFinite(numericValue)
+      ? numericValue.toLocaleString("vi-VN")
+      : null;
+  };
+  const formatDate = (value: string) => {
+    const [year, month, day] = value.slice(0, 10).split("-");
+    return year && month && day ? `${day}/${month}/${year}` : value;
+  };
+  const priceLabel = priceMaterial
+    ? [
+          formatPrice(priceMaterial.min_price),
+          formatPrice(priceMaterial.max_price),
+        ]
+          .filter(Boolean)
+          .join(" - ")
+    : "";
+  const postDescription = [post?.caption, post?.description]
+    .filter((value, index, values) => Boolean(value) && values.indexOf(value) === index)
+    .join("\n\n");
+  const wasteTypeLabel: Record<string, string> = {
+    plastic: "Nhựa",
+    paper: "Giấy",
+    metal: "Kim loại",
+    glass: "Thủy tinh",
+    organic: "Hữu cơ",
+    electronic: "Điện tử",
+    general: "Khác",
+  };
+  const displayWasteType =
+    wasteTypeLabel[String(post?.waste_type || "").toLowerCase()] ||
+    post?.waste_type;
+  const secondsAgo = Number(post?.seconds_ago);
+  const postTime =
+    Number.isFinite(secondsAgo) && post?.seconds_ago != null
+        ? secondsAgo < 60
+          ? "Vừa đăng"
+          : secondsAgo < 3600
+            ? `${Math.floor(secondsAgo / 60)} phút trước`
+            : secondsAgo < 86400
+              ? `${Math.floor(secondsAgo / 3600)} giờ trước`
+              : `${Math.floor(secondsAgo / 86400)} ngày trước`
+        : "Bài đăng thu gom";
 
   if (!post) {
     return (
@@ -165,130 +296,175 @@ export default function CollectionPostDetailScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => router.back()}
+          accessibilityLabel="Quay lại"
+        >
+          <ChevronLeft size={24} color={COLORS.textDark} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Chi tiết bài đăng</Text>
+        <View style={styles.headerSpacer} />
+      </View>
+
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           paddingBottom: 140,
         }}
       >
-        {/* USER */}
-        <View style={styles.userRow}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{post.full_name?.[0] || "U"}</Text>
-          </View>
-
-          <View>
-            <Text style={styles.userName}>{post.full_name}</Text>
-
-            <Text style={styles.postTime}>♻️ Đăng bài thu gom</Text>
-          </View>
-        </View>
-
-        {/* CAPTION */}
-        {!!post.caption && <Text style={styles.caption}>{post.caption}</Text>}
-
         {/* IMAGES */}
         <View style={styles.galleryContainer}>
-          {/* MAIN IMAGE */}
-          <ScrollView
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            decelerationRate="fast"
-          >
-            {imageList.map((image: string, index: number) => (
-              <View
-                key={index}
-                style={{
-                  width,
-                  alignItems: "center",
-                }}
+          {imageList.length > 0 ? (
+            <>
+              <ScrollView
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                decelerationRate="fast"
               >
-                <View>
-                  <Image
-                    source={{
-                      uri: image,
-                    }}
-                    style={[
-                      styles.image,
-                      {
-                        width: width - 32,
-                      },
-                    ]}
-                  />
-
-                  {/* IMAGE COUNT */}
-                  {index === 0 && imageList.length > 1 && (
-                    <View style={styles.imageBadge}>
-                      <Text style={styles.imageBadgeText}>
-                        +{imageList.length - 1}
-                      </Text>
+                {imageList.map((image: string, index: number) => (
+                  <View
+                    key={`${image}-${index}`}
+                    style={{ width, alignItems: "center" }}
+                  >
+                    <View>
+                      <Image
+                        source={{ uri: image }}
+                        style={[styles.image, { width: width - 32 }]}
+                      />
+                      {index === 0 && imageList.length > 1 && (
+                        <View style={styles.imageBadge}>
+                          <Text style={styles.imageBadgeText}>
+                            1/{imageList.length}
+                          </Text>
+                        </View>
+                      )}
                     </View>
-                  )}
-                </View>
-              </View>
-            ))}
-          </ScrollView>
+                  </View>
+                ))}
+              </ScrollView>
 
-          {/* THUMBNAILS */}
-          {imageList.length > 1 && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.thumbnailRow}
-            >
-              {imageList.map((image: string, index: number) => (
-                <Image
-                  key={index}
-                  source={{
-                    uri: image,
-                  }}
-                  style={styles.thumbnail}
-                />
-              ))}
-            </ScrollView>
-          )}
-
-          {/* HINT */}
-          {imageList.length > 1 && (
-            <Text style={styles.swipeHint}>← Vuốt để xem thêm ảnh →</Text>
+              {imageList.length > 1 && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.thumbnailRow}
+                >
+                  {imageList.map((image: string, index: number) => (
+                    <Image
+                      key={`${image}-thumbnail-${index}`}
+                      source={{ uri: image }}
+                      style={styles.thumbnail}
+                    />
+                  ))}
+                </ScrollView>
+              )}
+            </>
+          ) : (
+            <View style={[styles.image, styles.emptyImage]}>
+              <Package size={36} color={COLORS.textMuted} />
+              <Text style={styles.emptyImageText}>Chưa có hình ảnh</Text>
+            </View>
           )}
         </View>
 
-        {/* INFO */}
         <View style={styles.infoCard}>
-          <Text style={styles.title}>{post.title}</Text>
-
-          <View style={styles.metaRow}>
-            <Package size={18} color={COLORS.primary} />
-
-            <Text style={styles.metaText}>{post.waste_type}</Text>
+          <View style={styles.authorRow}>
+            {post.avatar_url ? (
+              <Image
+                source={{ uri: post.avatar_url }}
+                style={styles.authorAvatar}
+              />
+            ) : (
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>
+                  {post.full_name?.[0] || "U"}
+                </Text>
+              </View>
+            )}
+            <View style={styles.authorDetails}>
+              <Text style={styles.userName}>{post.full_name || "Người dùng"}</Text>
+              <Text style={styles.postTime}>{postTime}</Text>
+            </View>
           </View>
 
-          <View style={styles.metaRow}>
-            <MapPin size={18} color={COLORS.textMuted} />
-
-            <Text style={styles.metaText}>{post.address}</Text>
-          </View>
-
-          {!!post.start_date && (
-            <View style={styles.metaRow}>
-              <Clock3 size={18} color={COLORS.textMuted} />
-
-              <Text style={styles.metaText}>
-                {post.start_date} → {post.end_date}
+          <View style={styles.titleRow}>
+            <View style={styles.titleGroup}>
+              <Text style={styles.title}>{post.title || displayWasteType}</Text>
+              {!!displayWasteType &&
+                post.title &&
+                post.title !== displayWasteType && (
+                <Text style={styles.subtitle}>{displayWasteType}</Text>
+              )}
+            </View>
+            <View style={styles.statusBadge}>
+              <BadgeCheck size={15} color="#16845B" />
+              <Text style={styles.statusText}>
+                {post.status === "COMPLETED" ? "Đã hoàn tất" : "Thu gom"}
               </Text>
+            </View>
+          </View>
+
+          <View style={styles.priceBlock}>
+            <Text style={styles.priceTitle}>Giá tham khảo</Text>
+            {priceMaterial && priceLabel ? (
+              <Text style={styles.priceValue}>
+                {priceLabel} VND/{priceMaterial.unit}
+              </Text>
+            ) : (
+              <Text style={styles.priceUnavailable}>
+                {priceLoading
+                  ? "Đang tải giá tham khảo..."
+                  : priceLoadError
+                  ? "Không tải được giá tham khảo"
+                  : "Chưa có giá cho vật liệu này"}
+              </Text>
+            )}
+          </View>
+
+          {!!post.quantity_value && (
+            <View style={styles.detailRow}>
+              <Package size={19} color={COLORS.textMuted} />
+              <View style={styles.detailTextGroup}>
+                <Text style={styles.detailLabel}>Số lượng</Text>
+                <Text style={styles.metaText}>
+                  {post.quantity_value} {post.quantity_unit || ""}
+                </Text>
+              </View>
             </View>
           )}
 
-          {!!post.quantity_value && (
-            <View style={styles.metaRow}>
-              <Truck size={18} color={COLORS.textMuted} />
+          {!!post.address && (
+            <View style={styles.detailRow}>
+              <MapPin size={19} color={COLORS.textMuted} />
+              <View style={styles.detailTextGroup}>
+                <Text style={styles.detailLabel}>Địa điểm</Text>
+                <Text style={styles.metaText}>{post.address}</Text>
+              </View>
+            </View>
+          )}
 
-              <Text style={styles.metaText}>
-                {post.quantity_value}
-                {post.quantity_unit}
-              </Text>
+          {!!(post.start_date || post.end_date) && (
+            <View style={styles.detailRow}>
+              <CalendarDays size={19} color={COLORS.textMuted} />
+              <View style={styles.detailTextGroup}>
+                <Text style={styles.detailLabel}>Thời gian thu gom</Text>
+                <Text style={styles.metaText}>
+                  {post.start_date
+                    ? formatDate(post.start_date)
+                    : "Chưa xác định"}
+                  {post.end_date ? ` → ${formatDate(post.end_date)}` : ""}
+                </Text>
+              </View>
+            </View>
+          )}
+
+          {!!postDescription && (
+            <View style={styles.descriptionBlock}>
+              <Text style={styles.detailLabel}>Mô tả</Text>
+              <Text style={styles.description}>{postDescription}</Text>
             </View>
           )}
         </View>
@@ -395,67 +571,204 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.background,
   },
 
-  userRow: {
+  header: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 20,
+    height: 54,
+    paddingHorizontal: 16,
+    backgroundColor: "#FFF",
+  },
+
+  backButton: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  headerTitle: {
+    flex: 1,
+    textAlign: "center",
+    color: COLORS.textDark,
+    fontSize: 16,
+    fontWeight: "800",
+  },
+
+  headerSpacer: {
+    width: 40,
   },
 
   avatar: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: COLORS.primary,
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 14,
+  },
+
+  authorAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
   },
 
   avatarText: {
     color: "#FFF",
     fontWeight: "800",
-    fontSize: 18,
+    fontSize: 16,
+  },
+
+  authorRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 20,
+  },
+
+  authorDetails: {
+    flex: 1,
+    marginLeft: 12,
   },
 
   userName: {
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: "700",
     color: COLORS.textDark,
   },
 
   postTime: {
     color: COLORS.textMuted,
-    marginTop: 4,
-  },
-
-  caption: {
-    paddingHorizontal: 20,
-    fontSize: 16,
-    lineHeight: 26,
-    color: COLORS.textDark,
-    marginBottom: 18,
+    marginTop: 3,
+    fontSize: 12,
   },
 
   image: {
-    height: 340,
-
+    height: 300,
     borderRadius: 22,
-
     resizeMode: "cover",
+  },
+
+  emptyImage: {
+    width: "90%",
+    backgroundColor: "#E8EEE8",
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "center",
+    gap: 10,
+  },
+
+  emptyImageText: {
+    color: COLORS.textMuted,
+    fontSize: 13,
   },
 
   infoCard: {
     backgroundColor: "#FFF",
-    margin: 20,
+    marginHorizontal: 16,
+    marginBottom: 18,
     borderRadius: 24,
-    padding: 20,
+    padding: 18,
+  },
+
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 10,
+    marginBottom: 14,
+  },
+
+  titleGroup: {
+    flex: 1,
+  },
+
+  subtitle: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: COLORS.textMuted,
+    marginTop: 3,
   },
 
   title: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: "800",
     color: COLORS.textDark,
-    marginBottom: 18,
+  },
+
+  statusBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#E6F5ED",
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+
+  statusText: {
+    color: "#16845B",
+    fontSize: 10,
+    fontWeight: "700",
+  },
+
+  priceBlock: {
+    borderRadius: 16,
+    backgroundColor: "#F0F7F2",
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 17,
+  },
+
+  priceTitle: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    fontWeight: "600",
+  },
+
+  priceValue: {
+    color: COLORS.primary,
+    fontSize: 18,
+    lineHeight: 25,
+    fontWeight: "800",
+    marginTop: 3,
+  },
+
+  priceUnavailable: {
+    color: COLORS.textMuted,
+    fontSize: 13,
+    fontWeight: "600",
+    marginTop: 4,
+  },
+
+  detailRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 11,
+    marginBottom: 15,
+  },
+
+  detailTextGroup: {
+    flex: 1,
+  },
+
+  detailLabel: {
+    color: COLORS.textDark,
+    fontWeight: "700",
+    fontSize: 13,
+    marginBottom: 2,
+  },
+
+  descriptionBlock: {
+    borderTopWidth: 1,
+    borderTopColor: "#EEF0EC",
+    paddingTop: 14,
+    marginTop: 1,
+  },
+
+  description: {
+    color: COLORS.textMuted,
+    lineHeight: 20,
+    marginTop: 4,
   },
 
   metaRow: {
@@ -604,7 +917,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   galleryContainer: {
-    marginBottom: 18,
+    marginBottom: 12,
   },
 
   imageBadge: {
@@ -649,13 +962,4 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
 
-  swipeHint: {
-    textAlign: "center",
-
-    marginTop: 14,
-
-    color: COLORS.textMuted,
-
-    fontSize: 13,
-  },
 });

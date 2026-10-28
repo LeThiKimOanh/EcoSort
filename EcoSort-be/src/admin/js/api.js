@@ -24,9 +24,9 @@ function resolveBaseApi() {
 
   const backendPort =
     String(window.ECOSORT_BACKEND_PORT || "3000").trim() || "3000";
-
   // Trang được mở bằng Live Server/Vite (cổng tĩnh) → API nằm ở backend Express cùng host, cổng 3000.
   // Dùng chính hostname đang mở (localhost, 127.0.0.1 hoặc IP LAN) nên không phụ thuộc IP cố định.
+
   if (staticPorts.has(effectivePort)) {
     return `${proto}//${hostname}:${backendPort}/api`;
   }
@@ -38,6 +38,8 @@ const BASE_API = resolveBaseApi();
 
 const ADMIN_JWT_STORAGE = "ecosort_admin_jwt";
 const ADMIN_EMAIL_STORAGE = "ecosort_admin_email";
+const ADMIN_PROFILE_STORAGE = "ecosort_admin_profile";
+let adminMeRequest = null;
 
 function getStoredAdminJwt() {
   try {
@@ -50,12 +52,38 @@ function getStoredAdminJwt() {
 function setStoredAdminJwt(token, emailHint) {
   try {
     if (token && String(token).trim()) {
-      sessionStorage.setItem(ADMIN_JWT_STORAGE, String(token).trim());
+      const nextToken = String(token).trim();
+      if (sessionStorage.getItem(ADMIN_JWT_STORAGE) !== nextToken) {
+        sessionStorage.removeItem(ADMIN_PROFILE_STORAGE);
+        adminMeRequest = null;
+      }
+      sessionStorage.setItem(ADMIN_JWT_STORAGE, nextToken);
       if (emailHint)
         sessionStorage.setItem(ADMIN_EMAIL_STORAGE, String(emailHint));
     } else {
       sessionStorage.removeItem(ADMIN_JWT_STORAGE);
       sessionStorage.removeItem(ADMIN_EMAIL_STORAGE);
+      sessionStorage.removeItem(ADMIN_PROFILE_STORAGE);
+      adminMeRequest = null;
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+function getStoredAdminProfile() {
+  try {
+    const profile = sessionStorage.getItem(ADMIN_PROFILE_STORAGE);
+    return profile ? JSON.parse(profile) : null;
+  } catch {
+    return null;
+  }
+}
+
+function setStoredAdminProfile(profile) {
+  try {
+    if (profile && typeof profile === "object") {
+      sessionStorage.setItem(ADMIN_PROFILE_STORAGE, JSON.stringify(profile));
     }
   } catch {
     /* ignore */
@@ -64,6 +92,18 @@ function setStoredAdminJwt(token, emailHint) {
 
 function clearStoredAdminSession() {
   setStoredAdminJwt("");
+}
+
+function getAdminMe() {
+  if (!adminMeRequest) {
+    const pendingRequest = adminAuthRequest("/me");
+    adminMeRequest = pendingRequest;
+    const clearPendingRequest = () => {
+      if (adminMeRequest === pendingRequest) adminMeRequest = null;
+    };
+    pendingRequest.then(clearPendingRequest, clearPendingRequest);
+  }
+  return adminMeRequest;
 }
 
 async function request(url, options = {}) {
@@ -148,6 +188,12 @@ const API = {
     GET_ALL: () => request(`${BASE_API}/waste/categories`),
     GET_CATEGORIES: () => request(`${BASE_API}/waste/categories`),
     GET_ITEMS: () => request(`${BASE_API}/waste/categories`),
+    GET_PRICES: () => request(`${BASE_API}/waste/prices`),
+    UPDATE_PRICE: (id, data) =>
+      adminRequest(`/waste-items/${id}/price`, {
+        method: "PUT",
+        body: JSON.stringify(data),
+      }),
 
     CREATE_ITEM: (data) =>
       request(`${BASE_API}/waste/items`, {
@@ -225,7 +271,7 @@ const API = {
       return data;
     },
 
-    ME: () => adminAuthRequest("/me"),
+    ME: getAdminMe,
     PATCH_ME: (body) =>
       adminAuthRequest("/me", { method: "PATCH", body: JSON.stringify(body) }),
     AVATAR: (formData) =>
@@ -283,10 +329,26 @@ const API = {
         method: "DELETE",
       }),
   },
+  SCRAP_MATERIALS: {
+    CATEGORIES: () => adminRequest("/scrap-materials/categories"),
+    LIST: (scope = "all") =>
+      adminRequest(`/scrap-materials?scope=${encodeURIComponent(scope)}`),
+    CREATE: (formData) =>
+      adminRequest("/scrap-materials", { method: "POST", body: formData }),
+    UPDATE: (id, formData) =>
+      adminRequest(`/scrap-materials/${id}`, {
+        method: "PUT",
+        body: formData,
+      }),
+    DELETE: (id) =>
+      adminRequest(`/scrap-materials/${id}`, { method: "DELETE" }),
+  },
 };
 
 window.ecosortAdminLogout = clearStoredAdminSession;
 window.ecosortAdminGetJwt = () => Boolean(getStoredAdminJwt());
+window.ecosortAdminGetProfile = getStoredAdminProfile;
+window.ecosortAdminSetProfile = setStoredAdminProfile;
 window.ecosortAdminSaveSession = (token, email) =>
   setStoredAdminJwt(token, email);
 window.ecosortAdminSetEmailHint = (email) => {

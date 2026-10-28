@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quản lý phế liệu | EcoSort Admin</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <link rel="stylesheet" href="../css/style.css" />
+    <link rel="stylesheet" href="../css/scrap-management.css" />
+  </head>
+  <body>
+    <div class="app-container">
+      <div class="dashboard-wrapper">
+        <div id="navbarContainer"></div>
+        <main class="main-content scrap-main">
+          <div id="topbarContainer"></div>
+          <section class="scrap-hero">
+            <div class="scrap-hero-copy">
+              <span class="eyebrow"
+                ><i class="fa-solid fa-leaf"></i> ECOSORT MATERIAL HUB</span
+              >
+              <h1 id="pageTitle">Quản lý vật liệu nhận diện AI</h1>
+              <p id="pageDescription">
+                Quản lý những vật liệu ứng dụng đang hỗ trợ nhận diện qua AI,
+                bao gồm thông tin vật liệu và giá tham khảo.
+              </p>
+            </div>
+            <div class="hero-illustration" aria-hidden="true">
+              <i class="fa-solid fa-recycle"></i
+              ><span class="hero-leaf leaf-one"></span
+              ><span class="hero-leaf leaf-two"></span
+              ><span class="hero-orbit"></span>
+            </div>
+          </section>
+
+          <nav class="scrap-tabs" aria-label="Loại quản lý">
+            <button type="button" class="scrap-tab active" data-scope="ai">
+              <i class="fa-solid fa-camera"></i> Vật liệu nhận diện AI
+              <span id="aiCount" class="tab-count">0</span>
+            </button>
+            <button type="button" class="scrap-tab" data-scope="all">
+              <i class="fa-solid fa-layer-group"></i> Danh mục phế liệu (Tất cả)
+              <span id="allCount" class="tab-count">0</span>
+            </button>
+          </nav>
+
+          <section class="scrap-content-card">
+            <div class="scrap-toolbar">
+              <label class="scrap-search"
+                ><i class="fa-solid fa-magnifying-glass"></i
+                ><input
+                  id="materialSearch"
+                  type="search"
+                  placeholder="Tìm theo tên vật liệu, nhãn AI..."
+              /></label>
+              <select id="categoryFilter" aria-label="Lọc danh mục">
+                <option value="">Tất cả danh mục</option>
+              </select>
+              <select id="statusFilter" aria-label="Lọc trạng thái">
+                <option value="">Tất cả trạng thái</option>
+                <option value="true">Đang hoạt động</option>
+                <option value="false">Đã tạm ngưng</option>
+              </select>
+              <select
+                id="sourceFilter"
+                aria-label="Lọc nguồn"
+                class="all-only-control"
+                hidden
+              >
+                <option value="">Tất cả nguồn</option>
+                <option value="ai">Có hỗ trợ AI</option>
+                <option value="manual">Chưa hỗ trợ AI</option>
+              </select>
+              <button
+                id="refreshMaterials"
+                class="icon-btn"
+                type="button"
+                title="Tải lại"
+              >
+                <i class="fa-solid fa-rotate"></i>
+              </button>
+              <button
+                id="addMaterialBtn"
+                class="btn-primary scrap-add-btn"
+                type="button"
+              >
+                <i class="fa-solid fa-plus"></i><span>Thêm vật liệu</span>
+              </button>
+            </div>
+            <div class="scrap-table-wrap">
+              <table class="scrap-table">
+                <thead>
+                  <tr id="materialTableHead"></tr>
+                </thead>
+                <tbody id="materialTableBody">
+                  <tr>
+                    <td class="empty-state" colspan="9">Đang tải dữ liệu...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <footer class="table-footer">
+              <span id="tableSummary">Đang tải dữ liệu...</span
+              ><span
+                ><i class="fa-solid fa-circle-info"></i> Giá tham khảo do Admin
+                cập nhật; giá giao dịch thực tế có thể thay đổi.</span
+              >
+            </footer>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <div id="materialDrawerBackdrop" class="drawer-backdrop"></div>
+    <aside
+      id="materialDrawer"
+      class="material-drawer"
+      aria-hidden="true"
+      aria-labelledby="drawerTitle"
+    >
+      <div class="drawer-header">
+        <div>
+          <span class="eyebrow">ECOSORT MATERIAL HUB</span>
+          <h2 id="drawerTitle">Thêm vật liệu nhận diện AI</h2>
+        </div>
+        <button
+          id="closeDrawerBtn"
+          class="icon-btn"
+          type="button"
+          aria-label="Đóng"
+        >
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p id="drawerDescription" class="drawer-description">
+        Nhập thông tin vật liệu và giá tham khảo.
+      </p>
+      <form id="materialForm" class="material-form">
+        <div class="form-field">
+          <label for="materialName">Tên vật liệu <b>*</b></label
+          ><input
+            id="materialName"
+            name="name"
+            required
+            maxlength="150"
+            placeholder="Ví dụ: Nhựa PET"
+          />
+        </div>
+        <div class="form-field">
+          <label for="materialCategory">Danh mục</label
+          ><select id="materialCategory" name="category_id">
+            <option value="">Chọn danh mục</option>
+          </select>
+        </div>
+        <div class="form-field" id="aiLabelField">
+          <label for="materialAiLabel">Nhãn AI <b>*</b></label
+          ><input
+            id="materialAiLabel"
+            name="ai_label"
+            maxlength="100"
+            placeholder="Ví dụ: plastic"
+          /><small>Nhãn phải tương ứng với nhãn mà dịch vụ AI trả về.</small>
+        </div>
+        <div class="form-field">
+          <label for="materialImage">Hình ảnh minh họa</label
+          ><input
+            id="materialImage"
+            name="image"
+            type="file"
+            accept="image/png,image/jpeg"
+          /><small
+            >Không bắt buộc. Chỉ tải ảnh khi cần minh họa trong danh mục.</small
+          >
+        </div>
+        <div class="form-field">
+          <label>Giá tham khảo (VNĐ)</label>
+          <div class="price-input-pair">
+            <div>
+              <label class="sub-label" for="materialMinPrice"
+                >Giá tối thiểu</label
+              ><input
+                id="materialMinPrice"
+                name="min_price"
+                type="number"
+                min="0"
+                step="any"
+                placeholder="Chưa cập nhật"
+              />
+            </div>
+            <div>
+              <label class="sub-label" for="materialMaxPrice">Giá tối đa</label
+              ><input
+                id="materialMaxPrice"
+                name="max_price"
+                type="number"
+                min="0"
+                step="any"
+                placeholder="Chưa cập nhật"
+              />
+            </div>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="materialUnit">Đơn vị tính <b>*</b></label
+          ><input
+            id="materialUnit"
+            name="unit"
+            required
+            maxlength="30"
+            placeholder="Ví dụ: kg, cái, lít"
+            value="kg"
+          />
+        </div>
+        <div class="form-field">
+          <label for="materialDescription">Mô tả / điều kiện thu gom</label
+          ><textarea
+            id="materialDescription"
+            name="description"
+            rows="3"
+            placeholder="Mô tả đặc điểm, điều kiện thu gom..."
+          ></textarea>
+        </div>
+        <label class="switch-row" id="aiSupportRow"
+          ><span
+            ><strong>Hỗ trợ nhận diện AI</strong
+            ><small>Liên kết vật liệu này với danh sách AI.</small></span
+          ><input id="materialAiSupported" type="checkbox" /><span
+            class="switch-ui"
+          ></span
+        ></label>
+        <label class="switch-row"
+          ><span
+            ><strong>Trạng thái hoạt động</strong
+            ><small>Vật liệu đang được hiển thị cho người dùng.</small></span
+          ><input id="materialActive" type="checkbox" checked /><span
+            class="switch-ui"
+          ></span
+        ></label>
+        <p id="materialFormError" class="form-error" role="alert"></p>
+        <div class="drawer-footer">
+          <button id="cancelDrawerBtn" class="btn-secondary" type="button">
+            Hủy</button
+          ><button id="saveMaterialBtn" class="btn-primary" type="submit">
+            <i class="fa-solid fa-floppy-disk"></i> Lưu vật liệu
+          </button>
+        </div>
+      </form>
+    </aside>
+    <script src="../js/api.js"></script>
+    <script src="../js/admin-guard.js"></script>
+    <script src="../js/navbar.js"></script>
+    <script src="../js/scrap-management.js"></script>
+  </body>
+</html>

@@ -30,6 +30,7 @@ async function loadMe() {
     mail.value = me.email || "";
     phone.value = me.phone || "";
     if (me.avatarUrl) img.src = me.avatarUrl;
+    window.ecosortAdminSetProfile?.(me);
   } catch (e) {
     show(e.message || "Không tải được hồ sơ", false);
     if (e.status === 401 || e.status === 403) {
@@ -56,6 +57,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const me = await API.ADMIN_AUTH.AVATAR(fd);
       const img = document.getElementById("admAvatarImg");
       if (me.avatarUrl) img.src = me.avatarUrl;
+      window.ecosortAdminSetProfile?.(me);
       show("Đã cập nhật ảnh đại diện.", true);
     } catch (e) {
       show(e.message || "Không upload được ảnh", false);
@@ -73,9 +75,13 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     try {
       const me = await API.ADMIN_AUTH.PATCH_ME(payload);
+      window.ecosortAdminSetProfile?.(me);
       window.ecosortAdminSetEmailHint?.(me.email);
-
-      await loadMe();
+      document.getElementById("admFullName").value = me.fullName || "";
+      document.getElementById("admEmail").value = me.email || "";
+      document.getElementById("admPhone").value = me.phone || "";
+      const avatar = document.getElementById("admAvatarImg");
+      if (me.avatarUrl) avatar.src = me.avatarUrl;
       show("Đã lưu.", true);
     } catch (e) {
       show(e.message || "Lưu thất bại", false);

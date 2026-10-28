@@ -51,12 +51,16 @@ const listHistoryByUserId = async (userId, { limit = 50, offset = 0 } = {}) => {
       wi.co2_saved,
       wi.water_saved,
       wi.decompose_time,
+      sm.min_price,
+      sm.max_price,
+      sm.unit AS price_unit,
       wc.name AS category_name,
       wa.action_type,
       wa.status AS action_status
     FROM scan_history sh
     JOIN waste_items wi ON wi.id = sh.item_id
     JOIN waste_categories wc ON wc.id = wi.category_id
+    LEFT JOIN scrap_materials sm ON sm.waste_item_id = wi.id AND sm.is_active = TRUE
     LEFT JOIN LATERAL (
       SELECT action_type, status
       FROM waste_actions
@@ -81,12 +85,16 @@ const listHistoryByUserId = async (userId, { limit = 50, offset = 0 } = {}) => {
       wi.co2_saved,
       wi.water_saved,
       wi.decompose_time,
+      sm.min_price,
+      sm.max_price,
+      sm.unit AS price_unit,
       wc.name AS category_name,
       wa.action_type,
       wa.status AS action_status
     FROM scan_history sh
     JOIN waste_items wi ON wi.id = sh.item_id
     JOIN waste_categories wc ON wc.id = wi.category_id
+    LEFT JOIN scrap_materials sm ON sm.waste_item_id = wi.id AND sm.is_active = TRUE
     LEFT JOIN LATERAL (
       SELECT action_type, status
       FROM waste_actions

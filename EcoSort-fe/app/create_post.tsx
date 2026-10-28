@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 
 import { ScrollView, StyleSheet, Alert, View } from "react-native";
 
@@ -30,8 +30,6 @@ import LocationSection from "../components/post/LocationSection";
 import LocationMapPicker from "../components/post/LocationMapPicker";
 
 import DateRangeSection from "../components/post/DateRangeSection";
-
-import PickupTimeSection from "../components/post/PickupTimeSection";
 
 import ContactSection from "../components/post/ContactSection";
 
@@ -70,7 +68,7 @@ export default function CreatePostScreen() {
 
   const [quantity, setQuantity] = useState("");
 
-  const [unit, setUnit] = useState("kg");
+  const unit = "kg";
 
   const [address, setAddress] = useState("");
 
@@ -81,16 +79,10 @@ export default function CreatePostScreen() {
   const [contactPhone, setContactPhone] = useState("");
 
   const [description, setDescription] = useState(itemData?.action || "");
-  const [title, setTitle] = useState(
-    itemData?.name ? `Cần thu gom ${itemData.name}` : "",
-  );
-
-  useEffect(() => {
-    getCurrentLocation();
-  }, []);
+  const title = itemData?.name ? `Cần thu gom ${itemData.name}` : "";
 
   /* GET LOCATION */
-  const getCurrentLocation = async () => {
+  const getCurrentLocation = useCallback(async () => {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
 
@@ -133,7 +125,11 @@ ${place.city || ""}
     } catch (err) {
       console.log("LOCATION ERROR:", err);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    void Promise.resolve().then(getCurrentLocation);
+  }, [getCurrentLocation]);
 
   /* SUBMIT */
   const handleSubmit = async () => {

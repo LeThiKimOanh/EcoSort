@@ -1,0 +1,104 @@
+/* Styles riêng cho trang quản lý giá phế liệu */
+.price-note {
+  margin: 12px 0 20px;
+  color: var(--text-muted, #64748b);
+  line-height: 1.6;
+}
+.price-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.price-toolbar-actions .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.price-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #dbe2ea;
+  border-radius: 8px;
+  font: inherit;
+  background: #fff;
+  color: #0f172a;
+}
+.price-input:focus {
+  outline: 2px solid #05966930;
+  border-color: #059669;
+}
+.price-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.price-form-grid .full {
+  grid-column: 1 / -1;
+}
+.price-form-grid label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.price-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.price-modal-card {
+  background: #fff;
+  border-radius: 14px;
+  padding: 24px;
+  width: min(520px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px #0f172a30;
+}
+.price-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+.price-status {
+  margin: 12px 0;
+  color: #b91c1c;
+  min-height: 20px;
+}
+.price-range {
+  font-weight: 600;
+  white-space: nowrap;
+}
+#priceTableBody .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+#priceTableBody td {
+  vertical-align: middle;
+}
+@media (max-width: 640px) {
+  .price-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .price-form-grid .full {
+    grid-column: auto;
+  }
+  .price-toolbar-actions {
+    gap: 6px;
+  }
+  .price-toolbar-actions .btn-primary {
+    padding: 10px 12px;
+  }
+  .price-modal-card {
+    padding: 18px;
+  }
+}

@@ -29,6 +29,10 @@ const groupCategories = (rows) => {
         disposal_instruction: row.disposal_instruction,
         description: row.item_description || null,
         image_url: row.image_url || null,
+        min_price: row.min_price ?? null,
+        max_price: row.max_price ?? null,
+        unit: row.price_unit || null,
+        scrap_material_id: row.scrap_material_id ?? null,
       });
     }
   });
@@ -51,10 +55,15 @@ exports.getRecyclableWaste = async (req, res) => {
          wi.ai_label,
          wi.disposal_instruction,
          wi.description AS item_description,
-         wimg.image_url
+         wimg.image_url,
+         sm.id AS scrap_material_id,
+         sm.min_price,
+         sm.max_price,
+         sm.unit AS price_unit
        FROM waste_categories wc
        INNER JOIN waste_items wi ON wi.category_id = wc.id
        LEFT JOIN waste_images wimg ON wimg.waste_item_id = wi.id AND wimg.is_primary = TRUE
+       LEFT JOIN scrap_materials sm ON sm.waste_item_id = wi.id AND sm.is_active = TRUE
        WHERE wi.is_recyclable = TRUE
        ORDER BY wc.name, wi.name`,
     );
@@ -89,10 +98,15 @@ exports.getAllWasteCategories = async (req, res) => {
          wi.ai_label,
          wi.disposal_instruction,
          wi.description AS item_description,
-         wimg.image_url
+         wimg.image_url,
+         sm.id AS scrap_material_id,
+         sm.min_price,
+         sm.max_price,
+         sm.unit AS price_unit
        FROM waste_categories wc
        LEFT JOIN waste_items wi ON wi.category_id = wc.id
        LEFT JOIN waste_images wimg ON wimg.waste_item_id = wi.id AND wimg.is_primary = TRUE
+       LEFT JOIN scrap_materials sm ON sm.waste_item_id = wi.id AND sm.is_active = TRUE
        ORDER BY wc.name, wi.name`,
     );
 

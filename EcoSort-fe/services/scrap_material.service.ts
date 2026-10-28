@@ -1,0 +1,27 @@
+import api from "../constants/api";
+
+export type ScrapMaterialPrice = {
+  id: number;
+  name: string;
+  category_name?: string | null;
+  unit: string;
+  min_price: number | string | null;
+  max_price: number | string | null;
+};
+
+type ScrapMaterialPriceResponse = {
+  success: boolean;
+  data: ScrapMaterialPrice[];
+};
+
+export const getScrapMaterialPrices = async (): Promise<
+  ScrapMaterialPrice[]
+> => {
+  const response = await api.get<ScrapMaterialPriceResponse>("/waste/prices");
+
+  if (!response.data.success || !Array.isArray(response.data.data)) {
+    throw new Error("Dữ liệu bảng giá phế liệu không hợp lệ.");
+  }
+
+  return response.data.data;
+};

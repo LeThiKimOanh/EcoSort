@@ -1,7 +1,7 @@
 import { StyleSheet } from "react-native";
 
 const colors = {
-  background: "#F7F6EF",
+  background: "#FFFFFF",
   surface: "#FFFFFF",
   green: "#28583D",
   greenDark: "#0e5f31",
@@ -522,6 +522,42 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 17,
   },
+  priceStatus: {
+    minHeight: 78,
+    borderRadius: 18,
+    backgroundColor: "#F2EBDD",
+    padding: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  priceList: { gap: 10, paddingRight: 20 },
+  priceCard: {
+    width: 155,
+    minHeight: 132,
+    borderRadius: 18,
+    padding: 13,
+    backgroundColor: "#F2EBDD",
+    borderWidth: 1,
+    borderColor: "#E8E0D0",
+  },
+  priceCardIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 11,
+    backgroundColor: "rgba(255,255,255,0.75)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 9,
+  },
+  priceCardName: { color: colors.text, fontSize: 12, fontWeight: "700" },
+  priceCardValue: {
+    color: colors.greenDark,
+    fontSize: 12,
+    fontWeight: "800",
+    marginTop: 7,
+  },
+  priceCardUnit: { color: colors.muted, fontSize: 10, marginTop: 3 },
   mapPlaceholder: {
     height: 205,
     borderRadius: 23,

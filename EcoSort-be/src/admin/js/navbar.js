@@ -7,24 +7,83 @@ function topbarAvatarPlaceholder() {
   );
 }
 
+const NAVBAR_CACHE_KEY = "ecosort-admin-navbar-v3";
+
+function renderNavbar(html) {
+  const template = document.createElement("template");
+  template.innerHTML = html.trim();
+
+  const sidebar = template.content.querySelector("aside.sidebar");
+  const topbar = template.content.querySelector("header.topbar");
+
+  if (!sidebar || !topbar) {
+    throw new Error("Navbar template is missing the sidebar or topbar.");
+  }
+
+  const sidebarPlaceholder = document.getElementById("navbarContainer");
+  const topbarPlaceholder = document.getElementById("topbarContainer");
+
+  if (sidebarPlaceholder) {
+    sidebarPlaceholder.replaceWith(sidebar);
+  } else {
+    document
+      .querySelector(".dashboard-wrapper > aside.sidebar")
+      ?.replaceWith(sidebar);
+  }
+
+  if (topbarPlaceholder) {
+    topbarPlaceholder.replaceWith(topbar);
+  } else {
+    document
+      .querySelector(".main-content > header.topbar")
+      ?.replaceWith(topbar);
+  }
+
+  setActiveNavLink();
+
+  const logoutLink = document.getElementById("sidebarLogout");
+  if (logoutLink) {
+    logoutLink.onclick = (event) => {
+      event.preventDefault();
+      window.ecosortAdminLogout?.();
+      window.location.replace("portal.html");
+    };
+  }
+}
+
+function readCachedNavbar() {
+  try {
+    return sessionStorage.getItem(NAVBAR_CACHE_KEY) || "";
+  } catch (error) {
+    console.warn("Unable to read cached navbar:", error);
+    return "";
+  }
+}
+
 async function refreshTopbarAdmin() {
   const nameEl = document.getElementById("topbarAdminName");
-
   const img = document.getElementById("topbarAdminAvatar");
-
   if (!nameEl || !img) return;
 
   img.src = topbarAvatarPlaceholder();
 
+  const hasSession =
+    typeof API !== "undefined" && window.ecosortAdminGetJwt?.();
+  const cachedProfile = hasSession ? window.ecosortAdminGetProfile?.() : null;
+  if (cachedProfile) {
+    nameEl.textContent = cachedProfile.fullName || "Admin";
+    if (cachedProfile.avatarUrl) img.src = cachedProfile.avatarUrl;
+  }
+
+  if (cachedProfile || !hasSession) {
+    return;
+  }
+
   try {
-    if (typeof API === "undefined" || !window.ecosortAdminGetJwt?.()) return;
-
     const me = await API.ADMIN_AUTH.ME();
-
     nameEl.textContent = me.fullName || "Admin";
-
     if (me.avatarUrl) img.src = me.avatarUrl;
-
+    window.ecosortAdminSetProfile?.(me);
     window.ecosortAdminSetEmailHint?.(me.email);
   } catch {
     /* im lặng: trang có thể chưa đăng nhập */
@@ -32,42 +91,30 @@ async function refreshTopbarAdmin() {
 }
 
 async function loadNavbar() {
+  const cachedHtml = readCachedNavbar();
+  if (cachedHtml) {
+    try {
+      renderNavbar(cachedHtml);
+      void refreshTopbarAdmin();
+      return;
+    } catch (error) {
+      console.warn("Ignoring invalid cached navbar:", error);
+    }
+  }
+
   try {
-    const response = await fetch("navbar.html");
-
+    const response = await fetch(new URL("navbar.html", window.location.href));
+    if (!response.ok) {
+      throw new Error(`Navbar request failed with status ${response.status}.`);
+    }
     const html = await response.text();
-
-    const template = document.createElement("template");
-
-    template.innerHTML = html.trim();
-
-    const sidebar = template.content.querySelector("aside.sidebar");
-
-    const topbar = template.content.querySelector("header.topbar");
-
-    const sidebarPlaceholder = document.getElementById("navbarContainer");
-
-    const topbarPlaceholder = document.getElementById("topbarContainer");
-
-    if (sidebar && sidebarPlaceholder) {
-      sidebarPlaceholder.replaceWith(sidebar);
+    renderNavbar(html);
+    void refreshTopbarAdmin();
+    try {
+      sessionStorage.setItem(NAVBAR_CACHE_KEY, html);
+    } catch (error) {
+      console.warn("Unable to cache navbar:", error);
     }
-
-    if (topbar && topbarPlaceholder) {
-      topbarPlaceholder.replaceWith(topbar);
-    }
-
-    setActiveNavLink();
-
-    document.getElementById("sidebarLogout")?.addEventListener("click", (e) => {
-      e.preventDefault();
-
-      window.ecosortAdminLogout?.();
-
-      window.location.replace("portal.html");
-    });
-
-    await refreshTopbarAdmin();
   } catch (error) {
     console.error("Failed to load navbar:", error);
   }
@@ -75,42 +122,31 @@ async function loadNavbar() {
 
 function setActiveNavLink() {
   const path = window.location.pathname.split("/").pop();
-
   const known = [
     "dashboard.html",
-
     "users.html",
-
     "waste.html",
-
+    "scrap-management.html",
     "collector-applications.html",
-
     "collectors.html",
-
     "admin-profile.html",
-
     "collection-posts.html",
   ];
-
   const activeKey = known.includes(path) ? path : "dashboard.html";
-
-  const items = document.querySelectorAll(".nav-menu .nav-item");
-
-  items.forEach((item) => {
-    const anchor = item.querySelector("a");
-
+  document.querySelectorAll(".nav-menu > .nav-item").forEach((item) => {
+    const anchor = item.querySelector(":scope > a");
     if (!anchor) return;
-
-    const href = anchor.getAttribute("href");
-
-    if (href === "#") return;
-
-    if (href === activeKey) {
-      item.classList.add("active");
-    } else {
-      item.classList.remove("active");
-    }
+    const hrefPath = (anchor.getAttribute("href") || "").split("?")[0];
+    item.classList.toggle("active", hrefPath === activeKey);
+  });
+  const scope =
+    new URLSearchParams(window.location.search).get("scope") || "ai";
+  document.querySelectorAll("[data-scrap-scope]").forEach((anchor) => {
+    anchor.classList.toggle(
+      "active",
+      path === "scrap-management.html" && anchor.dataset.scrapScope === scope,
+    );
   });
 }
 
-document.addEventListener("DOMContentLoaded", loadNavbar);
+void loadNavbar();
