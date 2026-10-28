@@ -78,6 +78,7 @@ export default function CollectorMapView({
   selectedId,
   onSelect,
   fitSignal,
+  mapType = "standard",
 }: CollectorMapViewProps) {
   const mapRef = useRef<MapView>(null);
   const pulse = useRef(new Animated.Value(0)).current;
@@ -161,6 +162,7 @@ export default function CollectorMapView({
       ref={mapRef}
       style={StyleSheet.absoluteFill}
       initialRegion={initialRegion}
+      mapType={mapType}
       showsUserLocation
       showsMyLocationButton={false}
       toolbarEnabled={false}

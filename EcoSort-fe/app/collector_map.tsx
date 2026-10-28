@@ -17,6 +17,7 @@ import { useRouter } from "expo-router";
 import { useFocusEffect } from "expo-router/react-navigation";
 
 import CollectorMapView from "@/components/map/CollectorMapView";
+import MapTypeToggle, { type MapKind } from "@/components/map/MapTypeToggle";
 import PostMapDialog from "@/components/map/PostMapDialog";
 import {
   postCoordinate,
@@ -42,6 +43,7 @@ export default function CollectorMapScreen() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
   const [wasteFilter, setWasteFilter] = useState<string | null>(null);
+  const [mapKind, setMapKind] = useState<MapKind>("standard");
 
   const isApprovedCollector =
     profile.role === "collector" && profile.collectorStatus === "approved";
@@ -196,7 +198,12 @@ export default function CollectorMapScreen() {
             selectedId={selectedId}
             onSelect={setSelectedId}
             fitSignal={fitSignal}
+            mapType={mapKind}
           />
+        )}
+
+        {showMap && (
+          <MapTypeToggle value={mapKind} onChange={setMapKind} bottom={16} />
         )}
 
         {showMap && (
@@ -391,7 +398,7 @@ const styles = StyleSheet.create({
   loadingText: { fontSize: 12, color: "#334155", fontWeight: "600" },
   emptyPill: {
     position: "absolute",
-    bottom: 24,
+    top: 96,
     alignSelf: "center",
     backgroundColor: "#fff",
     paddingHorizontal: 16,
