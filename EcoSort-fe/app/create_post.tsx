@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useState } from "react";
 
-import { ScrollView, StyleSheet, Alert, View } from "react-native";
+import {
+  ScrollView,
+  StyleSheet,
+  Alert,
+  View,
+  ActivityIndicator,
+  Text,
+} from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -39,6 +46,10 @@ import GreenImpactCard from "../components/post/GreenImpactCard";
 
 import SubmitPostButton from "../components/post/SubmitPostButton";
 import { uploadImage } from "../services/upload.service";
+import {
+  getScrapMaterialPrices,
+  ScrapMaterialPrice,
+} from "../services/scrap_material.service";
 
 export default function CreatePostScreen() {
   const router = useRouter();
@@ -53,6 +64,8 @@ export default function CreatePostScreen() {
 
   /* LOADING */
   const [loading, setLoading] = useState(false);
+  const [scrapPrices, setScrapPrices] = useState<ScrapMaterialPrice[]>([]);
+  const [pricesLoading, setPricesLoading] = useState(true);
 
   /* LOCATION */
   const [latitude, setLatitude] = useState<number | null>(null);
@@ -79,6 +92,76 @@ export default function CreatePostScreen() {
   const [contactPhone, setContactPhone] = useState("");
 
   const [description, setDescription] = useState(itemData?.action || "");
+
+  useEffect(() => {
+    let active = true;
+    getScrapMaterialPrices()
+      .then((data) => {
+        if (active) setScrapPrices(Array.isArray(data) ? data : []);
+      })
+      .catch((error) =>
+        console.error("LOAD POST PRICE SUGGESTIONS ERROR:", error),
+      )
+      .finally(() => {
+        if (active) setPricesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const normalizePriceText = (value: unknown) =>
+    String(value ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLocaleLowerCase("vi")
+      .trim();
+
+  const categoryNameByType: Record<string, string[]> = {
+    plastic: ["plastic", "nhua"],
+    paper: ["paper", "giay", "carton", "cardboard"],
+    metal: [
+      "metal",
+      "kim loai",
+      "aluminum",
+      "aluminium",
+      "steel",
+      "iron",
+      "copper",
+    ],
+    glass: ["glass", "thuy tinh"],
+    organic: ["organic", "huu co", "food waste"],
+    hazardous: ["hazardous", "nguy hai", "electronic", "dien tu", "battery"],
+    electronic: ["electronic", "dien tu"],
+    other: ["other", "khac", "general", "mixed trash"],
+  };
+  const selectedAliases = categoryNameByType[normalizePriceText(wasteType)] || [
+    normalizePriceText(wasteType),
+  ];
+  const selectedPriceItems = scrapPrices.filter((item) => {
+    const categoryName = normalizePriceText(item.category_name);
+    const materialName = normalizePriceText(item.name);
+    // Ưu tiên đúng nhóm rác đã chọn, không gom theo tên vật liệu gần giống.
+    return (
+      selectedAliases.some((alias) => categoryName === alias) ||
+      selectedAliases.some((alias) => materialName === alias)
+    );
+  });
+  const selectedUnit =
+    selectedPriceItems.find((item) => item.unit)?.unit || "kg";
+  const sameUnitPriceItems = selectedPriceItems.filter(
+    (item) => (item.unit || "kg") === selectedUnit,
+  );
+  const suggestedMin = sameUnitPriceItems
+    .map((item) => Number(item.min_price))
+    .filter((value) => Number.isFinite(value) && value >= 0);
+  const suggestedMax = sameUnitPriceItems
+    .map((item) => Number(item.max_price))
+    .filter((value) => Number.isFinite(value) && value >= 0);
+  const suggestedUnit = selectedUnit;
+  // Bảng giá quản trị lưu trực tiếp theo VND, không nhân thêm 1.000.
+  const formatSuggestedPrice = (value: number) =>
+    `${value.toLocaleString("vi-VN")}đ`;
   const title = itemData?.name ? `Cần thu gom ${itemData.name}` : "";
 
   /* GET LOCATION */
@@ -229,7 +312,7 @@ ${place.city || ""}
           options={{
             headerShown: true,
 
-            title: "Kết quả AI",
+            title: "Tạo bài đăng",
 
             headerTitle: "Tạo bài đăng",
 
@@ -249,14 +332,63 @@ ${place.city || ""}
             },
           }}
         />
-        {/* HEADER */}
-        <CreatePostHeader />
+        {/* Header theo luồng: chỉ hiện tiến trình 3 bước khi đi từ màn hình quét rác */}
+        {itemData || params.scanId ? (
+          <CreatePostHeader />
+        ) : (
+          <View style={styles.manualHeader}>
+            <View style={styles.manualHeaderIcon}>
+              <Text style={styles.manualHeaderEmoji}>♻</Text>
+            </View>
+            <View style={styles.manualHeaderCopy}>
+              <Text style={styles.manualHeaderTitle}>Tạo bài đăng thu gom</Text>
+              <Text style={styles.manualHeaderSubtitle}>
+                Chia sẻ vật liệu cần thu gom để kết nối với người thu gom gần
+                bạn.
+              </Text>
+            </View>
+          </View>
+        )}
 
         {/* CAPTION */}
         <CaptionSection caption={caption} setCaption={setCaption} />
 
         {/* WASTE TYPE */}
         <WasteTypeSelector value={wasteType} onChange={setWasteType} />
+
+        {/* SCRAP PRICE SUGGESTION */}
+        <View style={styles.priceSuggestion}>
+          <Text style={styles.priceSuggestionTitle}>
+            Giá phế liệu tham khảo
+          </Text>
+          {pricesLoading ? (
+            <View style={styles.priceLoadingRow}>
+              <ActivityIndicator size="small" color="#16845B" />
+              <Text style={styles.priceSuggestionText}>
+                Đang tải bảng giá...
+              </Text>
+            </View>
+          ) : suggestedMin.length || suggestedMax.length ? (
+            <>
+              <Text style={styles.priceSuggestionValue}>
+                {suggestedMin.length && suggestedMax.length
+                  ? `${formatSuggestedPrice(Math.min(...suggestedMin))} – ${formatSuggestedPrice(Math.max(...suggestedMax))}`
+                  : suggestedMin.length
+                    ? `Từ ${formatSuggestedPrice(Math.min(...suggestedMin))}`
+                    : `Đến ${formatSuggestedPrice(Math.max(...suggestedMax))}`}
+                /{suggestedUnit}
+              </Text>
+              <Text style={styles.priceSuggestionText}>
+                Giá mang tính tham khảo; giá thực tế có thể thay đổi theo chất
+                lượng và khối lượng.
+              </Text>
+            </>
+          ) : (
+            <Text style={styles.priceSuggestionText}>
+              Chưa có giá tham khảo cho nhóm vật liệu này.
+            </Text>
+          )}
+        </View>
 
         {/* QUANTITY */}
         <QuantitySection
@@ -322,6 +454,75 @@ ${place.city || ""}
 }
 
 const styles = StyleSheet.create({
+  manualHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 13,
+    padding: 17,
+    borderRadius: 20,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E2EDE7",
+  },
+  manualHeaderIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#E4F7EC",
+  },
+  manualHeaderEmoji: {
+    color: "#078653",
+    fontSize: 28,
+    fontWeight: "800",
+  },
+  manualHeaderCopy: { flex: 1, gap: 4 },
+  manualHeaderTitle: {
+    color: "#153B2D",
+    fontSize: 18,
+    fontWeight: "800",
+  },
+  manualHeaderSubtitle: {
+    color: "#64756B",
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  priceSuggestion: {
+    backgroundColor: "#FFFFFF",
+    borderColor: "#DCECE3",
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 16,
+    gap: 7,
+    shadowColor: "#174C35",
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 1,
+  },
+  priceSuggestionTitle: {
+    color: "#52675C",
+    fontSize: 13,
+    fontWeight: "700",
+    letterSpacing: 0.2,
+  },
+  priceSuggestionValue: {
+    color: "#087F5B",
+    fontSize: 22,
+    lineHeight: 29,
+    fontWeight: "900",
+  },
+  priceSuggestionText: {
+    color: "#718078",
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  priceLoadingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   container: {
     flex: 1,
     backgroundColor: COLORS.background,

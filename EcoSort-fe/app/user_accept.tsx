@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   ActivityIndicator,
@@ -138,11 +138,7 @@ export default function CollectorAssignedScreen() {
 
   const [completingId, setCompletingId] = useState("");
 
-  useEffect(() => {
-    load();
-  }, []);
-
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       setLoading(true);
 
@@ -152,9 +148,7 @@ export default function CollectorAssignedScreen() {
 
       const summaryRes = await getCollectorSummary();
 
-      const assigned = Array.isArray(assignedRes?.data)
-        ? assignedRes.data
-        : [];
+      const assigned = Array.isArray(assignedRes?.data) ? assignedRes.data : [];
 
       const history = Array.isArray(historyRes?.data) ? historyRes.data : [];
 
@@ -184,7 +178,11 @@ export default function CollectorAssignedScreen() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    void Promise.resolve().then(load);
+  }, [load]);
 
   const filteredItems = useMemo(() => {
     const filtered =

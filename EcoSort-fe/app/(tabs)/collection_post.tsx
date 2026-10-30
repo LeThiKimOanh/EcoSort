@@ -1,6 +1,5 @@
-import React, { useEffect, useState, useCallback } from "react";
-import { useFocusEffect } from "expo-router/react-navigation";
-
+import React, { useState, useCallback, useMemo } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
 import {
   View,
   Text,
@@ -8,9 +7,10 @@ import {
   StyleSheet,
   Image,
   TouchableOpacity,
+  TextInput,
   Alert,
+  Platform,
 } from "react-native";
-
 import {
   Heart,
   MessageCircle,
@@ -20,11 +20,14 @@ import {
   Package,
   Truck,
   Plus,
+  Search,
+  SlidersHorizontal,
+  Bookmark,
+  Recycle,
+  Leaf,
+  FileText,
 } from "lucide-react-native";
-
 import { SafeAreaView } from "react-native-safe-area-context";
-
-import { useRouter } from "expo-router";
 
 import {
   getCollectionPosts,
@@ -32,75 +35,271 @@ import {
   shareCollectionPost,
   createCollectionOffer,
 } from "../../services/collection_post.service";
-
 import COLORS from "../../constants/colors";
 import { useProfileContext } from "@/contexts/profile-context";
+import {
+  getScrapMaterialPrices,
+  ScrapMaterialPrice,
+} from "../../services/scrap_material.service";
 import {
   COLLECTION_FLOW_STATUS_LABELS,
   normalizeCollectionFlowStatus,
 } from "@/utils/collection-status";
 
+type CollectionPost = {
+  id: string;
+  full_name?: string;
+  seconds_ago?: number;
+  caption?: string;
+  title?: string;
+  waste_type?: string;
+  address?: string;
+  current_location_name?: string;
+  images?: string[] | string;
+  image_url?: string;
+  likes_count?: number;
+  comments_count?: number;
+  shares_count?: number;
+  collection_status?: string;
+  status?: string;
+  start_date?: string;
+  end_date?: string;
+  quantity?: number | string;
+  unit?: string;
+  [key: string]: any;
+};
+
+const FILTERS = [
+  { label: "Tất cả", key: "all", icon: Recycle },
+  { label: "Nhựa", key: "nhựa", icon: Package },
+  { label: "Giấy", key: "giấy", icon: FileText },
+  { label: "Kim loại", key: "kim loại", icon: Package },
+  { label: "Thủy tinh", key: "thủy tinh", icon: Package },
+  { label: "Hữu cơ", key: "hữu cơ", icon: Leaf },
+  { label: "Khác", key: "khác", icon: Recycle },
+];
+
+const SORT_OPTIONS = ["Gần nhất", "Gần tôi", "Giá cao nhất"];
+
+const normalizeText = (value: unknown) =>
+  String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("vi")
+    .trim();
+
+const CATEGORY_ALIASES: Record<string, string[]> = {
+  nhua: ["nhua", "plastic", "pet", "polymer"],
+  giay: ["giay", "paper", "carton", "cardboard"],
+  "kim loai": [
+    "kim loai",
+    "metal",
+    "aluminum",
+    "aluminium",
+    "steel",
+    "iron",
+    "dong",
+    "nhom",
+  ],
+  "thuy tinh": ["thuy tinh", "glass"],
+  "huu co": ["huu co", "organic", "food waste", "rac thuc pham"],
+};
+
+const isCompletedPost = (post: CollectionPost) => {
+  const values = [post.collection_status, post.status, post.flow_status]
+    .filter(Boolean)
+    .map((value) => normalizeText(value));
+  return (
+    values.some((value) =>
+      [
+        "completed",
+        "complete",
+        "done",
+        "da hoan tat",
+        "hoan tat",
+        "collected",
+      ].includes(value),
+    ) ||
+    values.some(
+      (value) => value.includes("completed") || value.includes("hoan tat"),
+    )
+  );
+};
+
+const matchesCategory = (wasteType: unknown, selectedCategory: string) => {
+  if (selectedCategory === "all") return true;
+  const type = normalizeText(wasteType);
+  const selected = normalizeText(selectedCategory);
+  const aliases = CATEGORY_ALIASES[selected] || [selected];
+
+  if (selected === "khac") {
+    const knownAliases = Object.values(CATEGORY_ALIASES).flat();
+    return !knownAliases.some((alias) => type.includes(normalizeText(alias)));
+  }
+  return aliases.some((alias) => type.includes(normalizeText(alias)));
+};
+
+const getStatusLabel = (status: string) => {
+  if (status === "WAITING_COLLECTOR") return "Chưa có người nhận";
+  if (status === "COLLECTING") return "Đã có người nhận · Đang thu gom";
+  if (status === "COMPLETED") return "Đã hoàn tất";
+  if (status === "CANCELLED") return "Đã hủy";
+  return "Đang cập nhật";
+};
+
+const getWasteTypeLabel = (value?: string) => {
+  const key = normalizeText(value);
+  const labels: Record<string, string> = {
+    plastic: "Nhựa", nhua: "Nhựa",
+    paper: "Giấy", giay: "Giấy",
+    metal: "Kim loại", "kim loai": "Kim loại",
+    glass: "Thủy tinh", "thuy tinh": "Thủy tinh",
+    organic: "Hữu cơ", "huu co": "Hữu cơ",
+    hazardous: "Rác thải nguy hại", "rac thai nguy hai": "Rác thải nguy hại",
+    electronic: "Rác thải điện tử", "rac thai dien tu": "Rác thải điện tử",
+    other: "Khác", khac: "Khác", general: "Khác",
+    "food waste": "Rác thải thực phẩm", "rac thai thuc pham": "Rác thải thực phẩm",
+    "plastic bottle": "Chai nhựa", "chai nhua": "Chai nhựa",
+    "glass bottle": "Chai thủy tinh", "chai thuy tinh": "Chai thủy tinh",
+    cardboard: "Bìa carton", carton: "Carton",
+    battery: "Pin", "electronic waste": "Rác thải điện tử",
+  };
+  return labels[key] || value || "Chưa phân loại";
+};
+
 const statusColor = (raw?: string) => {
   const status = normalizeCollectionFlowStatus(raw);
   switch (status) {
     case "WAITING_COLLECTOR":
-      return { bg: "#DCFCE7", text: "#166534" };
+      return { bg: "#DDF8EC", text: "#07845D" };
     case "COLLECTING":
-      return { bg: "#DBEAFE", text: "#1D4ED8" };
+      return { bg: "#E0F0FF", text: "#1767B2" };
     case "COMPLETED":
       return { bg: "#D1FAE5", text: "#047857" };
     case "CANCELLED":
       return { bg: "#FEE2E2", text: "#B91C1C" };
     default:
-      return { bg: "#E5E7EB", text: "#374151" };
+      return { bg: "#EEF2F7", text: "#475569" };
   }
+};
+
+const normalizeImages = (images: any, imageUrl?: string): string[] => {
+  let parsed: string[] = [];
+  if (Array.isArray(images)) {
+    parsed = images;
+  } else if (typeof images === "string") {
+    try {
+      const value = JSON.parse(images);
+      parsed = Array.isArray(value) ? value : [value];
+    } catch {
+      parsed = images.replace(/[{}]/g, "").split(",");
+    }
+  }
+
+  parsed = parsed.filter(
+    (img) =>
+      typeof img === "string" && img.trim() !== "" && img.startsWith("http"),
+  );
+
+  if (parsed.length === 0 && imageUrl) parsed = [imageUrl];
+  return parsed;
+};
+
+const formatTimeAgo = (seconds?: number) => {
+  if (!seconds) return "Vừa xong";
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  if (days > 0) return `${days} ngày trước`;
+  if (hours > 0) return `${hours} giờ trước`;
+  if (minutes > 0) return `${minutes} phút trước`;
+  return "Vừa xong";
+};
+
+const formatDate = (value?: string) => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 };
 
 export default function CollectionPostsScreen() {
   const router = useRouter();
   const { profile } = useProfileContext();
-
-  const [posts, setPosts] = useState([]);
+  const [posts, setPosts] = useState<CollectionPost[]>([]);
   const [likedPosts, setLikedPosts] = useState<string[]>([]);
+  const [searchText, setSearchText] = useState("");
+  const [activeCategory, setActiveCategory] = useState("all");
+  const [activeSort, setActiveSort] = useState("Gần nhất");
+  const [showFilters, setShowFilters] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [scrapPrices, setScrapPrices] = useState<ScrapMaterialPrice[]>([]);
 
-  const fetchPosts = async () => {
+  const fetchPosts = useCallback(async () => {
+    setLoading(true);
     try {
       const res = await getCollectionPosts();
-
-      setPosts(res.data || []);
+      setPosts(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
-      console.log(err);
+      console.log("Không thể tải bài đăng thu gom:", err);
+    } finally {
+      setLoading(false);
     }
-  };
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
       fetchPosts();
-    }, []),
+      getScrapMaterialPrices()
+        .then((data) => setScrapPrices(Array.isArray(data) ? data : []))
+        .catch((error) =>
+          console.error("LOAD COMMUNITY SCRAP PRICES ERROR:", error),
+        );
+    }, [fetchPosts]),
   );
 
-  const formatTimeAgo = (seconds: number) => {
-    if (!seconds) return "Vừa xong";
-
-    const minutes = Math.floor(seconds / 60);
-
-    const hours = Math.floor(minutes / 60);
-
-    const days = Math.floor(hours / 24);
-
-    if (days > 0) return `${days} ngày trước`;
-
-    if (hours > 0) return `${hours} giờ trước`;
-
-    if (minutes > 0) return `${minutes} phút trước`;
-
-    return "Vừa xong";
-  };
   const isApprovedCollector =
-    profile.role === "collector" && profile.collectorStatus === "approved";
-  const canSendOffer = isApprovedCollector;
+    profile?.role === "collector" && profile?.collectorStatus === "approved";
 
-  const handleAccept = async (item: any) => {
+  const filteredPosts = useMemo(() => {
+    const keyword = normalizeText(searchText);
+    // Completed posts should not appear in the public community feed.
+    let result = posts.filter((post) => {
+      if (isCompletedPost(post)) return false;
+
+      const searchableText = [
+        post.title,
+        post.caption,
+        post.waste_type,
+        post.address,
+        post.current_location_name,
+        post.full_name,
+      ]
+        .filter(Boolean)
+        .map(normalizeText)
+        .join(" ");
+
+      const matchesSearch = !keyword || searchableText.includes(keyword);
+      return (
+        matchesSearch &&
+        matchesCategory(post.waste_type || post.title, activeCategory)
+      );
+    });
+
+    if (activeSort === "Gần nhất") {
+      result = [...result].sort(
+        (a, b) => Number(a.seconds_ago || 0) - Number(b.seconds_ago || 0),
+      );
+    }
+    // Distance/price sorting is intentionally not simulated without real API fields.
+    return result;
+  }, [posts, searchText, activeCategory, activeSort]);
+
+  const handleAccept = async (item: CollectionPost) => {
     try {
       await createCollectionOffer(item.id);
       Alert.alert("Thành công", "Đã gửi yêu cầu nhận đơn tới người dân.");
@@ -108,354 +307,462 @@ export default function CollectionPostsScreen() {
     } catch (err: any) {
       Alert.alert(
         "Lỗi",
-        err?.response?.data?.message || "Không gửi được yêu cầu nhận đơn",
+        err?.response?.data?.message || "Không gửi được yêu cầu nhận thu gom",
       );
     }
   };
 
-  const normalizeImages = (images: any, imageUrl?: string) => {
-    let parsed: string[] = [];
-
-    /* ARRAY */
-    if (Array.isArray(images)) {
-      parsed = images;
-    } else if (typeof images === "string") {
-      /* STRING */
-      try {
-        parsed = JSON.parse(images);
-      } catch {
-        parsed = images.replace(/[{}]/g, "").split(",");
-      }
-    }
-
-    parsed = parsed.filter(
-      (img) =>
-        typeof img === "string" && img.trim() !== "" && img.startsWith("http"),
-    );
-
-    if (parsed.length === 0 && imageUrl) {
-      parsed = [imageUrl];
-    }
-
-    return parsed;
-  };
-  const renderImages = (images: string[], item: any) => {
-    if (!images?.length) return null;
-
-    const previewImages = images.slice(0, 3);
-
-    return (
-      <TouchableOpacity
-        activeOpacity={0.95}
-        onPress={() =>
-          router.push({
-            pathname: "/collection_post_detail",
-
-            params: {
-              id: item.id,
-
-              postData: JSON.stringify({
-                ...item,
-
-                images: normalizeImages(item.images, item.image_url),
-              }),
-            },
-          })
-        }
-      >
-        <View style={styles.imageGrid}>
-          {previewImages.map((image: string, index: number) => (
-            <View key={index} style={styles.imageWrapper}>
-              <Image
-                source={{
-                  uri: image,
-                }}
-                style={styles.feedImage}
-              />
-
-              {index === 2 && images.length > 3 && (
-                <View style={styles.overlay}>
-                  <Text style={styles.overlayText}>+{images.length - 3}</Text>
-                </View>
-              )}
-            </View>
-          ))}
-        </View>
-      </TouchableOpacity>
-    );
-  };
-  const handleLike = async (postId: string) => {
-    try {
-      const alreadyLiked = likedPosts.includes(postId);
-
-      if (alreadyLiked) return;
-
-      /* UI LIKE */
-      setLikedPosts([...likedPosts, postId]);
-
-      /* UPDATE COUNT LOCAL */
-      setPosts((prev: any) =>
-        prev.map((post: any) => {
-          if (post.id === postId) {
-            return {
-              ...post,
-
-              likes_count: (post.likes_count || 0) + 1,
-            };
-          }
-
-          return post;
-        }),
-      );
-
-      /* API */
-      await likeCollectionPost(postId);
-    } catch (err) {
-      console.log(err);
-    }
-  };
-
-  const handleComment = (item: any) => {
+  const openPostDetail = (item: CollectionPost) => {
     router.push({
       pathname: "/collection_post_detail",
-
       params: {
         id: item.id,
-
-        postData: JSON.stringify(item),
+        postData: JSON.stringify({
+          ...item,
+          images: normalizeImages(item.images, item.image_url),
+        }),
       },
     });
   };
 
-  const handleShare = async (item: any) => {
+  const handleLike = async (postId: string) => {
+    if (likedPosts.includes(postId)) return;
+    setLikedPosts((prev) => [...prev, postId]);
+    setPosts((prev) =>
+      prev.map((post) =>
+        post.id === postId
+          ? { ...post, likes_count: (post.likes_count || 0) + 1 }
+          : post,
+      ),
+    );
     try {
-      /* UPDATE UI */
-      setPosts((prev: any) =>
-        prev.map((post: any) => {
-          if (post.id === item.id) {
-            return {
-              ...post,
-
-              shares_count: (post.shares_count || 0) + 1,
-            };
-          }
-
-          return post;
-        }),
+      await likeCollectionPost(postId);
+    } catch (err) {
+      setLikedPosts((prev) => prev.filter((id) => id !== postId));
+      setPosts((prev) =>
+        prev.map((post) =>
+          post.id === postId
+            ? { ...post, likes_count: Math.max(0, (post.likes_count || 1) - 1) }
+            : post,
+        ),
       );
+      console.log(err);
+    }
+  };
 
-      /* API */
+  const handleShare = async (item: CollectionPost) => {
+    try {
       await shareCollectionPost(item.id);
-
+      setPosts((prev) =>
+        prev.map((post) =>
+          post.id === item.id
+            ? { ...post, shares_count: (post.shares_count || 0) + 1 }
+            : post,
+        ),
+      );
       Alert.alert("Chia sẻ", "Đã chia sẻ bài đăng");
     } catch (err) {
       console.log(err);
     }
   };
 
-  const renderItem = ({ item }: any) => {
-    const liked = likedPosts.includes(item.id);
-    const postStatus = normalizeCollectionFlowStatus(
-      item.collection_status || item.status,
+  const normalizePriceText = (value: unknown) =>
+    String(value ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLocaleLowerCase("vi")
+      .trim();
+
+  const priceCategoryAliases: Record<string, string[]> = {
+    plastic: ["plastic", "nhua"],
+    paper: ["paper", "giay", "carton", "cardboard"],
+    metal: [
+      "metal",
+      "kim loai",
+      "aluminum",
+      "aluminium",
+      "steel",
+      "iron",
+      "copper",
+    ],
+    glass: ["glass", "thuy tinh"],
+    organic: ["organic", "huu co", "food waste"],
+    hazardous: ["hazardous", "nguy hai", "electronic", "dien tu", "battery"],
+    electronic: ["electronic", "dien tu"],
+    other: ["other", "khac", "general", "mixed trash"],
+  };
+  const getPostPriceLabel = (post: CollectionPost) => {
+    const type = normalizePriceText(post.waste_type);
+    const aliases = priceCategoryAliases[type] || [type];
+    // Nếu waste_type là tên vật liệu cụ thể, dùng đúng giá của vật liệu đó.
+    const exactMaterial = scrapPrices.find((price) => {
+      const name = normalizePriceText(price.name);
+      return name === type;
+    });
+    const categoryItems = exactMaterial
+      ? [exactMaterial]
+      : scrapPrices.filter((price) =>
+          aliases.some(
+            (alias) => normalizePriceText(price.category_name) === alias,
+          ),
+        );
+    if (!categoryItems.length) return null;
+    const unit = categoryItems.find((price) => price.unit)?.unit || "kg";
+    const matching = categoryItems.filter(
+      (price) => (price.unit || "kg") === unit,
     );
-    const formatDate = (value?: string) => {
-      if (!value) return "";
+    const mins = matching
+      .map((price) => Number(price.min_price))
+      .filter((v) => Number.isFinite(v) && v >= 0);
+    const maxs = matching
+      .map((price) => Number(price.max_price))
+      .filter((v) => Number.isFinite(v) && v >= 0);
+    if (!mins.length && !maxs.length) return null;
+    const format = (value: number) => `${value.toLocaleString("vi-VN")}đ`;
+    const min = mins.length ? Math.min(...mins) : null;
+    const max = maxs.length ? Math.max(...maxs) : null;
+    const range =
+      min !== null && max !== null
+        ? `${format(min)} – ${format(max)}`
+        : min !== null
+          ? `Từ ${format(min)}`
+          : `Đến ${format(max as number)}`;
+    return `${range}/${unit}`;
+  };
 
-      const date = new Date(value);
+  const renderPost = ({ item }: { item: CollectionPost }) => {
+    const liked = likedPosts.includes(item.id);
+    const rawStatus = isCompletedPost(item)
+      ? "COMPLETED"
+      : item.collection_status || item.status || item.flow_status;
+    const status = normalizeCollectionFlowStatus(rawStatus);
+    const statusColors = statusColor(status);
+    const images = normalizeImages(item.images, item.image_url);
+    const image = images[0];
+    const location =
+      item.current_location_name || item.address || "Chưa cập nhật địa chỉ";
+    const priceLabel = getPostPriceLabel(item);
 
-      return date.toLocaleDateString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-      });
-    };
     return (
-      <View style={styles.card}>
-        {/* USER */}
-        <View style={styles.userRow}>
+      <View style={styles.postCard}>
+        <View style={styles.postHeader}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{item.full_name?.[0] || "U"}</Text>
+            <Text style={styles.avatarText}>
+              {(item.full_name || "U").trim().charAt(0).toUpperCase()}
+            </Text>
           </View>
-
           <View style={styles.userInfo}>
-            <Text style={styles.userName}>
+            <Text style={styles.userName} numberOfLines={1}>
               {item.full_name || "Người dùng"}
             </Text>
-
             <Text style={styles.postTime}>
               {formatTimeAgo(Number(item.seconds_ago))}
+              {item.address ? ` · ${item.address}` : ""}
             </Text>
           </View>
+          <TouchableOpacity
+            accessibilityLabel="Xem chi tiết bài đăng"
+            style={styles.moreButton}
+            onPress={() => openPostDetail(item)}
+          >
+            <Text style={styles.moreText}>•••</Text>
+          </TouchableOpacity>
         </View>
 
-        {/* CAPTION */}
-        {!!item.caption && <Text style={styles.caption}>{item.caption}</Text>}
-
-        {/* IMAGES */}
-        {renderImages(normalizeImages(item.images, item.image_url), item)}
-
-        {/* INFO */}
-        <View style={styles.infoBox}>
-          <View
-            style={[
-              styles.statusBadge,
-              {
-                backgroundColor: statusColor(postStatus).bg,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.statusBadgeText,
-                {
-                  color: statusColor(postStatus).text,
-                },
-              ]}
-            >
-              {COLLECTION_FLOW_STATUS_LABELS[postStatus]}
-            </Text>
-          </View>
-          <Text style={styles.title}>{item.title}</Text>
-
-          <View style={styles.metaRow}>
-            <Package size={16} color={COLORS.primary} />
-
-            <Text style={styles.metaText}>{item.waste_type}</Text>
-          </View>
-
-          <View style={styles.metaRow}>
-            <MapPin size={16} color={COLORS.textMuted} />
-
-            <Text style={styles.metaText}>{item.address}</Text>
-            {!!item.current_location_name && (
-              <View style={styles.metaRow}>
-                <MapPin size={16} color={COLORS.primary} />
-
-                <Text style={styles.metaText}>
-                  {item.current_location_name}
+        <TouchableOpacity
+          activeOpacity={0.92}
+          onPress={() => openPostDetail(item)}
+          style={styles.postContent}
+        >
+          {image ? (
+            <Image source={{ uri: image }} style={styles.postImage} />
+          ) : (
+            <View style={[styles.postImage, styles.imagePlaceholder]}>
+              <Recycle size={34} color="#0B9B72" />
+              <Text style={styles.placeholderText}>Bài đăng thu gom</Text>
+            </View>
+          )}
+          <View style={styles.postDetails}>
+            <View style={styles.titleLine}>
+              <Text style={styles.postTitle} numberOfLines={2}>
+                {item.title || item.waste_type || "Bài đăng thu gom"}
+              </Text>
+              <View
+                style={[
+                  styles.statusBadge,
+                  { backgroundColor: statusColors.bg },
+                ]}
+              >
+                <Text
+                  style={[styles.statusText, { color: statusColors.text }]}
+                  numberOfLines={1}
+                >
+                  {getStatusLabel(status)}
+                </Text>
+              </View>
+            </View>
+            {!!item.waste_type && (
+              <View style={styles.wasteTypePill}>
+                <Recycle size={13} color="#07845D" />
+                <Text style={styles.wasteTypeText}>{getWasteTypeLabel(item.waste_type)}</Text>
+              </View>
+            )}
+            {item.quantity !== undefined && item.quantity !== null && (
+              <Text style={styles.quantityText}>
+                {`Số lượng: ${item.quantity}${item.unit ? ` ${item.unit}` : ""}`}
+              </Text>
+            )}
+            {priceLabel ? (
+              <View style={styles.postPriceRow}>
+                <Text style={styles.postPriceCaption}>Giá tham khảo</Text>
+                <Text style={styles.postPriceValue}>{priceLabel}</Text>
+              </View>
+            ) : null}
+            <View style={styles.locationRow}>
+              <MapPin size={14} color="#64748B" />
+              <Text style={styles.locationText} numberOfLines={2}>
+                {location}
+              </Text>
+            </View>
+            {!!item.start_date && (
+              <View style={styles.dateRow}>
+                <Clock3 size={13} color="#64748B" />
+                <Text style={styles.dateText} numberOfLines={1}>
+                  {formatDate(item.start_date)}
+                  {item.end_date ? ` → ${formatDate(item.end_date)}` : ""}
                 </Text>
               </View>
             )}
           </View>
+        </TouchableOpacity>
 
-          {!!item.start_date && (
-            <View style={styles.metaRow}>
-              <Clock3 size={16} color={COLORS.textMuted} />
+        {!!item.caption && (
+          <Text style={styles.caption} numberOfLines={3}>
+            {item.caption}
+          </Text>
+        )}
 
-              <Text style={styles.metaText}>
-                {formatDate(item.start_date)}
-
-                {item.end_date ? ` → ${formatDate(item.end_date)}` : ""}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {/* SOCIAL COUNT */}
-        <View style={styles.socialInfo}>
-          <Text style={styles.socialText}>❤️ {item.likes_count || 0}</Text>
-
-          <Text style={styles.socialText}>💬 {item.comments_count ?? 0}</Text>
-
-          <Text style={styles.socialText}>↗️ {item.shares_count || 0}</Text>
-        </View>
-
-        {/* ACTIONS */}
-        <View style={styles.actionRow}>
+        <View style={styles.socialRow}>
           <TouchableOpacity
-            style={styles.actionButton}
+            style={styles.socialAction}
             onPress={() => handleLike(item.id)}
           >
             <Heart
-              size={20}
-              color={liked ? "#FF3040" : COLORS.textDark}
-              fill={liked ? "#FF3040" : "transparent"}
+              size={18}
+              color={liked ? "#F04452" : "#64748B"}
+              fill={liked ? "#F04452" : "transparent"}
             />
-
-            <Text
-              style={[
-                styles.actionText,
-
-                liked && {
-                  color: "#FF3040",
-                },
-              ]}
-            >
-              Thích
+            <Text style={[styles.socialCount, liked && styles.likedCount]}>
+              {item.likes_count || 0}
             </Text>
           </TouchableOpacity>
-
           <TouchableOpacity
-            style={styles.actionButton}
-            onPress={() => handleComment(item)}
+            style={styles.socialAction}
+            onPress={() => openPostDetail(item)}
           >
-            <MessageCircle size={20} color={COLORS.textDark} />
-
-            <Text style={styles.actionText}>Bình luận</Text>
+            <MessageCircle size={18} color="#64748B" />
+            <Text style={styles.socialCount}>{item.comments_count ?? 0}</Text>
           </TouchableOpacity>
-
           <TouchableOpacity
-            style={styles.actionButton}
+            style={styles.socialAction}
             onPress={() => handleShare(item)}
           >
-            <Share2 size={20} color={COLORS.textDark} />
-
-            <Text style={styles.actionText}>Chia sẻ</Text>
+            <Share2 size={17} color="#64748B" />
+            <Text style={styles.socialCount}>{item.shares_count || 0}</Text>
           </TouchableOpacity>
+          <View style={styles.socialSpacer} />
+          {isApprovedCollector && status === "WAITING_COLLECTOR" && (
+            <TouchableOpacity
+              style={styles.smallAcceptButton}
+              onPress={() => handleAccept(item)}
+            >
+              <Truck size={15} color="#FFFFFF" />
+              <Text style={styles.smallAcceptText}>Nhận thu gom</Text>
+            </TouchableOpacity>
+          )}
         </View>
-
-        {/* ACCEPT */}
-        {canSendOffer && postStatus === "WAITING_COLLECTOR" ? (
-          <TouchableOpacity
-            style={styles.acceptButton}
-            onPress={() => handleAccept(item)}
-          >
-            <Truck size={20} color="#FFF" />
-
-            <Text style={styles.acceptText}>Gửi yêu cầu nhận thu gom</Text>
-          </TouchableOpacity>
-        ) : null}
       </View>
     );
   };
 
-  return (
-    <SafeAreaView style={styles.container}>
-      {/* HEADER */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Cộng đồng thu gom</Text>
-
-        <Text style={styles.headerSubtitle}>
-          Kết nối người cần tái chế và người thu gom ♻️
-        </Text>
-        {isApprovedCollector ? (
-          <Text style={styles.collectorHint}>
-            Chỉ có thể gửi yêu cầu ở các bài có trạng thái &quot;Chờ người
-            nhận&quot;.
+  const ListHeader = (
+    <View style={styles.feedHeader}>
+      <View style={styles.headingRow}>
+        <View style={styles.headingTextWrap}>
+          <Text style={styles.heading}>Cộng đồng thu gom</Text>
+          <Text style={styles.subtitle}>
+            Tìm kiếm và kết nối các bài đăng thu gom
           </Text>
-        ) : null}
+        </View>
+        <TouchableOpacity
+          style={styles.bookmarkButton}
+          onPress={() =>
+            Alert.alert(
+              "Bài đã lưu",
+              "Tính năng bài đã lưu chưa được kết nối với API.",
+            )
+          }
+        >
+          <Bookmark size={21} color="#0F766E" />
+        </TouchableOpacity>
       </View>
 
-      {/* POSTS */}
+      <View style={styles.searchBox}>
+        <Search size={18} color="#94A3B8" />
+        <TextInput
+          value={searchText}
+          onChangeText={setSearchText}
+          placeholder="Tìm kiếm loại rác, địa điểm, người đăng..."
+          placeholderTextColor="#94A3B8"
+          style={styles.searchInput}
+          returnKeyType="search"
+          accessibilityLabel="Tìm kiếm bài đăng"
+        />
+        {!!searchText && (
+          <TouchableOpacity onPress={() => setSearchText("")}>
+            <Text style={styles.clearSearch}>×</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
       <FlatList
-        data={posts}
-        keyExtractor={(item: any) => item.id}
-        renderItem={renderItem}
-        contentContainerStyle={{
-          padding: 20,
-          gap: 22,
-          paddingBottom: 120,
+        horizontal
+        data={FILTERS}
+        keyExtractor={(item) => item.key}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.categoryList}
+        renderItem={({ item: filter }) => {
+          const Icon = filter.icon;
+          const active = activeCategory === filter.key;
+          return (
+            <TouchableOpacity
+              style={styles.categoryItem}
+              onPress={() => setActiveCategory(filter.key)}
+            >
+              <View
+                style={[
+                  styles.categoryIcon,
+                  active && styles.categoryIconActive,
+                ]}
+              >
+                <Icon size={19} color={active ? "#FFFFFF" : "#0B9870"} />
+              </View>
+              <Text
+                style={[
+                  styles.categoryLabel,
+                  active && styles.categoryLabelActive,
+                ]}
+              >
+                {filter.label}
+              </Text>
+            </TouchableOpacity>
+          );
         }}
-        showsVerticalScrollIndicator={false}
       />
-      {/* CREATE POST FAB */}
+
+      <View style={styles.sortRow}>
+        <View style={styles.sortOptions}>
+          {SORT_OPTIONS.map((option) => {
+            const active = activeSort === option;
+            return (
+              <TouchableOpacity
+                key={option}
+                style={[styles.sortChip, active && styles.sortChipActive]}
+                onPress={() => setActiveSort(option)}
+              >
+                <Text
+                  style={[
+                    styles.sortChipText,
+                    active && styles.sortChipTextActive,
+                  ]}
+                >
+                  {option}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        <TouchableOpacity
+          style={[
+            styles.filterButton,
+            showFilters && styles.filterButtonActive,
+          ]}
+          onPress={() => setShowFilters((value) => !value)}
+        >
+          <SlidersHorizontal
+            size={15}
+            color={showFilters ? "#FFFFFF" : "#334155"}
+          />
+          <Text
+            style={[styles.filterText, showFilters && styles.filterTextActive]}
+          >
+            Bộ lọc
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {showFilters && (
+        <View style={styles.filterPanel}>
+          <Text style={styles.filterPanelTitle}>Lọc theo trạng thái</Text>
+          <View style={styles.filterStatusRow}>
+            {["Tất cả", "Đang thu gom", "Đã hoàn tất"].map((label) => (
+              <View key={label} style={styles.filterStatusChip}>
+                <Text style={styles.filterStatusText}>{label}</Text>
+              </View>
+            ))}
+          </View>
+          <Text style={styles.filterHint}>
+            Lọc khoảng cách và giá sẽ hoạt động khi API cung cấp tọa độ và giá
+            thu gom.
+          </Text>
+        </View>
+      )}
+
+      <View style={styles.sectionHeading}>
+        <Text style={styles.sectionTitle}>Bài đăng mới nhất</Text>
+        <Text style={styles.resultCount}>{filteredPosts.length} bài đăng</Text>
+      </View>
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+      <FlatList
+        data={filteredPosts}
+        keyExtractor={(item) => String(item.id)}
+        renderItem={renderPost}
+        ListHeaderComponent={ListHeader}
+        ListEmptyComponent={
+          <View style={styles.emptyState}>
+            <View style={styles.emptyIcon}>
+              <Search size={28} color="#0B9870" />
+            </View>
+            <Text style={styles.emptyTitle}>
+              {loading ? "Đang tải bài đăng..." : "Chưa tìm thấy bài đăng"}
+            </Text>
+            <Text style={styles.emptyText}>
+              {searchText || activeCategory !== "all"
+                ? "Thử thay đổi từ khóa hoặc chọn một loại rác khác."
+                : "Hiện chưa có bài đăng thu gom để hiển thị."}
+            </Text>
+            {!loading && (
+              <TouchableOpacity style={styles.retryButton} onPress={fetchPosts}>
+                <Text style={styles.retryText}>Tải lại</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        }
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      />
+
       <TouchableOpacity
         style={styles.fab}
         activeOpacity={0.9}
         onPress={() => router.push("/create_post")}
       >
-        <Plus size={26} color="#FFF" />
-
+        <Plus size={24} color="#FFFFFF" />
         <Text style={styles.fabText}>Tạo bài đăng</Text>
       </TouchableOpacity>
     </SafeAreaView>
@@ -465,355 +772,514 @@ export default function CollectionPostsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: "#F0F7FC",
   },
-
-  header: {
-    paddingHorizontal: 20,
+  listContent: {
+    paddingBottom: 120,
+  },
+  feedHeader: {
+    paddingHorizontal: 16,
     paddingTop: 10,
-    paddingBottom: 20,
   },
-
-  headerTitle: {
-    fontSize: 30,
-    fontWeight: "800",
-    color: COLORS.textDark,
-    marginBottom: 6,
-  },
-
-  headerSubtitle: {
-    color: COLORS.textMuted,
-    lineHeight: 22,
-  },
-  collectorHint: {
-    marginTop: 12,
-    color: "#64748B",
-    fontSize: 12,
-    fontWeight: "500",
-  },
-
-  card: {
-    backgroundColor: COLORS.cardBg,
-
-    borderRadius: 28,
-
-    paddingVertical: 18,
-
-    overflow: "hidden",
-  },
-
-  /* USER */
-  userRow: {
+  headingRow: {
     flexDirection: "row",
-
     alignItems: "center",
-
-    paddingHorizontal: 18,
-
+    justifyContent: "space-between",
     marginBottom: 16,
   },
-
-  avatar: {
-    width: 52,
-
-    height: 52,
-
-    borderRadius: 26,
-
-    backgroundColor: COLORS.primary,
-
-    justifyContent: "center",
-
-    alignItems: "center",
-  },
-
-  avatarText: {
-    color: "#FFF",
-
-    fontWeight: "800",
-
-    fontSize: 18,
-  },
-
-  userInfo: {
-    marginLeft: 12,
-  },
-
-  userName: {
-    fontSize: 16,
-
-    fontWeight: "700",
-
-    color: COLORS.textDark,
-  },
-
-  postTime: {
-    color: COLORS.textMuted,
-
-    marginTop: 4,
-  },
-  caption: {
-    paddingHorizontal: 18,
-    color: "#111827",
-    lineHeight: 26,
-    fontSize: 15,
-    marginBottom: 18,
-  },
-
-  imageRow: {
-    flexDirection: "row",
-    gap: 12,
-  },
-
-  multiImage: {
-    width: 260,
-
-    height: 240,
-
-    borderRadius: 22,
-  },
-
-  /* INFO */
-  infoBox: {
-    paddingHorizontal: 18,
-
-    paddingTop: 18,
-  },
-  statusBadge: {
-    alignSelf: "flex-start",
-
-    borderRadius: 999,
-
-    paddingVertical: 7,
-
-    paddingHorizontal: 14,
-
-    marginBottom: 14,
-  },
-  statusBadgeText: {
-    fontSize: 11,
-    fontWeight: "700",
-  },
-
-  title: {
-    fontSize: 22,
-
-    fontWeight: "800",
-
-    color: "#0F172A",
-
-    marginBottom: 14,
-
-    lineHeight: 30,
-  },
-  type: {
-    color: COLORS.primary,
-
-    fontWeight: "700",
-
-    marginBottom: 8,
-  },
-
-  address: {
-    color: COLORS.textMuted,
-
-    marginBottom: 8,
-
-    lineHeight: 22,
-  },
-
-  meta: {
-    color: COLORS.textDark,
-
-    marginBottom: 6,
-  },
-
-  /* ACTIONS */
-  actionRow: {
-    flexDirection: "row",
-
-    justifyContent: "space-around",
-
-    marginTop: 22,
-
-    borderTopWidth: 1,
-
-    borderBottomWidth: 1,
-
-    borderColor: COLORS.border,
-
-    paddingVertical: 14,
-  },
-
-  actionText: {
-    color: COLORS.textDark,
-
-    fontWeight: "600",
-  },
-
-  /* ACCEPT */
-
-  acceptText: {
-    color: "#FFF",
-
-    fontWeight: "800",
-
-    fontSize: 16,
-  },
-  imageGrid: {
-    paddingHorizontal: 18,
-
-    flexDirection: "row",
-
-    gap: 10,
-  },
-
-  imageWrapper: {
-    position: "relative",
-  },
-
-  feedImage: {
-    width: 120,
-    height: 120,
-    borderRadius: 18,
-  },
-
-  overlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-
-    backgroundColor: "rgba(0,0,0,0.45)",
-
-    justifyContent: "center",
-
-    alignItems: "center",
-
-    borderRadius: 18,
-  },
-
-  overlayText: {
-    color: "#FFF",
-
-    fontSize: 24,
-
-    fontWeight: "800",
-  },
-
-  metaRow: {
-    flexDirection: "row",
-
-    alignItems: "center",
-
-    marginBottom: 8,
-
-    gap: 8,
-  },
-
-  metaText: {
-    color: COLORS.textMuted,
-
+  headingTextWrap: {
     flex: 1,
-
-    lineHeight: 22,
+    paddingRight: 10,
   },
-
-  socialInfo: {
-    flexDirection: "row",
-
-    justifyContent: "space-between",
-
-    paddingHorizontal: 18,
-
-    marginTop: 18,
+  heading: {
+    fontSize: 25,
+    lineHeight: 31,
+    fontWeight: "800",
+    color: "#10233F",
+    letterSpacing: -0.5,
   },
-
-  socialText: {
-    color: COLORS.textMuted,
+  subtitle: {
+    marginTop: 4,
+    fontSize: 13,
+    lineHeight: 19,
+    color: "#64748B",
   },
-
-  actionButton: {
-    flexDirection: "row",
-
+  bookmarkButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
     alignItems: "center",
-
+    justifyContent: "center",
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E2EAF1",
+  },
+  searchBox: {
+    minHeight: 46,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 15,
+    paddingHorizontal: 13,
+    borderWidth: 1,
+    borderColor: "#E4ECF3",
+    gap: 9,
+    marginBottom: 15,
+    ...(Platform.OS === "web"
+      ? ({ boxShadow: "0px 2px 8px rgba(24, 60, 90, 0.04)" } as any)
+      : {}),
+  },
+  searchInput: {
+    flex: 1,
+    paddingVertical: 11,
+    fontSize: 13,
+    color: "#0F172A",
+    outlineStyle: "none" as any,
+  },
+  clearSearch: {
+    fontSize: 24,
+    color: "#94A3B8",
+    paddingHorizontal: 3,
+  },
+  categoryList: {
+    paddingBottom: 13,
+    gap: 17,
+  },
+  categoryItem: {
+    minWidth: 42,
+    alignItems: "center",
     gap: 6,
   },
-
-  acceptButton: {
-    marginTop: 20,
-
-    marginHorizontal: 18,
-
-    backgroundColor: "#16A34A",
-
-    paddingVertical: 18,
-
-    borderRadius: 22,
-
+  categoryIcon: {
+    width: 43,
+    height: 43,
+    borderRadius: 14,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E2EAF1",
     alignItems: "center",
-
     justifyContent: "center",
-
+  },
+  categoryIconActive: {
+    backgroundColor: "#0BA879",
+    borderColor: "#0BA879",
+  },
+  categoryLabel: {
+    fontSize: 10,
+    color: "#64748B",
+    fontWeight: "600",
+  },
+  categoryLabelActive: {
+    color: "#07845D",
+    fontWeight: "800",
+  },
+  sortRow: {
     flexDirection: "row",
-
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 17,
+  },
+  sortOptions: {
+    flex: 1,
+    flexDirection: "row",
+    gap: 6,
+  },
+  sortChip: {
+    flex: 1,
+    minHeight: 35,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E5EDF3",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sortChipActive: {
+    backgroundColor: "#DDF8EC",
+    borderColor: "#B7EBD5",
+  },
+  sortChipText: {
+    color: "#475569",
+    fontSize: 10,
+    fontWeight: "700",
+  },
+  sortChipTextActive: {
+    color: "#07845D",
+  },
+  filterButton: {
+    minHeight: 35,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E5EDF3",
+  },
+  filterButtonActive: {
+    backgroundColor: "#0B9870",
+    borderColor: "#0B9870",
+  },
+  filterText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#334155",
+  },
+  filterTextActive: {
+    color: "#FFFFFF",
+  },
+  filterPanel: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "#E1EAEF",
+  },
+  filterPanelTitle: {
+    color: "#172B45",
+    fontSize: 13,
+    fontWeight: "800",
+    marginBottom: 10,
+  },
+  filterStatusRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 7,
+  },
+  filterStatusChip: {
+    backgroundColor: "#F1F5F9",
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  filterStatusText: {
+    color: "#475569",
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  filterHint: {
+    color: "#94A3B8",
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 10,
+  },
+  sectionHeading: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 11,
+  },
+  sectionTitle: {
+    color: "#142943",
+    fontSize: 17,
+    fontWeight: "800",
+  },
+  resultCount: {
+    color: "#64748B",
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  priceHint: {
+    marginTop: 9,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    backgroundColor: "#EAF8F0",
+    borderWidth: 1,
+    borderColor: "#D4EFE0",
+  },
+  priceHintLabel: {
+    fontSize: 11,
+    color: "#64756B",
+    fontWeight: "600",
+  },
+  priceHintValue: {
+    marginTop: 2,
+    fontSize: 13,
+    color: "#078653",
+    fontWeight: "800",
+  },
+  postCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 22,
+    marginHorizontal: 12,
+    marginBottom: 13,
+    padding: 13,
+    borderWidth: 1,
+    borderColor: "#E8EEF4",
+    ...(Platform.OS === "web"
+      ? ({ boxShadow: "0px 4px 14px rgba(24, 60, 90, 0.05)" } as any)
+      : {
+          shadowColor: "#183C5A",
+          shadowOpacity: 0.04,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 3 },
+          elevation: 2,
+        }),
+  },
+  postHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 12,
+    gap: 9,
+  },
+  avatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#0BA879",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  userInfo: {
+    flex: 1,
+  },
+  userName: {
+    fontSize: 14,
+    color: "#172B45",
+    fontWeight: "800",
+  },
+  postTime: {
+    fontSize: 12,
+    color: "#8290A3",
+    marginTop: 3,
+  },
+  moreButton: {
+    width: 30,
+    height: 30,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  moreText: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: "#64748B",
+    letterSpacing: 1,
+  },
+  postContent: {
+    flexDirection: "row",
+    alignItems: "flex-start",
     gap: 10,
-
-    shadowColor: "#16A34A",
-
-    shadowOpacity: 0.2,
-
-    shadowRadius: 12,
-
-    shadowOffset: {
-      width: 0,
-      height: 5,
-    },
-
-    elevation: 5,
+    minWidth: 0,
+  },
+  postImage: {
+    width: 104,
+    height: 112,
+    flexShrink: 0,
+    borderRadius: 15,
+    backgroundColor: "#E6F4ED",
+  },
+  imagePlaceholder: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  placeholderText: {
+    fontSize: 9,
+    fontWeight: "700",
+    color: "#07845D",
+  },
+  postDetails: {
+    flex: 1,
+    minWidth: 0,
+    paddingTop: 2,
+  },
+  titleLine: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 5,
+    marginBottom: 7,
+  },
+  postTitle: {
+    flex: 1,
+    color: "#142943",
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "800",
+  },
+  statusBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 5,
+    borderRadius: 8,
+    maxWidth: 92,
+    flexShrink: 0,
+  },
+  statusText: {
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  wasteTypePill: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#E0F8EC",
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    marginBottom: 7,
+  },
+  wasteTypeText: {
+    color: "#07845D",
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  postPriceRow: {
+    marginTop: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: "#EAF8F0",
+    gap: 2,
+  },
+  postPriceCaption: { color: "#47715F", fontSize: 11, fontWeight: "600" },
+  postPriceValue: { color: "#087F5B", fontSize: 16, fontWeight: "800" },
+  quantityText: {
+    fontSize: 13,
+    color: "#243B53",
+    fontWeight: "700",
+    marginBottom: 7,
+  },
+  locationRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 5,
+    marginBottom: 6,
+  },
+  locationText: {
+    flex: 1,
+    color: "#64748B",
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  dateRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  dateText: {
+    flex: 1,
+    color: "#64748B",
+    fontSize: 11,
+  },
+  caption: {
+    marginTop: 10,
+    fontSize: 13,
+    lineHeight: 20,
+    color: "#64748B",
+  },
+  socialRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderTopWidth: 1,
+    borderTopColor: "#F0F3F6",
+    marginTop: 12,
+    paddingTop: 10,
+    gap: 18,
+  },
+  socialAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    minHeight: 26,
+  },
+  socialCount: {
+    fontSize: 11,
+    color: "#64748B",
+    fontWeight: "600",
+  },
+  likedCount: {
+    color: "#F04452",
+  },
+  socialSpacer: {
+    flex: 1,
+  },
+  smallAcceptButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "#0B9870",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  smallAcceptText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  emptyState: {
+    marginHorizontal: 16,
+    marginTop: 24,
+    padding: 24,
+    borderRadius: 22,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#E5EDF3",
+  },
+  emptyIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    backgroundColor: "#E0F8EC",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  emptyTitle: {
+    color: "#142943",
+    fontSize: 16,
+    fontWeight: "800",
+  },
+  emptyText: {
+    marginTop: 7,
+    color: "#64748B",
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: "center",
+  },
+  retryButton: {
+    marginTop: 15,
+    backgroundColor: "#0B9870",
+    borderRadius: 11,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+  },
+  retryText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "800",
   },
   fab: {
     position: "absolute",
-
-    right: 20,
-
-    bottom: 100,
-
-    backgroundColor: COLORS.primary,
-
+    right: 17,
+    bottom: 22,
+    backgroundColor: "#0B9870",
     flexDirection: "row",
-
     alignItems: "center",
-
-    paddingHorizontal: 18,
-
-    paddingVertical: 16,
-
+    paddingHorizontal: 17,
+    paddingVertical: 14,
     borderRadius: 999,
-
-    gap: 10,
-
-    shadowColor: "#000",
-
+    gap: 8,
+    shadowColor: "#000000",
     shadowOpacity: 0.18,
-
     shadowRadius: 10,
-
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-
+    shadowOffset: { width: 0, height: 4 },
     elevation: 8,
   },
-
   fabText: {
-    color: "#FFF",
-
+    color: "#FFFFFF",
     fontWeight: "800",
-
-    fontSize: 15,
+    fontSize: 13,
   },
 });

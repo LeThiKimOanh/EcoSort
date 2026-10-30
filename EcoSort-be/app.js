@@ -43,7 +43,18 @@ app.get(["/admin", "/admin/"], (_req, res) => {
   res.redirect(302, "/admin/views/portal.html");
 });
 
-app.use("/admin", express.static(adminStaticRoot));
+app.use("/admin", express.static(adminStaticRoot, {
+  maxAge: "1h",
+  etag: true,
+  lastModified: true,
+  setHeaders(res, filePath) {
+    if (/\.(html?)$/i.test(filePath)) {
+      res.setHeader("Cache-Control", "no-cache");
+    } else {
+      res.setHeader("Cache-Control", "public, max-age=3600, must-revalidate");
+    }
+  },
+}));
 
 app.use("/api/auth", authRoutes);
 app.use("/api/profile", profileRoutes);

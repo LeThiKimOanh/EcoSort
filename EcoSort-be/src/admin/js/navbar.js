@@ -103,7 +103,16 @@ async function loadNavbar() {
   }
 
   try {
-    const response = await fetch(new URL("navbar.html", window.location.href));
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 5000);
+    let response;
+    try {
+      response = await fetch(new URL("navbar.html", window.location.href), {
+        signal: controller.signal,
+      });
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
     if (!response.ok) {
       throw new Error(`Navbar request failed with status ${response.status}.`);
     }
@@ -149,4 +158,18 @@ function setActiveNavLink() {
   });
 }
 
-void loadNavbar();
+function prefetchAdminPages() {
+  const links = document.querySelectorAll('.nav-menu a[href$=".html"]');
+  links.forEach((link) => {
+    link.addEventListener("pointerenter", () => {
+      const href = link.getAttribute("href")?.split("?")[0];
+      if (!href) return;
+      fetch(href, { cache: "force-cache" }).catch(() => {});
+    }, { once: true });
+  });
+
+}
+
+void loadNavbar().then(() => {
+  prefetchAdminPages();
+});

@@ -25,9 +25,10 @@ import {
   BadgeCheck,
 } from "lucide-react-native";
 
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useProfileContext } from "@/contexts/profile-context";
 
 import COLORS from "../constants/colors";
 
@@ -44,6 +45,7 @@ import {
 
 export default function CollectionPostDetailScreen() {
   const router = useRouter();
+  const { profile } = useProfileContext();
   const { width } = useWindowDimensions();
 
   const params = useLocalSearchParams();
@@ -63,8 +65,9 @@ export default function CollectionPostDetailScreen() {
   const [commentsCount, setCommentsCount] = useState(post?.comments_count || 0);
 
   const [sharesCount, setSharesCount] = useState(post?.shares_count || 0);
-  const [priceMaterial, setPriceMaterial] =
-    useState<ScrapMaterialPrice | null>(null);
+  const [priceMaterial, setPriceMaterial] = useState<ScrapMaterialPrice | null>(
+    null,
+  );
   const [priceLoading, setPriceLoading] = useState(true);
   const [priceLoadError, setPriceLoadError] = useState(false);
 
@@ -209,12 +212,56 @@ export default function CollectionPostDetailScreen() {
   };
 
   const handleAccept = () => {
+    if (
+      post?.status === "COMPLETED" ||
+      post?.collection_status === "COMPLETED"
+    ) {
+      Alert.alert(
+        "Bài đăng đã hoàn tất",
+        "Bài đăng này không còn nhận yêu cầu thu gom.",
+      );
+      return;
+    }
+
+    const isCollector = profile?.role === "collector";
+    const isApprovedCollector =
+      isCollector &&
+      String(profile?.collectorStatus || "").toLowerCase() === "approved";
+
+    if (!isCollector) {
+      Alert.alert(
+        "Cần đăng ký người thu gom",
+        "Bạn phải đăng ký trở thành người thu gom mới được nhận thu gom.",
+        [
+          { text: "Để sau", style: "cancel" },
+          {
+            text: "Đăng ký ngay",
+            onPress: () => router.push("/collector-register"),
+          },
+        ],
+      );
+      return;
+    }
+
+    if (!isApprovedCollector) {
+      Alert.alert(
+        "Hồ sơ đang chờ duyệt",
+        "Bạn cần được quản trị viên phê duyệt hồ sơ người thu gom trước khi gửi yêu cầu nhận thu gom.",
+        [
+          { text: "Để sau", style: "cancel" },
+          {
+            text: "Xem đăng ký",
+            onPress: () => router.push("/collector-register"),
+          },
+        ],
+      );
+      return;
+    }
+
     router.push({
       pathname: "/user_accept",
-
       params: {
-        postId: post.id,
-
+        postId: String(post.id),
         postData: JSON.stringify(post),
       },
     });
@@ -253,14 +300,17 @@ export default function CollectionPostDetailScreen() {
   };
   const priceLabel = priceMaterial
     ? [
-          formatPrice(priceMaterial.min_price),
-          formatPrice(priceMaterial.max_price),
-        ]
-          .filter(Boolean)
-          .join(" - ")
+        formatPrice(priceMaterial.min_price),
+        formatPrice(priceMaterial.max_price),
+      ]
+        .filter(Boolean)
+        .join(" - ")
     : "";
   const postDescription = [post?.caption, post?.description]
-    .filter((value, index, values) => Boolean(value) && values.indexOf(value) === index)
+    .filter(
+      (value, index, values) =>
+        Boolean(value) && values.indexOf(value) === index,
+    )
     .join("\n\n");
   const wasteTypeLabel: Record<string, string> = {
     plastic: "Nhựa",
@@ -271,20 +321,37 @@ export default function CollectionPostDetailScreen() {
     electronic: "Điện tử",
     general: "Khác",
   };
+  const normalizeStatus = (value: unknown) =>
+    String(value || "")
+      .toUpperCase()
+      .replace(/[ -]/g, "_");
+  const detailStatus = normalizeStatus(
+    post?.collection_status || post?.status || post?.flow_status,
+  );
+  const detailStatusLabel =
+    detailStatus === "WAITING_COLLECTOR"
+      ? "Chưa có người nhận"
+      : detailStatus === "COLLECTING" || detailStatus === "IN_PROGRESS"
+        ? "Đã có người nhận · Đang thu gom"
+        : detailStatus === "COMPLETED"
+          ? "Đã hoàn tất"
+          : detailStatus === "CANCELLED"
+            ? "Đã hủy"
+            : "Đang cập nhật";
   const displayWasteType =
     wasteTypeLabel[String(post?.waste_type || "").toLowerCase()] ||
     post?.waste_type;
   const secondsAgo = Number(post?.seconds_ago);
   const postTime =
     Number.isFinite(secondsAgo) && post?.seconds_ago != null
-        ? secondsAgo < 60
-          ? "Vừa đăng"
-          : secondsAgo < 3600
-            ? `${Math.floor(secondsAgo / 60)} phút trước`
-            : secondsAgo < 86400
-              ? `${Math.floor(secondsAgo / 3600)} giờ trước`
-              : `${Math.floor(secondsAgo / 86400)} ngày trước`
-        : "Bài đăng thu gom";
+      ? secondsAgo < 60
+        ? "Vừa đăng"
+        : secondsAgo < 3600
+          ? `${Math.floor(secondsAgo / 60)} phút trước`
+          : secondsAgo < 86400
+            ? `${Math.floor(secondsAgo / 3600)} giờ trước`
+            : `${Math.floor(secondsAgo / 86400)} ngày trước`
+      : "Bài đăng thu gom";
 
   if (!post) {
     return (
@@ -296,6 +363,7 @@ export default function CollectionPostDetailScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
@@ -385,7 +453,9 @@ export default function CollectionPostDetailScreen() {
               </View>
             )}
             <View style={styles.authorDetails}>
-              <Text style={styles.userName}>{post.full_name || "Người dùng"}</Text>
+              <Text style={styles.userName}>
+                {post.full_name || "Người dùng"}
+              </Text>
               <Text style={styles.postTime}>{postTime}</Text>
             </View>
           </View>
@@ -396,13 +466,42 @@ export default function CollectionPostDetailScreen() {
               {!!displayWasteType &&
                 post.title &&
                 post.title !== displayWasteType && (
-                <Text style={styles.subtitle}>{displayWasteType}</Text>
-              )}
+                  <Text style={styles.subtitle}>{displayWasteType}</Text>
+                )}
             </View>
-            <View style={styles.statusBadge}>
-              <BadgeCheck size={15} color="#16845B" />
-              <Text style={styles.statusText}>
-                {post.status === "COMPLETED" ? "Đã hoàn tất" : "Thu gom"}
+            <View
+              style={[
+                styles.statusBadge,
+                detailStatus === "COLLECTING" || detailStatus === "IN_PROGRESS"
+                  ? styles.statusBadgeCollecting
+                  : detailStatus === "COMPLETED"
+                    ? styles.statusBadgeCompleted
+                    : null,
+              ]}
+            >
+              <BadgeCheck
+                size={15}
+                color={
+                  detailStatus === "COLLECTING" ||
+                  detailStatus === "IN_PROGRESS"
+                    ? "#1767B2"
+                    : detailStatus === "COMPLETED"
+                      ? "#047857"
+                      : "#16845B"
+                }
+              />
+              <Text
+                style={[
+                  styles.statusText,
+                  detailStatus === "COLLECTING" ||
+                  detailStatus === "IN_PROGRESS"
+                    ? styles.statusTextCollecting
+                    : detailStatus === "COMPLETED"
+                      ? styles.statusTextCompleted
+                      : null,
+                ]}
+              >
+                {detailStatusLabel}
               </Text>
             </View>
           </View>
@@ -418,8 +517,8 @@ export default function CollectionPostDetailScreen() {
                 {priceLoading
                   ? "Đang tải giá tham khảo..."
                   : priceLoadError
-                  ? "Không tải được giá tham khảo"
-                  : "Chưa có giá cho vật liệu này"}
+                    ? "Không tải được giá tham khảo"
+                    : "Chưa có giá cho vật liệu này"}
               </Text>
             )}
           </View>
@@ -558,7 +657,7 @@ export default function CollectionPostDetailScreen() {
         <TouchableOpacity style={styles.acceptButton} onPress={handleAccept}>
           <Truck size={20} color="#FFF" />
 
-          <Text style={styles.acceptText}>Nhận thu gom</Text>
+          <Text style={styles.acceptText}>Gửi yêu cầu nhận thu gom</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -707,8 +806,20 @@ const styles = StyleSheet.create({
 
   statusText: {
     color: "#16845B",
-    fontSize: 10,
-    fontWeight: "700",
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  statusBadgeCollecting: {
+    backgroundColor: "#E0F0FF",
+  },
+  statusTextCollecting: {
+    color: "#1767B2",
+  },
+  statusBadgeCompleted: {
+    backgroundColor: "#D1FAE5",
+  },
+  statusTextCompleted: {
+    color: "#047857",
   },
 
   priceBlock: {
@@ -720,15 +831,15 @@ const styles = StyleSheet.create({
   },
 
   priceTitle: {
-    fontSize: 12,
+    fontSize: 13,
     color: COLORS.textMuted,
-    fontWeight: "600",
+    fontWeight: "700",
   },
 
   priceValue: {
     color: COLORS.primary,
-    fontSize: 18,
-    lineHeight: 25,
+    fontSize: 21,
+    lineHeight: 29,
     fontWeight: "800",
     marginTop: 3,
   },
@@ -961,5 +1072,4 @@ const styles = StyleSheet.create({
 
     marginRight: 10,
   },
-
 });

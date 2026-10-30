@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   ActivityIndicator,
@@ -88,14 +88,11 @@ export default function OfferReviewScreen() {
 
   const paymentMethod = "cash";
 
-  useEffect(() => {
-    loadDetail();
-  }, [offerId]);
-
-  const loadDetail = async () => {
+  const loadDetail = useCallback(async () => {
     try {
       if (!offerId) return;
 
+      setLoading(true);
       const res = await getOfferDetailForOwner(offerId);
 
       const data = res.data;
@@ -111,7 +108,11 @@ export default function OfferReviewScreen() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [offerId]);
+
+  useEffect(() => {
+    void Promise.resolve().then(loadDetail);
+  }, [loadDetail]);
 
   const statusLabel = useMemo(() => {
     return collectionFlowStatusLabel(

@@ -35,6 +35,46 @@ function resolveBaseApi() {
 }
 
 const BASE_API = resolveBaseApi();
+const API_REQUEST_TIMEOUT_MS = 15000;
+const API_GET_CACHE_TTL_MS = 30000;
+const apiGetCache = new Map();
+
+async function cachedGet(url, fetcher) {
+  const now = Date.now();
+  const cached = apiGetCache.get(url);
+  if (cached?.expiresAt > now) return cached.data;
+
+  if (cached?.pending) return cached.pending;
+
+  const pending = Promise.resolve().then(fetcher).then((data) => {
+    apiGetCache.set(url, {
+      data,
+      expiresAt: Date.now() + API_GET_CACHE_TTL_MS,
+    });
+    return data;
+  }).catch((error) => {
+    apiGetCache.delete(url);
+    throw error;
+  });
+
+  apiGetCache.set(url, { pending });
+  return pending;
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = API_REQUEST_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      throw new Error("Máy chủ phản hồi quá lâu. Vui lòng thử lại.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
 
 const ADMIN_JWT_STORAGE = "ecosort_admin_jwt";
 const ADMIN_EMAIL_STORAGE = "ecosort_admin_email";
@@ -107,44 +147,60 @@ function getAdminMe() {
 }
 
 async function request(url, options = {}) {
-  try {
-    const isFormData = options.body instanceof FormData;
+  const method = String(options.method || "GET").toUpperCase();
+  const execute = async () => {
+    try {
+      const isFormData = options.body instanceof FormData;
 
-    const res = await fetch(url, {
-      ...options,
-      headers: {
-        ...(options.headers || {}),
-        ...(isFormData ? {} : { "Content-Type": "application/json" }),
-      },
-    });
+      const res = await fetchWithTimeout(url, {
+        ...options,
+        headers: {
+          ...(options.headers || {}),
+          ...(isFormData ? {} : { "Content-Type": "application/json" }),
+        },
+      });
 
-    const data = await res.json();
-    return data;
-  } catch (error) {
-    console.error("API ERROR:", error);
-    throw error;
-  }
+      const data = await res.json();
+      if (method !== "GET") {
+        for (const key of apiGetCache.keys()) apiGetCache.delete(key);
+      }
+      return data;
+    } catch (error) {
+      console.error("API ERROR:", error);
+      throw error;
+    }
+  };
+
+  return method === "GET" ? cachedGet(url, execute) : execute();
 }
 
 async function adminRequest(path, options = {}) {
   const url = `${BASE_API}/admin${path.startsWith("/") ? path : `/${path}`}`;
-  const token = getStoredAdminJwt();
-  const isFormData = options.body instanceof FormData;
-  const headers = {
-    ...(options.headers || {}),
-    ...(isFormData ? {} : { "Content-Type": "application/json" }),
-  };
-  if (token) headers.Authorization = `Bearer ${token}`;
+  const method = String(options.method || "GET").toUpperCase();
+  const execute = async () => {
+    const token = getStoredAdminJwt();
+    const isFormData = options.body instanceof FormData;
+    const headers = {
+      ...(options.headers || {}),
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(url, { ...options, headers });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data.message || res.statusText || "Admin API lỗi");
-    err.status = res.status;
-    err.data = data;
-    throw err;
-  }
-  return data;
+    const res = await fetchWithTimeout(url, { ...options, headers });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.message || res.statusText || "Admin API lỗi");
+      err.status = res.status;
+      err.data = data;
+      throw err;
+    }
+    if (method !== "GET") {
+      for (const key of apiGetCache.keys()) apiGetCache.delete(key);
+    }
+    return data;
+  };
+
+  return method === "GET" ? cachedGet(url, execute) : execute();
 }
 
 async function adminAuthRequest(path, options = {}) {
@@ -157,7 +213,7 @@ async function adminAuthRequest(path, options = {}) {
   };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(url, { ...options, headers });
+  const res = await fetchWithTimeout(url, { ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.message || res.statusText || "Admin auth lỗi");
@@ -226,7 +282,7 @@ const API = {
 
   ADMIN_AUTH: {
     REGISTER: (body) =>
-      fetch(`${BASE_API}/admin-auth/register`, {
+      fetchWithTimeout(`${BASE_API}/admin-auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -237,7 +293,7 @@ const API = {
       }),
 
     VERIFY_EMAIL: (body) =>
-      fetch(`${BASE_API}/admin-auth/verify-email`, {
+      fetchWithTimeout(`${BASE_API}/admin-auth/verify-email`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -248,7 +304,7 @@ const API = {
       }),
 
     RESEND_OTP: (email) =>
-      fetch(`${BASE_API}/admin-auth/resend-otp`, {
+      fetchWithTimeout(`${BASE_API}/admin-auth/resend-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
@@ -259,7 +315,7 @@ const API = {
       }),
 
     async LOGIN(email, password) {
-      const res = await fetch(`${BASE_API}/admin-auth/login`, {
+      const res = await fetchWithTimeout(`${BASE_API}/admin-auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
