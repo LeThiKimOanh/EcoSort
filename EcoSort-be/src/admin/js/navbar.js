@@ -7,7 +7,7 @@ function topbarAvatarPlaceholder() {
   );
 }
 
-const NAVBAR_CACHE_KEY = "ecosort-admin-navbar-v3";
+const NAVBAR_CACHE_KEY = "ecosort-admin-navbar-v4";
 
 function renderNavbar(html) {
   const template = document.createElement("template");
@@ -102,31 +102,42 @@ async function loadNavbar() {
     }
   }
 
-  try {
+  const navbarUrl = new URL("navbar.html", window.location.href);
+  let lastError = null;
+
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 5000);
-    let response;
+    const timeoutId = window.setTimeout(() => controller.abort(), 8000);
     try {
-      response = await fetch(new URL("navbar.html", window.location.href), {
+      const response = await fetch(navbarUrl, {
         signal: controller.signal,
+        cache: "no-cache",
       });
+      if (!response.ok) {
+        throw new Error(
+          `Navbar request failed with status ${response.status}.`,
+        );
+      }
+      const html = await response.text();
+      renderNavbar(html);
+      void refreshTopbarAdmin();
+      try {
+        sessionStorage.setItem(NAVBAR_CACHE_KEY, html);
+      } catch (error) {
+        console.warn("Unable to cache navbar:", error);
+      }
+      return;
+    } catch (error) {
+      lastError = error;
+      if (attempt === 1) {
+        console.warn("Retrying navbar load...");
+      }
     } finally {
       window.clearTimeout(timeoutId);
     }
-    if (!response.ok) {
-      throw new Error(`Navbar request failed with status ${response.status}.`);
-    }
-    const html = await response.text();
-    renderNavbar(html);
-    void refreshTopbarAdmin();
-    try {
-      sessionStorage.setItem(NAVBAR_CACHE_KEY, html);
-    } catch (error) {
-      console.warn("Unable to cache navbar:", error);
-    }
-  } catch (error) {
-    console.error("Failed to load navbar:", error);
   }
+
+  console.error("Failed to load navbar after retry:", lastError);
 }
 
 function setActiveNavLink() {
@@ -161,13 +172,16 @@ function setActiveNavLink() {
 function prefetchAdminPages() {
   const links = document.querySelectorAll('.nav-menu a[href$=".html"]');
   links.forEach((link) => {
-    link.addEventListener("pointerenter", () => {
-      const href = link.getAttribute("href")?.split("?")[0];
-      if (!href) return;
-      fetch(href, { cache: "force-cache" }).catch(() => {});
-    }, { once: true });
+    link.addEventListener(
+      "pointerenter",
+      () => {
+        const href = link.getAttribute("href")?.split("?")[0];
+        if (!href) return;
+        fetch(href, { cache: "force-cache" }).catch(() => {});
+      },
+      { once: true },
+    );
   });
-
 }
 
 void loadNavbar().then(() => {
