@@ -375,9 +375,10 @@ const API = {
         method: "PUT",
       }),
 
-    REJECT: (id) =>
+    REJECT: (id, reason = "") =>
       adminRequest(`/collection-posts/${id}/reject`, {
         method: "PUT",
+        body: JSON.stringify({ reason }),
       }),
 
     DELETE: (id) =>

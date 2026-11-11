@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
 import {
-  Alert,
   Modal,
   Pressable,
   SafeAreaView,
@@ -24,10 +23,6 @@ import { getCollectorSummary } from "@/services/collection_post.service";
 import UserAvatar from "@/components/UserAvatar";
 import { useProfileContext } from "@/contexts/profile-context";
 import { removeToken } from "@/utils/storage";
-import {
-  getMyRevokeStatus,
-  REVOKE_LOCK_MESSAGE,
-} from "@/services/collector.service";
 import { getMyStats } from "@/services/profile.service";
 
 export default function ProfileScreen() {
@@ -243,44 +238,6 @@ export default function ProfileScreen() {
               onPress={() => {
                 if (activity.key === "scan-history") {
                   router.push("/scan_result_history");
-                  return;
-                }
-                if (activity.key === "collector-request") {
-                  router.push("/collector-register");
-                  return;
-                }
-                if (activity.key === "collector-requests") {
-                  router.push("/collector_nearby");
-                  return;
-                }
-                if (activity.key === "collector-revoke") {
-                  void (async () => {
-                    try {
-                      const status = await getMyRevokeStatus();
-                      if (status.lock?.isLocked) {
-                        Alert.alert(
-                          "Tạm khóa gửi yêu cầu",
-                          status.lock.message || REVOKE_LOCK_MESSAGE,
-                        );
-                        return;
-                      }
-                    } catch {
-                      /* vẫn cho vào màn nếu không kiểm tra được */
-                    }
-                    router.push("/collector_revoke_request");
-                  })();
-                  return;
-                }
-                if (activity.key === "collector-transactions") {
-                  router.push("/user_accept");
-                  return;
-                }
-                if (activity.key === "pickup-my-posts") {
-                  router.push("/my_pickup_posts");
-                }
-                if (activity.key === "post-history") {
-                  router.push("/(tabs)/profile/post_history");
-                  return;
                 }
               }}
             >
@@ -317,16 +274,6 @@ export default function ProfileScreen() {
               onPress={() => {
                 if (isToggle) return;
 
-                if (item.key === "post-history") {
-                  router.push("/(tabs)/profile/post_history");
-                  return;
-                }
-
-                if (item.key === "scan-history") {
-                  router.push("/scan_result_history");
-                  return;
-                }
-
                 if (item.key === "edit") {
                   router.push("/(tabs)/profile/edit");
                   return;
@@ -337,10 +284,6 @@ export default function ProfileScreen() {
                   return;
                 }
 
-                if (item.key === "pickup") {
-                  router.push("/user_accept");
-                  return;
-                }
                 if (isLogout) {
                   setIsLogoutModalOpen(true);
                 }

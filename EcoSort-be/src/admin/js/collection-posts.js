@@ -199,7 +199,11 @@ async function approvePost(id) {
 ========================= */
 async function rejectPost(id) {
   try {
-    await API.ADMIN_COLLECTION_POSTS.REJECT(id);
+    // Lý do không bắt buộc; bấm Cancel thì hủy thao tác. Lý do sẽ gửi kèm thông báo cho người đăng.
+    const reason = prompt("Lý do từ chối (có thể để trống):", "");
+    if (reason === null) return;
+
+    await API.ADMIN_COLLECTION_POSTS.REJECT(id, reason.trim());
 
     loadPosts();
   } catch (err) {

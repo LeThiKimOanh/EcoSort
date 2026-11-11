@@ -308,9 +308,62 @@ exports.likePost = async (req, res) => {
   }
 };
 
+/** Lấy thông tin tối thiểu của bài (chủ bài, tiêu đề, trạng thái duyệt) để gửi thông báo. */
+async function getPostBrief(postId) {
+  try {
+    try {
+      const r = await pool.query(
+        `SELECT id, user_id, title, approval_status
+         FROM collection_posts WHERE id = $1::uuid`,
+        [postId],
+      );
+      return r.rows[0] ?? null;
+    } catch (err) {
+      if (err?.code !== "42703") throw err;
+      // DB cũ chưa có cột approval_status
+      const r = await pool.query(
+        `SELECT id, user_id, title FROM collection_posts WHERE id = $1::uuid`,
+        [postId],
+      );
+      return r.rows[0] ?? null;
+    }
+  } catch {
+    return null;
+  }
+}
+
+/** Gửi thông báo tới chủ bài; lỗi thông báo không được làm hỏng thao tác của admin. */
+async function notifyPostOwner(post, { type, title, body, metadata }) {
+  if (!post?.user_id) return;
+  try {
+    await notificationModel.createNotification({
+      user_id: post.user_id,
+      type,
+      title,
+      body,
+      metadata,
+    });
+  } catch (err) {
+    console.error("NOTIFY POST OWNER ERROR:", err.message);
+  }
+}
+
+const postLabel = (post) =>
+  post?.title ? `"${String(post.title).trim()}"` : "của bạn";
+
 exports.approvePost = async (req, res) => {
   try {
+    const before = await getPostBrief(req.params.id);
     const post = await collectionPostModel.approvePost(req.params.id);
+
+    if (post && String(before?.approval_status).toUpperCase() !== "APPROVED") {
+      await notifyPostOwner(before ?? post, {
+        type: "post_approved",
+        title: "Bài đăng đã được duyệt",
+        body: `Bài đăng ${postLabel(before ?? post)} đã được admin duyệt và hiển thị cho người thu gom.`,
+        metadata: { postId: post.id, status: "APPROVED" },
+      });
+    }
 
     res.json({
       success: true,
@@ -324,7 +377,25 @@ exports.approvePost = async (req, res) => {
 };
 exports.rejectPost = async (req, res) => {
   try {
+    const reason = String(req.body?.reason ?? "").trim();
+    const before = await getPostBrief(req.params.id);
     const post = await collectionPostModel.rejectPost(req.params.id);
+
+    if (post && String(before?.approval_status).toUpperCase() !== "REJECTED") {
+      const label = postLabel(before ?? post);
+      await notifyPostOwner(before ?? post, {
+        type: "post_rejected",
+        title: "Bài đăng bị từ chối",
+        body: reason
+          ? `Bài đăng ${label} đã bị từ chối. Lý do: ${reason}`
+          : `Bài đăng ${label} đã bị admin từ chối.`,
+        metadata: {
+          postId: post.id,
+          status: "REJECTED",
+          ...(reason ? { reason } : {}),
+        },
+      });
+    }
 
     res.json({
       success: true,
@@ -338,7 +409,17 @@ exports.rejectPost = async (req, res) => {
 };
 exports.deletePost = async (req, res) => {
   try {
-    await collectionPostModel.deletePost(req.params.id);
+    const before = await getPostBrief(req.params.id);
+    const deleted = await collectionPostModel.deletePost(req.params.id);
+
+    if (deleted) {
+      await notifyPostOwner(before ?? deleted, {
+        type: "post_deleted",
+        title: "Bài đăng đã bị xóa",
+        body: `Bài đăng ${postLabel(before ?? deleted)} đã bị admin xóa khỏi hệ thống.`,
+        metadata: { postId: deleted.id, status: "DELETED" },
+      });
+    }
 
     res.json({
       success: true,
