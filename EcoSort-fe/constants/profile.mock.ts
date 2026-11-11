@@ -68,12 +68,6 @@ export const MENU_BY_ROLE: Record<UserRole, ProfileMenuItem[]> = {
       action: "view",
     },
     {
-      key: "pickup",
-      label: "Yêu cầu thu gom",
-      icon: "archive-outline",
-      action: "view",
-    },
-    {
       key: "darkmode",
       label: "Chế độ tối",
       icon: "moon-outline",
@@ -84,18 +78,6 @@ export const MENU_BY_ROLE: Record<UserRole, ProfileMenuItem[]> = {
       label: "Đăng xuất",
       icon: "log-out-outline",
       action: "logout",
-    },
-    {
-      key: "post-history",
-      label: "Lịch sử bài đăng",
-      icon: "time-outline",
-      action: "view",
-    },
-    {
-      key: "scan-history",
-      label: "Lịch sử phân loại AI",
-      icon: "scan-outline",
-      action: "view",
     },
   ],
 };
@@ -113,64 +95,14 @@ export const STATS_BY_ROLE: Record<UserRole, ProfileStatItem[]> = {
   ],
 };
 
-export const ACTIVITY_BY_ROLE: Record<UserRole, ProfileActivityItem[]> = {
-  user: [
-    {
-      key: "scan-history",
-      title: "Lịch sử phân loại AI",
-      subtitle: "Xem kết quả phân loại, độ tin cậy và hướng dẫn xử lý.",
-      icon: "scan-outline",
-    },
-    {
-      key: "pickup-my-posts",
-      title: "Bài đăng thu gom của tôi",
-      subtitle: "Theo dõi trạng thái chờ nhận, đang thu gom, đã hoàn tất.",
-      icon: "newspaper-outline",
-    },
+const SCAN_HISTORY_ACTIVITY: ProfileActivityItem = {
+  key: "scan-history",
+  title: "Lịch sử phân loại AI",
+  subtitle: "Xem kết quả phân loại, độ tin cậy và hướng dẫn xử lý.",
+  icon: "scan-outline",
+};
 
-    {
-      key: "collector-request",
-      title: "Đăng ký trở thành người thu gom",
-      subtitle: "Gửi yêu cầu để hệ thống web admin duyệt.",
-      icon: "person-add-outline",
-    },
-    {
-      key: "post-history",
-      title: "Lịch sử bài đăng",
-      subtitle: "Xem lại các bài đăng thu gom bạn đã tạo và kết quả của chúng.",
-      icon: "time-outline",
-    },
-  ],
-  collector: [
-    {
-      key: "collector-requests",
-      title: "Yêu cầu thu gom gần bạn",
-      subtitle: "Xem danh sách người dùng cần thu gom trong khu vực.",
-      icon: "location-outline",
-    },
-    {
-      key: "collector-transactions",
-      title: "Lịch sử giao dịch thu gom",
-      subtitle: "Quản lý đơn đã nhận, thời gian và trạng thái hoàn tất.",
-      icon: "receipt-outline",
-    },
-    {
-      key: "collector-performance",
-      title: "Hiệu suất thu gom",
-      subtitle: "Theo dõi tỉ lệ hoàn tất và điểm đánh giá từ người dùng.",
-      icon: "bar-chart-outline",
-    },
-    {
-      key: "collector-revoke",
-      title: "Yêu cầu hủy tư cách thu gom",
-      subtitle: "Gửi đơn xin hủy tư cách và theo dõi trạng thái xét duyệt.",
-      icon: "person-remove-outline",
-    },
-    {
-      key: "post-history",
-      title: "Lịch sử bài đăng",
-      subtitle: "Xem lại các bài đăng thu gom bạn đã tạo và kết quả của chúng.",
-      icon: "time-outline",
-    },
-  ],
+export const ACTIVITY_BY_ROLE: Record<UserRole, ProfileActivityItem[]> = {
+  user: [SCAN_HISTORY_ACTIVITY],
+  collector: [SCAN_HISTORY_ACTIVITY],
 };

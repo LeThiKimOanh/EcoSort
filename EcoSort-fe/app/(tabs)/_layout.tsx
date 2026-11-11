@@ -1,30 +1,60 @@
 import { Tabs } from "expo-router";
 import { Ionicons, Feather } from "@expo/vector-icons";
-import { View, Text, StyleSheet } from "react-native";
+import { ReactNode } from "react";
+import { Text, StyleSheet, useWindowDimensions, View } from "react-native";
+
+const TAB_COUNT = 5;
+
+function TabButton({
+  focused,
+  label,
+  width,
+  children,
+}: {
+  focused: boolean;
+  label: string;
+  width: number;
+  children: ReactNode;
+}) {
+  return (
+    <View style={[styles.tabItem, { width }, focused && styles.tabItemActive]}>
+      {children}
+      <Text
+        numberOfLines={1}
+        allowFontScaling={false}
+        style={focused ? styles.tabTextActive : styles.tabText}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
 
 export default function TabLayout() {
+  const { width: screenWidth } = useWindowDimensions();
+  const itemWidth = Math.min(72, Math.floor(screenWidth / TAB_COUNT) - 8);
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarStyle: styles.tabBar,
         tabBarShowLabel: false,
+        tabBarItemStyle: styles.tabBarItem,
+        tabBarIconStyle: { width: itemWidth, height: 52 },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           tabBarIcon: ({ focused }) => (
-            <View style={[styles.tabItem, focused && styles.tabItemActive]}>
+            <TabButton focused={focused} label="Trang chủ" width={itemWidth}>
               <Feather
                 name="home"
-                size={20}
+                size={18}
                 color={focused ? "#0A704F" : "#999"}
               />
-              <Text style={focused ? styles.tabTextActive : styles.tabText}>
-                Trang chủ
-              </Text>
-            </View>
+            </TabButton>
           ),
         }}
       />
@@ -32,16 +62,13 @@ export default function TabLayout() {
         name="scan_home"
         options={{
           tabBarIcon: ({ focused }) => (
-            <View style={[styles.tabItem, focused && styles.tabItemActive]}>
+            <TabButton focused={focused} label="Quét rác" width={itemWidth}>
               <Ionicons
                 name="scan-outline"
-                size={22}
+                size={20}
                 color={focused ? "#0A704F" : "#999"}
               />
-              <Text style={focused ? styles.tabTextActive : styles.tabText}>
-                Quét rác
-              </Text>
-            </View>
+            </TabButton>
           ),
         }}
       />
@@ -49,16 +76,27 @@ export default function TabLayout() {
         name="collection_post"
         options={{
           tabBarIcon: ({ focused }) => (
-            <View style={[styles.tabItem, focused && styles.tabItemActive]}>
+            <TabButton focused={focused} label="Bài đăng" width={itemWidth}>
               <Feather
                 name="package"
-                size={22}
+                size={20}
                 color={focused ? "#0A704F" : "#999"}
               />
-              <Text style={focused ? styles.tabTextActive : styles.tabText}>
-                Bài đăng
-              </Text>
-            </View>
+            </TabButton>
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="collection_hub"
+        options={{
+          tabBarIcon: ({ focused }) => (
+            <TabButton focused={focused} label="Thu gom" width={itemWidth}>
+              <Ionicons
+                name="bicycle-outline"
+                size={20}
+                color={focused ? "#0A704F" : "#999"}
+              />
+            </TabButton>
           ),
         }}
       />
@@ -66,16 +104,13 @@ export default function TabLayout() {
         name="profile"
         options={{
           tabBarIcon: ({ focused }) => (
-            <View style={[styles.tabItem, focused && styles.tabItemActive]}>
+            <TabButton focused={focused} label="Cá nhân" width={itemWidth}>
               <Feather
                 name="user"
-                size={22}
+                size={20}
                 color={focused ? "#0A704F" : "#999"}
               />
-              <Text style={focused ? styles.tabTextActive : styles.tabText}>
-                Cá nhân
-              </Text>
-            </View>
+            </TabButton>
           ),
         }}
       />
@@ -86,8 +121,8 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   tabBar: {
     height: 80,
-    paddingBottom: 10,
-    paddingTop: 10,
+    paddingBottom: 8,
+    paddingTop: 8,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     position: "absolute",
@@ -100,11 +135,17 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
   },
 
+  tabBarItem: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 0,
+  },
+
   tabItem: {
     alignItems: "center",
     justifyContent: "center",
-    width: 70,
-    height: 55,
+    height: 52,
     borderRadius: 16,
     flexDirection: "column",
   },
@@ -115,17 +156,21 @@ const styles = StyleSheet.create({
 
   tabText: {
     fontSize: 10,
+    lineHeight: 13,
     color: "#999",
-    marginTop: 3,
+    marginTop: 2,
     fontWeight: "500",
     textAlign: "center",
+    width: "100%",
   },
 
   tabTextActive: {
     fontSize: 10,
+    lineHeight: 13,
     color: "#0A704F",
     fontWeight: "700",
-    marginTop: 3,
+    marginTop: 2,
     textAlign: "center",
+    width: "100%",
   },
 });

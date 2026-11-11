@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, type ComponentRef } from "react";
 import {
   View,
   Text,
@@ -17,7 +17,7 @@ export default function VerifyOTP() {
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [loading, setLoading] = useState(false);
 
-  const inputs = useRef<(TextInput | null)[]>([]);
+  const inputs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
 
   useEffect(() => {
     inputs.current[0]?.focus();
