@@ -56,7 +56,7 @@ const validatePayload = (body, { creating = false } = {}) => {
 };
 
 const listSql = `
-  SELECT sm.id, sm.name, sm.category_id, wc.name AS category_name,
+  SELECT sm.id, sm.name, sm.category_id, COALESCE(NULLIF(wc.name_vi, ''), wc.name) AS category_name,
          sm.waste_item_id, wi.ai_label, wi.is_recyclable,
          COALESCE(sm.description, wi.description) AS description,
          sm.unit, sm.min_price, sm.max_price, sm.image_url,
@@ -133,20 +133,16 @@ exports.createMaterial = async (req, res) => {
         .json({ success: false, message: "Danh mục không hợp lệ." });
     }
     if (data.isAiSupported && !data.aiLabel) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Vật liệu hỗ trợ AI cần có nhãn AI (ai_label).",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Vật liệu hỗ trợ AI cần có nhãn AI (ai_label).",
+      });
     }
     if (data.isAiSupported && !data.categoryId) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Vật liệu hỗ trợ AI cần chọn danh mục rác.",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Vật liệu hỗ trợ AI cần chọn danh mục rác.",
+      });
     }
 
     await client.query("BEGIN");
@@ -195,14 +191,12 @@ exports.createMaterial = async (req, res) => {
   } catch (error) {
     await client.query("ROLLBACK");
     console.error("CREATE SCRAP MATERIAL ERROR:", error);
-    return res
-      .status(error.status || 500)
-      .json({
-        success: false,
-        message: error.status
-          ? error.message
-          : "Không thể thêm vật liệu phế liệu.",
-      });
+    return res.status(error.status || 500).json({
+      success: false,
+      message: error.status
+        ? error.message
+        : "Không thể thêm vật liệu phế liệu.",
+    });
   } finally {
     client.release();
   }
@@ -251,20 +245,16 @@ exports.updateMaterial = async (req, res) => {
         req.body.is_recyclable ?? current.linked_is_recyclable ?? true,
     });
     if (data.isAiSupported && !current.waste_item_id && !data.aiLabel) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Vật liệu hỗ trợ AI cần có nhãn AI (ai_label).",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Vật liệu hỗ trợ AI cần có nhãn AI (ai_label).",
+      });
     }
     if (data.isAiSupported && !data.categoryId) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Vật liệu hỗ trợ AI cần chọn danh mục rác.",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Vật liệu hỗ trợ AI cần chọn danh mục rác.",
+      });
     }
     if (
       data.categoryId !== null &&
@@ -337,14 +327,12 @@ exports.updateMaterial = async (req, res) => {
   } catch (error) {
     await client.query("ROLLBACK");
     console.error("UPDATE SCRAP MATERIAL ERROR:", error);
-    return res
-      .status(error.status || 500)
-      .json({
-        success: false,
-        message: error.status
-          ? error.message
-          : "Không thể cập nhật vật liệu phế liệu.",
-      });
+    return res.status(error.status || 500).json({
+      success: false,
+      message: error.status
+        ? error.message
+        : "Không thể cập nhật vật liệu phế liệu.",
+    });
   } finally {
     client.release();
   }
@@ -366,13 +354,11 @@ exports.deleteMaterial = async (req, res) => {
         .status(404)
         .json({ success: false, message: "Không tìm thấy vật liệu phế liệu." });
     if (linked.rows[0].waste_item_id) {
-      return res
-        .status(409)
-        .json({
-          success: false,
-          message:
-            "Vật liệu đang liên kết với nhận diện AI. Hãy tạm ngưng thay vì xóa để giữ lịch sử quét.",
-        });
+      return res.status(409).json({
+        success: false,
+        message:
+          "Vật liệu đang liên kết với nhận diện AI. Hãy tạm ngưng thay vì xóa để giữ lịch sử quét.",
+      });
     }
     const result = await pool.query(
       "DELETE FROM scrap_materials WHERE id=$1 RETURNING id",
@@ -395,8 +381,14 @@ exports.deleteMaterial = async (req, res) => {
 exports.listWasteCategories = async (_req, res) => {
   try {
     const result = await pool.query(
-      "SELECT id, name FROM waste_categories ORDER BY name",
+      `SELECT
+          id,
+          name,
+          COALESCE(NULLIF(name_vi, ''), name) AS display_name
+       FROM waste_categories
+       ORDER BY name`,
     );
+
     res.json({ success: true, data: result.rows });
   } catch (error) {
     console.error("LIST SCRAP CATEGORIES ERROR:", error);

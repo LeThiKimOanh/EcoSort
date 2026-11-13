@@ -41,7 +41,7 @@ function resolveMlBaseUrl(): string {
       return `${u.protocol}//${u.hostname}:5000`;
     } catch {}
   }
-  return "http://172.26.18.179:5000";
+  return "http://192.168.1.15:5000";
 }
 
 const mlBaseUrl = resolveMlBaseUrl();

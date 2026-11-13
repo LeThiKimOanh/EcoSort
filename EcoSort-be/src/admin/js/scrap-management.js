@@ -46,10 +46,10 @@ function switchMaterialScope(scope, updateUrl = false) {
   });
   const isAi = activeScope === "ai";
   $("pageTitle").textContent = isAi
-    ? "Quản lý vật liệu nhận diện AI"
-    : "Quản lý danh mục phế liệu";
+    ? "Quản lý giá các vật liệu có hỗ trợ AI nhận diện  "
+    : "Quản lý giá danh mục phế liệu";
   $("pageDescription").textContent = isAi
-    ? "Danh sách vật liệu ứng dụng đang hỗ trợ nhận diện qua AI. Có thể quản lý giá, nhãn AI và các thông tin liên quan."
+    ? "Danh sách vật liệu ứng dụng đang hỗ trợ nhận diện qua AI. Quản lý giá và các thông tin liên quan."
     : "Quản lý toàn bộ vật liệu phế liệu trong hệ thống, bao gồm vật liệu hỗ trợ AI và vật liệu được thêm thủ công.";
   $("materialSearch").placeholder = isAi
     ? "Tìm theo tên vật liệu, nhãn AI..."
@@ -167,7 +167,7 @@ function renderMaterialTable() {
           ? '<span class="price-muted">Chưa cập nhật</span>'
           : `<span class="price-text">${formatPrice(item.min_price)} – ${formatPrice(item.max_price)}</span>`;
       const category = item.category_name
-        ? `<span class="category-pill">${escapeHtml(item.category_name)}</span>`
+        ? `<span class="category-pill" style="${categoryColorStyle(item.category_id)}">${escapeHtml(item.category_name)}</span>`
         : '<span class="price-muted">Chưa phân loại</span>';
       const status = item.is_active
         ? '<span class="status-pill">Đang hoạt động</span>'
@@ -362,6 +362,23 @@ function formatPrice(value) {
         number,
       )
     : "—";
+}
+function categoryColorStyle(categoryId) {
+  const colorMap = {
+    1: 215,
+    2: 45,
+    3: 275,
+    4: 175,
+    5: 115,
+    6: 0,
+    7: 325,
+  };
+
+  const hue = colorMap[Number(categoryId)];
+
+  if (hue === undefined) return "";
+
+  return `--category-hue: ${hue}`;
 }
 function escapeHtml(value) {
   return String(value ?? "").replace(

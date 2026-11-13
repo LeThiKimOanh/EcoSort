@@ -79,7 +79,15 @@ function getApprovalClass(status) {
       return "pending";
   }
 }
+function formatApprovalStatus(status) {
+  const statusMap = {
+    PENDING: "Chờ duyệt",
+    APPROVED: "Đã duyệt",
+    REJECTED: "Từ chối",
+  };
 
+  return statusMap[status] || status || "—";
+}
 /* =========================
    RENDER POSTS
 ========================= */
@@ -124,7 +132,7 @@ function renderPosts(posts) {
 
         <td>
           <span class="status-badge ${getApprovalClass(post.approval_status)}">
-            ${post.approval_status}
+           ${formatApprovalStatus(post.approval_status)}
           </span>
         </td>
 
@@ -140,7 +148,11 @@ function renderPosts(posts) {
         </td>
 
         <td>
-          ${new Date(post.created_at).toLocaleDateString()}
+          ${
+            post.created_at
+              ? new Date(post.created_at).toLocaleDateString("vi-VN")
+              : "—"
+          }
         </td>
 
         <td>

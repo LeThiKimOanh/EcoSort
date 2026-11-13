@@ -7,7 +7,7 @@ function topbarAvatarPlaceholder() {
   );
 }
 
-const NAVBAR_CACHE_KEY = "ecosort-admin-navbar-v4";
+const NAVBAR_CACHE_KEY = "ecosort-admin-navbar-v5";
 
 function renderNavbar(html) {
   const template = document.createElement("template");
@@ -85,9 +85,7 @@ async function refreshTopbarAdmin() {
     if (me.avatarUrl) img.src = me.avatarUrl;
     window.ecosortAdminSetProfile?.(me);
     window.ecosortAdminSetEmailHint?.(me.email);
-  } catch {
-    /* im lặng: trang có thể chưa đăng nhập */
-  }
+  } catch {}
 }
 
 async function loadNavbar() {
@@ -103,6 +101,9 @@ async function loadNavbar() {
   }
 
   const navbarUrl = new URL("navbar.html", window.location.href);
+  navbarUrl.searchParams.set("_t", Date.now().toString());
+
+  console.log("NAVBAR URL:", navbarUrl.href);
   let lastError = null;
 
   for (let attempt = 1; attempt <= 2; attempt += 1) {
@@ -142,6 +143,7 @@ async function loadNavbar() {
 
 function setActiveNavLink() {
   const path = window.location.pathname.split("/").pop();
+
   const known = [
     "dashboard.html",
     "users.html",
@@ -151,21 +153,60 @@ function setActiveNavLink() {
     "collectors.html",
     "admin-profile.html",
     "collection-posts.html",
+    "collection-points.html",
   ];
+
   const activeKey = known.includes(path) ? path : "dashboard.html";
-  document.querySelectorAll(".nav-menu > .nav-item").forEach((item) => {
-    const anchor = item.querySelector(":scope > a");
-    if (!anchor) return;
-    const hrefPath = (anchor.getAttribute("href") || "").split("?")[0];
-    item.classList.toggle("active", hrefPath === activeKey);
+
+  // Reset active states
+  document.querySelectorAll(".nav-item").forEach((item) => {
+    item.classList.remove("active", "open");
   });
-  const scope =
-    new URLSearchParams(window.location.search).get("scope") || "ai";
-  document.querySelectorAll("[data-scrap-scope]").forEach((anchor) => {
-    anchor.classList.toggle(
-      "active",
-      path === "scrap-management.html" && anchor.dataset.scrapScope === scope,
+
+  document.querySelectorAll(".nav-menu a").forEach((anchor) => {
+    anchor.classList.remove("active");
+  });
+
+  // Active main navigation
+  document.querySelectorAll(".nav-menu > .nav-item > a").forEach((anchor) => {
+    const hrefPath = (anchor.getAttribute("href") || "").split("?")[0];
+
+    if (hrefPath === activeKey) {
+      const parent = anchor.closest(".nav-item");
+      parent?.classList.add("active");
+    }
+  });
+
+  // Scrap submenu
+  if (path === "scrap-management.html") {
+    const scope =
+      new URLSearchParams(window.location.search).get("scope") || "ai";
+
+    const selectedSubmenu = document.querySelector(
+      `[data-scrap-scope="${scope}"]`,
     );
+
+    selectedSubmenu?.classList.add("active");
+
+    const parent = selectedSubmenu?.closest(".nav-item");
+
+    parent?.classList.add("active", "open");
+  }
+
+  // Auto open submenu when active
+  document.querySelectorAll(".nav-item-with-submenu > a").forEach((anchor) => {
+    anchor.addEventListener("click", (event) => {
+      const parent = anchor.closest(".nav-item-with-submenu");
+
+      if (!parent) return;
+
+      parent.classList.toggle("open");
+
+      // Nếu đang ở trang quản lý phế liệu thì không chuyển trang
+      if (path === "scrap-management.html") {
+        event.preventDefault();
+      }
+    });
   });
 }
 

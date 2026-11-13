@@ -1,75 +1,132 @@
 <aside class="sidebar">
+  <!-- BRAND -->
   <div class="brand">
-    <div class="brand-icon"><i class="fa-solid fa-leaf"></i></div>
+    <div class="brand-icon">
+      <i class="fa-solid fa-leaf"></i>
+    </div>
     <div class="brand-text">
-      <h2>Admin Panel</h2>
+      <h2>EcoSort</h2>
+      <p>Admin Panel</p>
     </div>
   </div>
 
-  <ul class="nav-menu">
-    <li class="nav-item">
-      <a href="dashboard.html"
-        ><i class="fa-solid fa-border-all"></i> Bảng điều khiển</a
-      >
-    </li>
-    <li class="nav-item">
-      <a href="users.html"
-        ><i class="fa-solid fa-users"></i> Quản lý người dùng</a
-      >
-    </li>
-    <li class="nav-item">
-      <a href="waste.html"
-        ><i class="fa-solid fa-layer-group"></i> Quản lý rác</a
-      >
-    </li>
-    <li class="nav-item nav-item-with-submenu">
-      <a href="scrap-management.html"
-        ><i class="fa-solid fa-tags"></i> Quản lý phế liệu</a
-      >
-      <ul class="nav-submenu">
-        <li>
-          <a href="scrap-management.html?scope=ai" data-scrap-scope="ai"
-            ><i class="fa-solid fa-circle"></i> Vật liệu nhận diện AI</a
-          >
-        </li>
-        <li>
-          <a href="scrap-management.html?scope=all" data-scrap-scope="all"
-            ><i class="fa-solid fa-circle"></i> Danh mục phế liệu</a
-          >
+  <!-- NAVIGATION -->
+  <nav class="sidebar-navigation">
+    <!-- OVERVIEW -->
+    <div class="nav-section">
+      <p class="nav-section-title">TỔNG QUAN</p>
+
+      <ul class="nav-menu">
+        <li class="nav-item">
+          <a href="dashboard.html">
+            <i class="fa-solid fa-border-all"></i>
+            <span>Bảng điều khiển</span>
+          </a>
         </li>
       </ul>
-    </li>
-    <li class="nav-item">
-      <a href="collector-applications.html">
-        <i class="fa-solid fa-users-gear"></i> Duyệt người thu gom
-      </a>
-    </li>
-    <li class="nav-item">
-      <a href="collectors.html">
-        <i class="fa-solid fa-helmet-safety"></i> Quản lý người thu gom
-      </a>
-    </li>
+    </div>
 
-    <li class="nav-item">
-      <a href="collection-posts.html"
-        ><i class="fa-solid fa-gear"></i> Quản lý bài đăng</a
-      >
-    </li>
-    <li class="nav-item">
-      <a href="collection-points.html"
-        ><i class="fa-solid fa-location-dot"></i> Điểm thu gom</a
-      >
-    </li>
-    <li class="nav-item">
-      <a href="admin-profile.html"
-        ><i class="fa-solid fa-id-card"></i> Hồ sơ quản trị</a
-      >
-    </li>
-  </ul>
+    <!-- SYSTEM MANAGEMENT -->
+    <div class="nav-section">
+      <p class="nav-section-title">QUẢN LÝ HỆ THỐNG</p>
 
+      <ul class="nav-menu">
+        <li class="nav-item">
+          <a href="users.html">
+            <i class="fa-solid fa-users"></i>
+            <span>Quản lý người dùng</span>
+          </a>
+        </li>
+
+        <li class="nav-item">
+          <a href="waste.html">
+            <i class="fa-solid fa-layer-group"></i>
+            <span>Quản lý rác</span>
+          </a>
+        </li>
+
+        <!-- SCRAP MATERIALS -->
+        <li class="nav-item nav-item-with-submenu">
+          <a href="scrap-management.html">
+            <i class="fa-solid fa-tags"></i>
+            <span>Quản lý phế liệu</span>
+            <i class="fa-solid fa-chevron-down submenu-arrow"></i>
+          </a>
+
+          <ul class="nav-submenu">
+            <li>
+              <a href="scrap-management.html?scope=ai" data-scrap-scope="ai">
+                <i class="fa-solid fa-circle"></i>
+                <span>Vật liệu nhận diện AI</span>
+              </a>
+            </li>
+
+            <li>
+              <a href="scrap-management.html?scope=all" data-scrap-scope="all">
+                <i class="fa-solid fa-circle"></i>
+                <span>Danh mục phế liệu</span>
+              </a>
+            </li>
+          </ul>
+        </li>
+
+        <li class="nav-item">
+          <a href="collection-posts.html">
+            <i class="fa-solid fa-file-lines"></i>
+            <span>Quản lý bài đăng</span>
+          </a>
+        </li>
+
+        <li class="nav-item">
+          <a href="collection-points.html">
+            <i class="fa-solid fa-location-dot"></i>
+            <span>Điểm thu gom</span>
+          </a>
+        </li>
+      </ul>
+    </div>
+
+    <!-- COLLECTOR MANAGEMENT -->
+    <div class="nav-section">
+      <p class="nav-section-title">QUẢN LÝ NGƯỜI THU GOM</p>
+
+      <ul class="nav-menu">
+        <li class="nav-item">
+          <a href="collector-applications.html">
+            <i class="fa-solid fa-user-check"></i>
+            <span>Duyệt người thu gom</span>
+          </a>
+        </li>
+
+        <li class="nav-item">
+          <a href="collectors.html">
+            <i class="fa-solid fa-truck"></i>
+            <span>Quản lý người thu gom</span>
+          </a>
+        </li>
+      </ul>
+    </div>
+
+    <!-- GENERAL -->
+    <div class="nav-section">
+      <p class="nav-section-title">CÀI ĐẶT</p>
+
+      <ul class="nav-menu">
+        <li class="nav-item">
+          <a href="admin-profile.html">
+            <i class="fa-solid fa-id-card"></i>
+            <span>Hồ sơ quản trị</span>
+          </a>
+        </li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- LOGOUT -->
   <div class="logout">
     <a href="#" id="sidebarLogout">
-      <i class="fa-solid fa-arrow-right-from-bracket"></i> Đăng xuất
+      <i class="fa-solid fa-arrow-right-from-bracket"></i>
+      <span>Đăng xuất</span>
     </a>
   </div>
 </aside>

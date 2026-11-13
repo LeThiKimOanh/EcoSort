@@ -14,6 +14,7 @@
     />
     <link rel="stylesheet" href="../css/style.css" />
     <link rel="stylesheet" href="../css/waste.css" />
+    <link rel="stylesheet" href="../css/waste-layout.css" />
   </head>
   <body>
     <div class="app-container">
@@ -127,7 +128,7 @@
               "
             >
               <h2>Danh sách mục rác</h2>
-              <button class="btn-primary">
+              <button type="button" class="btn-primary openAddWasteItemBtn">
                 <i class="fa-solid fa-plus"></i> Thêm mục rác
               </button>
             </div>
@@ -171,7 +172,7 @@
                   <button class="icon-btn" title="Refresh">
                     <i class="fa-solid fa-arrows-rotate"></i>
                   </button>
-                  <button id="openAddWasteItemBtn" class="btn-primary">
+                  <button type="button" class="btn-primary openAddWasteItemBtn">
                     <i class="fa-solid fa-plus"></i> Thêm mục
                   </button>
                 </div>
@@ -189,7 +190,6 @@
               <table>
                 <thead>
                   <tr>
-                   
                     <th>ẢNH</th>
                     <th>TÊN MỤC</th>
                     <th>DANH MỤC</th>
@@ -229,6 +229,15 @@
               name="name"
               placeholder="Nhập tên mục"
               required
+            />
+          </div>
+          <div class="form-group">
+            <label for="newWasteItemNameVi">Tên mục (Tiếng Việt)</label>
+            <input
+              type="text"
+              id="newWasteItemNameVi"
+              name="name_vi"
+              placeholder="Ví dụ: Chai nhựa"
             />
           </div>
           <div class="form-group">
@@ -323,6 +332,15 @@
               name="name"
               placeholder="Nhập tên mục"
               required
+            />
+          </div>
+          <div class="form-group">
+            <label for="editWasteItemNameVi">Tên mục (Tiếng Việt)</label>
+            <input
+              type="text"
+              id="editWasteItemNameVi"
+              name="name_vi"
+              placeholder="Ví dụ: Chai nhựa"
             />
           </div>
           <div class="form-group">

@@ -28,6 +28,7 @@ interface TrashType {
   fullData?: {
     id: string;
     name: string;
+    display_name?: string;
     description?: string;
     items: any[];
   };

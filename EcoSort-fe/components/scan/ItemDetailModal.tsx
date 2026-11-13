@@ -29,6 +29,7 @@ interface ItemDetailModalProps {
   category: {
     id: string;
     name: string;
+    display_name?: string;
     description?: string;
     items: WasteItem[];
   } | null;
@@ -173,7 +174,7 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
           )}
           <View style={styles.headerText}>
             <Text style={styles.categoryTitle}>
-              {translateCategoryName(category.name)}
+              {category.display_name || translateCategoryName(category.name)}
             </Text>
             {category.description && (
               <Text style={styles.categoryDesc}>{category.description}</Text>
@@ -409,7 +410,8 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             </View>
             <View style={styles.categoryMiniBadge}>
               <Text style={styles.categoryMiniBadgeText}>
-                {translateCategoryName(category?.name)}
+                {category?.display_name ||
+                  translateCategoryName(category?.name)}
               </Text>
             </View>
           </View>
@@ -496,7 +498,8 @@ const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
         </View>
         <View style={styles.categoryBadge}>
           <Text style={styles.categoryBadgeText}>
-            {translateCategoryName(category?.name)}
+            {category?.display_name ||
+              translateCategoryName(category?.name)}
           </Text>
         </View>
       </View>

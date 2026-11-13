@@ -46,22 +46,29 @@ async function cachedGet(url, fetcher) {
 
   if (cached?.pending) return cached.pending;
 
-  const pending = Promise.resolve().then(fetcher).then((data) => {
-    apiGetCache.set(url, {
-      data,
-      expiresAt: Date.now() + API_GET_CACHE_TTL_MS,
+  const pending = Promise.resolve()
+    .then(fetcher)
+    .then((data) => {
+      apiGetCache.set(url, {
+        data,
+        expiresAt: Date.now() + API_GET_CACHE_TTL_MS,
+      });
+      return data;
+    })
+    .catch((error) => {
+      apiGetCache.delete(url);
+      throw error;
     });
-    return data;
-  }).catch((error) => {
-    apiGetCache.delete(url);
-    throw error;
-  });
 
   apiGetCache.set(url, { pending });
   return pending;
 }
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = API_REQUEST_TIMEOUT_MS) {
+async function fetchWithTimeout(
+  url,
+  options = {},
+  timeoutMs = API_REQUEST_TIMEOUT_MS,
+) {
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -366,6 +373,9 @@ const API = {
         method: "POST",
         body: JSON.stringify({ reason, violations }),
       }),
+  },
+  ADMIN_DASHBOARD: {
+    GET_STATS: () => adminRequest("/dashboard"),
   },
   ADMIN_COLLECTION_POSTS: {
     LIST: () => adminRequest("/collection-posts/all"),

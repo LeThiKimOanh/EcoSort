@@ -31,7 +31,10 @@ import styles from "@/styles/home.styles";
 
 type WasteCategory = {
   id: string | number;
-  name: string;
+  name?: string;
+  name_vi?: string | null;
+  category_name_vi?: string | null;
+  display_name?: string | null;
   description?: string | null;
   items?: Array<{
     id: string | number;
@@ -73,7 +76,16 @@ export default function HomeScreen() {
       const response = await getWasteCategoriesAPI();
       const rows = unwrapArray(response);
       setCategories(
-        rows.filter((item) => item?.id != null && Boolean(item?.name)),
+        rows.filter(
+          (item) =>
+            item?.id != null &&
+            Boolean(
+              item?.category_name_vi ||
+                item?.display_name ||
+                item?.name_vi ||
+                item?.name,
+            ),
+        ),
       );
     } catch (error) {
       console.warn("Không thể tải danh mục rác:", error);
@@ -135,8 +147,14 @@ export default function HomeScreen() {
     if (!normalizedQuery) return categories;
 
     return categories.filter((category) => {
-      const categoryMatch = category.name
-        ?.toLocaleLowerCase("vi-VN")
+      const categoryName =
+        category.category_name_vi ||
+        category.display_name ||
+        category.name_vi ||
+        category.name ||
+        "";
+      const categoryMatch = categoryName
+        .toLocaleLowerCase("vi-VN")
         .includes(normalizedQuery);
 
       const itemMatch = category.items?.some((item) =>

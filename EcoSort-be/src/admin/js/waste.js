@@ -62,10 +62,10 @@ function initializeEventListeners() {
     });
   });
 
-  const openAddWasteItemBtn = document.getElementById("openAddWasteItemBtn");
-  if (openAddWasteItemBtn) {
-    openAddWasteItemBtn.addEventListener("click", openAddWasteItemModal);
-  }
+  // Cả hai nút "Thêm mục" đều mở cùng một popup.
+  document.querySelectorAll(".openAddWasteItemBtn").forEach((button) => {
+    button.addEventListener("click", openAddWasteItemModal);
+  });
 
   const newWasteItemImage = document.getElementById("newWasteItemImage");
   if (newWasteItemImage) {
@@ -110,7 +110,9 @@ async function fetchAllData() {
     wasteItems = result.data.flatMap((category) =>
       category.items.map((item) => ({
         ...item,
+        category_id: item.category_id ?? category.id,
         category_name: category.name,
+        category_name_vi: category.name_vi || category.name,
         description: item.description || item.item_description || "",
       })),
     );
@@ -167,10 +169,13 @@ function renderCategoryTable(filterText = "") {
     "";
   const filtered = wasteCategories.filter((category) => {
     return (
-      category.name.toLowerCase().includes(searchTerm) ||
+      (category.name || "").toLowerCase().includes(searchTerm) ||
+      (category.name_vi || "").toLowerCase().includes(searchTerm) ||
       (category.description || "").toLowerCase().includes(searchTerm) ||
-      category.items.some((item) =>
-        item.name.toLowerCase().includes(searchTerm),
+      category.items.some(
+        (item) =>
+          (item.name || "").toLowerCase().includes(searchTerm) ||
+          (item.name_vi || "").toLowerCase().includes(searchTerm),
       )
     );
   });
@@ -192,7 +197,7 @@ function renderCategoryTable(filterText = "") {
     <span class="item-icon-wrapper ${category.name}">
       <i class="fa-solid ${getCategoryIcon(category.name)}"></i>
     </span>
-    <strong>${category.name}</strong>
+    <strong>${category.name_vi || category.name}</strong>
   </div>
 </td>
   <td>${category.description || "-"}</td>
@@ -223,11 +228,19 @@ function updateItemCategoryFilter() {
   if (!categoryFilter) return;
 
   categoryFilter.innerHTML = `
-    <option value="all">Tất cả danh mục</option>
-    ${wasteCategoryNames
-      .map((name) => `<option value="${name}">${name}</option>`)
-      .join("")}
-  `;
+  <option value="all">Tất cả danh mục</option>
+  ${wasteCategoryNames
+    .map((name) => {
+      const category = wasteCategories.find((cat) => cat.name === name);
+
+      return `
+        <option value="${name}">
+          ${category?.name_vi || name}
+        </option>
+      `;
+    })
+    .join("")}
+`;
 }
 
 function updateAddWasteItemCategory() {
@@ -239,7 +252,7 @@ function updateAddWasteItemCategory() {
     ${wasteCategories
       .map(
         (category) =>
-          `<option value="${category.id}">${category.name}</option>`,
+          `<option value="${category.id}">${category.name_vi || category.name}</option>`,
       )
       .join("")}
   `;
@@ -254,7 +267,7 @@ function updateEditWasteItemCategory() {
     ${wasteCategories
       .map(
         (category) =>
-          `<option value="${category.id}">${category.name}</option>`,
+          `<option value="${category.id}">${category.name_vi || category.name}</option>`,
       )
       .join("")}
   `;
@@ -287,8 +300,11 @@ function renderItemTable() {
 
   const filteredItems = wasteItems.filter((item) => {
     const searchMatch =
-      item.name.toLowerCase().includes(searchValue) ||
-      item.category_name.toLowerCase().includes(searchValue);
+      (item.name || "").toLowerCase().includes(searchValue) ||
+      (item.name_vi || "").toLowerCase().includes(searchValue) ||
+      (item.category_name || "").toLowerCase().includes(searchValue) ||
+      (item.category_name_vi || "").toLowerCase().includes(searchValue) ||
+      (item.ai_label || "").toLowerCase().includes(searchValue);
 
     const categoryMatch =
       categoryValue === "all" || item.category_name === categoryValue;
@@ -318,13 +334,13 @@ function renderItemTable() {
     }
   </td>
  
-  <td>${item.name}</td>
- <td>
+  <td>${item.name_vi || item.name}</td>
+  <td>
   <span class="category-badge ${item.category_name.toLowerCase()}">
     <i class="fa-solid ${getCategoryIcon(item.category_name)}"></i>
-    ${item.category_name}
+    ${item.category_name_vi || item.category_name}
   </span>
-</td>
+  </td>
   <td>${item.ai_label || "-"}</td>
   <td>
     <button class="btn-view-description" type="button" onclick="viewItem(${item.id})">
@@ -384,8 +400,11 @@ function editItem(id) {
 
   // Populate form with item data
   document.getElementById("editWasteItemName").value = item.name || "";
-  document.getElementById("editWasteItemCategory").value =
-    item.category_id || "";
+  document.getElementById("editWasteItemNameVi").value = item.name_vi || "";
+  updateEditWasteItemCategory();
+  document.getElementById("editWasteItemCategory").value = String(
+    item.category_id || "",
+  );
   document.getElementById("editWasteItemAiLabel").value = item.ai_label || "";
   document.getElementById("editWasteItemInstruction").value =
     item.disposal_instruction || "";
@@ -412,7 +431,6 @@ function editItem(id) {
     fileInput.value = "";
   }
 
-  updateEditWasteItemCategory();
   document.getElementById("editWasteItemModal").style.display = "flex";
 }
 
@@ -445,7 +463,7 @@ async function handleAddWasteItemSubmit(event) {
     if (res.success) {
       alert("Thêm mục rác thành công!");
       closeAddWasteItemModal();
-      fetchAllData();
+      await fetchAllData();
     } else {
       alert("Thêm mục thất bại: " + (res.message || "Lỗi không xác định"));
     }
@@ -477,29 +495,50 @@ async function handleEditWasteItemSubmit(event) {
 
   if (!editingItemId) return;
 
-  const data = {
-    name: document.getElementById("editWasteItemName").value,
-    category_id: document.getElementById("editWasteItemCategory").value,
-    is_recyclable:
-      document.getElementById("editWasteItemRecyclable").value === "true",
-    ai_label: document.getElementById("editWasteItemAiLabel").value,
-    disposal_instruction: document.getElementById("editWasteItemInstruction")
-      .value,
-    description: document.getElementById("editWasteItemDescription").value,
-  };
+  const form = document.getElementById("editWasteItemForm");
+  const formData = new FormData(form);
+  formData.set(
+    "name",
+    document.getElementById("editWasteItemName").value.trim(),
+  );
+  formData.set(
+    "name_vi",
+    document.getElementById("editWasteItemNameVi").value.trim(),
+  );
+  formData.set(
+    "category_id",
+    document.getElementById("editWasteItemCategory").value,
+  );
+  formData.set(
+    "is_recyclable",
+    document.getElementById("editWasteItemRecyclable").value,
+  );
+  formData.set(
+    "ai_label",
+    document.getElementById("editWasteItemAiLabel").value.trim(),
+  );
+  formData.set(
+    "disposal_instruction",
+    document.getElementById("editWasteItemInstruction").value,
+  );
+  formData.set(
+    "description",
+    document.getElementById("editWasteItemDescription").value,
+  );
 
   try {
-    const res = await API.WASTE.UPDATE_ITEM(editingItemId, data);
+    const res = await API.WASTE.UPDATE_ITEM(editingItemId, formData);
 
     if (res.success) {
-      alert("Cập nhật thành công!");
+      alert("Cập nhật mục rác thành công!");
       closeEditWasteItemModal();
-      fetchAllData();
+      await fetchAllData();
     } else {
-      alert("Cập nhật thất bại");
+      alert("Cập nhật thất bại: " + (res.message || "Vui lòng thử lại."));
     }
   } catch (err) {
-    console.error(err);
+    console.error("Lỗi cập nhật mục rác:", err);
+    alert(err.message || "Không thể cập nhật mục rác.");
   }
 }
 
@@ -511,9 +550,11 @@ function viewItem(id) {
   }
 
   // Populate view modal with item data
-  document.getElementById("viewWasteItemName").textContent = item.name || "-";
+  document.getElementById("viewWasteItemName").textContent =
+    item.name_vi || item.name || "-";
+
   document.getElementById("viewWasteItemCategory").textContent =
-    item.category_name || "-";
+    item.category_name_vi || item.category_name || "-";
   document.getElementById("viewWasteItemAiLabel").textContent =
     item.ai_label || "-";
   const instructionElement = document.getElementById(

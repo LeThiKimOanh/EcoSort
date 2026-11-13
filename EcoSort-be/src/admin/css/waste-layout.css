@@ -1,0 +1,140 @@
+/* ===== Waste management table layout ===== */
+#tab-categories .table-section,
+#tab-items .table-section {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+#tab-categories table,
+#tab-items table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+#tab-categories table {
+  min-width: 760px;
+}
+#tab-items table {
+  min-width: 1120px;
+}
+
+#tab-categories th,
+#tab-categories td,
+#tab-items th,
+#tab-items td {
+  padding: 12px 14px;
+  vertical-align: middle;
+  text-align: left;
+}
+
+#tab-categories th:nth-child(1),
+#tab-categories td:nth-child(1) {
+  width: 5%;
+  text-align: center;
+}
+#tab-categories th:nth-child(2),
+#tab-categories td:nth-child(2) {
+  width: 19%;
+}
+#tab-categories th:nth-child(3),
+#tab-categories td:nth-child(3) {
+  width: 29%;
+}
+#tab-categories th:nth-child(4),
+#tab-categories td:nth-child(4) {
+  width: 10%;
+  text-align: center;
+}
+#tab-categories th:nth-child(5),
+#tab-categories td:nth-child(5) {
+  width: 15%;
+  text-align: center;
+}
+#tab-categories th:nth-child(6),
+#tab-categories td:nth-child(6) {
+  width: 22%;
+  text-align: center;
+  white-space: nowrap;
+}
+
+#tab-items th:nth-child(1),
+#tab-items td:nth-child(1) {
+  width: 9%;
+}
+#tab-items th:nth-child(2),
+#tab-items td:nth-child(2) {
+  width: 16%;
+}
+#tab-items th:nth-child(3),
+#tab-items td:nth-child(3) {
+  width: 15%;
+}
+#tab-items th:nth-child(4),
+#tab-items td:nth-child(4) {
+  width: 12%;
+}
+#tab-items th:nth-child(5),
+#tab-items td:nth-child(5) {
+  width: 12%;
+}
+#tab-items th:nth-child(6),
+#tab-items td:nth-child(6) {
+  width: 10%;
+}
+#tab-items th:nth-child(7),
+#tab-items td:nth-child(7) {
+  width: 14%;
+}
+#tab-items th:nth-child(8),
+#tab-items td:nth-child(8) {
+  width: 12%;
+}
+
+#tab-categories td:nth-child(2),
+#tab-categories td:nth-child(3),
+#tab-items td:nth-child(2),
+#tab-items td:nth-child(3),
+#tab-items td:nth-child(4) {
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+#tab-categories td:last-child .icon-btn,
+#tab-items td:last-child .icon-btn {
+  margin: 0 3px;
+}
+
+/* Modal form spacing */
+#addWasteItemForm,
+#editWasteItemForm {
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 0 2px;
+}
+
+#addWasteItemForm .form-group,
+#editWasteItemForm .form-group {
+  margin-bottom: 14px;
+}
+
+#addWasteItemForm input,
+#addWasteItemForm select,
+#addWasteItemForm textarea,
+#editWasteItemForm input,
+#editWasteItemForm select,
+#editWasteItemForm textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  #tab-categories table {
+    min-width: 700px;
+  }
+  #tab-items table {
+    min-width: 1050px;
+  }
+}

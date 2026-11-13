@@ -14,17 +14,12 @@ function getApiOrigin(): string {
 
 function isLoopbackHostname(hostname: string): boolean {
   const h = hostname.toLowerCase();
-  return (
-    h === "127.0.0.1" ||
-    h === "localhost" ||
-    h === "::1" ||
-    h === "[::1]"
-  );
+  return h === "127.0.0.1" || h === "localhost" || h === "::1" || h === "[::1]";
 }
 
 /** Makes avatar URLs load on device/emulator when API runs on LAN but server returned localhost. */
 export function resolveAvatarDisplayUrl(
-  raw: string | null | undefined
+  raw: string | null | undefined,
 ): string {
   const trimmed = (raw ?? "").trim();
   if (!trimmed) return FALLBACK_AVATAR;
@@ -41,9 +36,7 @@ export function resolveAvatarDisplayUrl(
     const o = new URL(origin);
     const path = u.pathname;
 
-    const isOurAvatarPath = path
-      .toLowerCase()
-      .startsWith("/uploads/avatars/");
+    const isOurAvatarPath = path.toLowerCase().startsWith("/uploads/avatars/");
 
     if (isOurAvatarPath || isLoopbackHostname(u.hostname)) {
       u.protocol = o.protocol;

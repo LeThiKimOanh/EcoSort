@@ -13,7 +13,10 @@ import { getWasteCategoriesAPI } from "../../services/waste.service";
 
 interface WasteCategory {
   id: string;
-  name: string;
+  name?: string;
+  name_vi?: string | null;
+  category_name_vi?: string | null;
+  display_name?: string | null;
   description: string;
   items: {
     id: string;
@@ -51,6 +54,7 @@ interface TrashType {
   fullData?: {
     id: string;
     name: string;
+    display_name: string;
     description?: string;
     items: WasteItemDetail[];
   };
@@ -205,13 +209,23 @@ const TrashTypesGrid: React.FC<TrashTypesGridProps> = ({ onCategoryPress }) => {
           const categories: WasteCategory[] = response.data.data;
 
           const displayTypes = categories.map((category, index) => {
+            const categoryName =
+              category.name ||
+              category.display_name ||
+              category.category_name_vi ||
+              category.name_vi ||
+              "";
             const itemNames =
               category.items && category.items.length > 0
                 ? category.items.map((item) => item.name).join(", ")
                 : "";
 
             const displayName =
-              CATEGORY_VI_MAP[category.name?.toLowerCase()] || category.name;
+              category.category_name_vi ||
+              category.display_name ||
+              category.name_vi ||
+              CATEGORY_VI_MAP[categoryName.toLowerCase()] ||
+              categoryName;
 
             const mapping = iconMapping[displayName];
             const iconData = mapping || generateIconAndColorForCategory(index);
@@ -228,7 +242,8 @@ const TrashTypesGrid: React.FC<TrashTypesGridProps> = ({ onCategoryPress }) => {
               IconFamily: iconData.IconFamily,
               fullData: {
                 id: String(category.id),
-                name: category.name,
+                name: categoryName,
+                display_name: displayName,
                 description: category.description,
                 items: category.items || [],
               },
