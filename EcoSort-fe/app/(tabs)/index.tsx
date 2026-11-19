@@ -36,11 +36,11 @@ type WasteCategory = {
   category_name_vi?: string | null;
   display_name?: string | null;
   description?: string | null;
-  items?: Array<{
+  items?: {
     id: string | number;
     name: string;
     image_url?: string | null;
-  }>;
+  }[];
 };
 
 function unwrapArray(response: any): any[] {
@@ -200,26 +200,28 @@ export default function HomeScreen() {
         }
       >
         <HeaderGreeting user={homeData?.user} />
-
         <SearchBar value={searchQuery} onChangeText={setSearchQuery} />
-
         <ActionCards />
-
-        {/* Banner xanh sau nhóm chức năng chính */}
         <GreenVietnamBanner />
 
         {/* Danh mục rác dạng lưới */}
-        <WasteCategories categories={visibleCategories} />
+        <WasteCategories
+          categories={visibleCategories}
+          onSeeAll={() => router.push("/(tabs)/scan_home")}
+          onCategoryPress={(category) =>
+            router.push({
+              pathname: "/(tabs)/scan_home",
+              params: { categoryId: String(category.id) },
+            })
+          }
+        />
 
-        {/* Bài đăng thu gom dạng danh sách; nút Nhận được render trong component */}
         <NearbyTrash bins={visiblePosts} locationMessage={locationMessage} />
 
         {/* Các khu vực chưa có dữ liệu thật vẫn chỉ hiển thị placeholder */}
         <UserStats stats={homeData?.stats} />
         <ScrapPriceSection />
         <NearbyMapPreview />
-
-        {/* Không truyền dữ liệu mẫu nếu API không trả về mẹo */}
         <EcoTips tips={Array.isArray(homeData?.tips) ? homeData.tips : []} />
 
         {/* Banner cuối trang */}

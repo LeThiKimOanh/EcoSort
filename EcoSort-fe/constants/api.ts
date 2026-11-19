@@ -4,7 +4,7 @@ import { getToken } from "@/utils/storage";
 
 const baseURL =
   process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, "") ??
-  "http://192.168.1.15:3000/api";
+  "http://172.26.18.179:3000/api";
 
 const api = axios.create({
   baseURL,

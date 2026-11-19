@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 
 import {
   View,
@@ -10,7 +10,9 @@ import {
   TextInput,
   Alert,
   useWindowDimensions,
+  ActivityIndicator,
 } from "react-native";
+import * as Location from "expo-location";
 
 import {
   Heart,
@@ -28,48 +30,272 @@ import {
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 
 import { SafeAreaView } from "react-native-safe-area-context";
+import UserAvatar from "@/components/UserAvatar";
+import CollectionPostLocationMap from "@/components/post/CollectionPostLocationMap";
 import { useProfileContext } from "@/contexts/profile-context";
+import { resolveAvatarDisplayUrl } from "@/utils/avatar-display-url";
 
 import COLORS from "../constants/colors";
 
 import {
   likeCollectionPost,
   commentCollectionPost,
+  getCollectionPostById,
   getCollectionPostComments,
   shareCollectionPost,
 } from "../services/collection_post.service";
+import { getWasteCategoriesAPI } from "@/services/waste.service";
 import {
   getScrapMaterialPrices,
   ScrapMaterialPrice,
 } from "../services/scrap_material.service";
+
+type WasteCategory = {
+  items?: {
+    name?: string | null;
+    name_vi?: string | null;
+    display_name?: string | null;
+  }[];
+};
+
+type LocationCoordinate = {
+  latitude: number;
+  longitude: number;
+};
+
+const normalizeText = (value: unknown) =>
+  String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("vi")
+    .trim();
+
+const getLocalizedPostTitle = (
+  post: any,
+  categories: WasteCategory[],
+  fallbackTitle: string,
+) => {
+  const title = String(post?.title || "").trim();
+  const providedName =
+    post?.waste_item?.name_vi ||
+    post?.item?.name_vi ||
+    post?.waste_item_name_vi ||
+    post?.item_name_vi;
+  const itemNameFromTitle = title.replace(/^cần thu gom\s*/i, "").trim();
+  const item = categories
+    .flatMap((category) => category.items || [])
+    .find(
+      (wasteItem) =>
+        normalizeText(wasteItem.name) === normalizeText(itemNameFromTitle),
+    );
+  const itemNameVi =
+    (typeof providedName === "string" && providedName.trim()) ||
+    item?.name_vi?.trim() ||
+    "";
+
+  if (!title) {
+    return itemNameVi
+      ? `Cần thu gom ${itemNameVi}`
+      : fallbackTitle || "Bài đăng thu gom";
+  }
+
+  if (!itemNameVi) return title;
+
+  if (/^cần thu gom\b/i.test(title)) {
+    return `Cần thu gom ${itemNameVi}`;
+  }
+
+  const originalItemName =
+    post?.waste_item?.name ||
+    post?.item?.name ||
+    post?.waste_item_name ||
+    post?.item_name ||
+    item?.name;
+  if (!originalItemName) return title;
+
+  const escaped = String(originalItemName).replace(
+    /[.*+?^${}()|[\]\\]/g,
+    "\\$&",
+  );
+  return title.replace(new RegExp(escaped, "i"), itemNameVi);
+};
 
 export default function CollectionPostDetailScreen() {
   const router = useRouter();
   const { profile } = useProfileContext();
   const { width } = useWindowDimensions();
 
-  const params = useLocalSearchParams();
-
-  const post = useMemo(() => {
-    return params.postData ? JSON.parse(params.postData as string) : null;
-  }, [params]);
+  const { id } = useLocalSearchParams<{ id?: string | string[] }>();
+  const postId = Array.isArray(id) ? id[0] : id;
+  const [postState, setPostState] = useState<{
+    requestedId: string;
+    post: any | null;
+    error: boolean;
+  }>({ requestedId: "", post: null, error: false });
+  const isPostStateCurrent = postState.requestedId === (postId ?? "");
+  const post = isPostStateCurrent ? postState.post : null;
+  const postLoading = Boolean(postId) && !isPostStateCurrent;
+  const postLoadError = isPostStateCurrent && postState.error;
 
   const [comment, setComment] = useState("");
 
   const [comments, setComments] = useState<any[]>([]);
 
-  const [liked, setLiked] = useState(post?.is_liked || false);
+  const [liked, setLiked] = useState(false);
 
-  const [likesCount, setLikesCount] = useState(post?.likes_count || 0);
+  const [likesCount, setLikesCount] = useState(0);
 
-  const [commentsCount, setCommentsCount] = useState(post?.comments_count || 0);
+  const [commentsCount, setCommentsCount] = useState(0);
 
-  const [sharesCount, setSharesCount] = useState(post?.shares_count || 0);
+  const [sharesCount, setSharesCount] = useState(0);
   const [priceMaterial, setPriceMaterial] = useState<ScrapMaterialPrice | null>(
     null,
   );
   const [priceLoading, setPriceLoading] = useState(true);
   const [priceLoadError, setPriceLoadError] = useState(false);
+  const [wasteCategories, setWasteCategories] = useState<WasteCategory[]>([]);
+  const [geocodedLocation, setGeocodedLocation] = useState<{
+    address: string;
+    coordinate: LocationCoordinate | null;
+    error: string;
+  } | null>(null);
+  const postAddress = String(post?.address || "").trim();
+  const postLatitude = Number(post?.latitude);
+  const postLongitude = Number(post?.longitude);
+  const hasPostCoordinates =
+    post?.latitude != null &&
+    post?.longitude != null &&
+    Number.isFinite(postLatitude) &&
+    Number.isFinite(postLongitude) &&
+    postLatitude >= -90 &&
+    postLatitude <= 90 &&
+    postLongitude >= -180 &&
+    postLongitude <= 180;
+  const locationCoordinate = hasPostCoordinates
+    ? { latitude: postLatitude, longitude: postLongitude }
+    : geocodedLocation?.address === postAddress
+      ? geocodedLocation.coordinate
+      : null;
+  const locationMapError =
+    geocodedLocation?.address === postAddress ? geocodedLocation.error : "";
+  const locationMapLoading = Boolean(
+    postAddress &&
+    !hasPostCoordinates &&
+    geocodedLocation?.address !== postAddress,
+  );
+
+  useEffect(() => {
+    let isActive = true;
+
+    getWasteCategoriesAPI()
+      .then((response) => {
+        const data = response.data?.data;
+        if (isActive) {
+          setWasteCategories(Array.isArray(data) ? data : []);
+        }
+      })
+      .catch((error) => {
+        console.error("LOAD WASTE CATEGORIES ERROR:", error);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let isActive = true;
+
+    if (!postId) return;
+
+    getCollectionPostById(String(postId))
+      .then((data) => {
+        if (!isActive) return;
+        setPostState({
+          requestedId: postId,
+          post: data,
+          error: false,
+        });
+        setLiked(Boolean(data.is_liked));
+        setLikesCount(Number(data.likes_count) || 0);
+        setCommentsCount(Number(data.comments_count) || 0);
+        setSharesCount(Number(data.shares_count) || 0);
+        setComments([]);
+        setPriceMaterial(null);
+        setPriceLoading(true);
+        setPriceLoadError(false);
+      })
+      .catch((error) => {
+        console.error("LOAD POST DETAIL ERROR:", error);
+        if (isActive) {
+          setPostState({
+            requestedId: postId,
+            post: null,
+            error: true,
+          });
+        }
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [postId]);
+
+  useEffect(() => {
+    let isActive = true;
+    const address = String(post?.address || "").trim();
+    if (
+      !address ||
+      hasPostCoordinates ||
+      geocodedLocation?.address === address
+    ) {
+      return;
+    }
+
+    Location.geocodeAsync(address)
+      .then((results) => {
+        if (!isActive) return;
+
+        const firstResult = results?.[0];
+        if (!firstResult) {
+          setGeocodedLocation({
+            address,
+            coordinate: null,
+            error: "Không tìm thấy vị trí từ địa chỉ này.",
+          });
+          return;
+        }
+
+        setGeocodedLocation({
+          address,
+          coordinate: {
+            latitude: firstResult.latitude,
+            longitude: firstResult.longitude,
+          },
+          error: "",
+        });
+      })
+      .catch((error) => {
+        console.error("GEOCODE COLLECTION POST ADDRESS ERROR:", error);
+        if (isActive) {
+          setGeocodedLocation({
+            address,
+            coordinate: null,
+            error: "Không thể tìm vị trí từ địa chỉ này.",
+          });
+        }
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [
+    geocodedLocation?.address,
+    hasPostCoordinates,
+    post?.address,
+    post?.latitude,
+    post?.longitude,
+  ]);
 
   useEffect(() => {
     if (!post?.id) return;
@@ -184,9 +410,13 @@ export default function CollectionPostDetailScreen() {
       if (!comment.trim()) return;
 
       const res = await commentCollectionPost(post.id, comment);
+      const responseData = res?.data;
+      const postedComment = responseData?.data ?? responseData;
 
       const newComment = {
-        ...res.data,
+        ...postedComment,
+        full_name: postedComment?.full_name || profile?.fullName || "Người dùng",
+        avatar_url: postedComment?.avatar_url || profile?.avatarUrl,
       };
 
       setComments([newComment, ...comments]);
@@ -289,9 +519,11 @@ export default function CollectionPostDetailScreen() {
         : [];
   const formatPrice = (value: number | string | null) => {
     if (value == null || value === "") return null;
+
     const numericValue = Number(value);
+
     return Number.isFinite(numericValue)
-      ? numericValue.toLocaleString("vi-VN")
+      ? `${(numericValue * 1000).toLocaleString("vi-VN")} đ`
       : null;
   };
   const formatDate = (value: string) => {
@@ -306,12 +538,14 @@ export default function CollectionPostDetailScreen() {
         .filter(Boolean)
         .join(" - ")
     : "";
-  const postDescription = [post?.caption, post?.description]
-    .filter(
-      (value, index, values) =>
-        Boolean(value) && values.indexOf(value) === index,
-    )
-    .join("\n\n");
+  const userDescription = String(post?.caption || "").trim();
+  const additionalDescription = String(post?.description || "").trim();
+  const descriptionLines = (
+    additionalDescription === userDescription ? "" : additionalDescription
+  )
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
   const wasteTypeLabel: Record<string, string> = {
     plastic: "Nhựa",
     paper: "Giấy",
@@ -341,6 +575,11 @@ export default function CollectionPostDetailScreen() {
   const displayWasteType =
     wasteTypeLabel[String(post?.waste_type || "").toLowerCase()] ||
     post?.waste_type;
+  const displayTitle = getLocalizedPostTitle(
+    post,
+    wasteCategories,
+    displayWasteType,
+  );
   const secondsAgo = Number(post?.seconds_ago);
   const postTime =
     Number.isFinite(secondsAgo) && post?.seconds_ago != null
@@ -352,11 +591,34 @@ export default function CollectionPostDetailScreen() {
             ? `${Math.floor(secondsAgo / 3600)} giờ trước`
             : `${Math.floor(secondsAgo / 86400)} ngày trước`
       : "Bài đăng thu gom";
+  const rawAvatarUrl =
+    post?.avatar_url ||
+    post?.profile_image_url ||
+    post?.profile_picture ||
+    post?.avatar ||
+    post?.user?.avatar_url ||
+    post?.user?.profile_image_url ||
+    post?.user?.avatar;
+  const avatarUrl = rawAvatarUrl
+    ? resolveAvatarDisplayUrl(rawAvatarUrl)
+    : undefined;
+
+  if (postLoading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <ActivityIndicator size="large" color={COLORS.primary} />
+      </SafeAreaView>
+    );
+  }
 
   if (!post) {
     return (
       <SafeAreaView style={styles.container}>
-        <Text>Không tìm thấy bài đăng</Text>
+        <Stack.Screen options={{ headerShown: false }} />
+        <Text>
+          {postLoadError ? "Không thể tải bài đăng" : "Không tìm thấy bài đăng"}
+        </Text>
       </SafeAreaView>
     );
   }
@@ -372,15 +634,12 @@ export default function CollectionPostDetailScreen() {
         >
           <ChevronLeft size={24} color={COLORS.textDark} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Chi tiết bài đăng</Text>
         <View style={styles.headerSpacer} />
       </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingBottom: 140,
-        }}
+        contentContainerStyle={styles.scrollContent}
       >
         {/* IMAGES */}
         <View style={styles.galleryContainer}>
@@ -397,11 +656,8 @@ export default function CollectionPostDetailScreen() {
                     key={`${image}-${index}`}
                     style={{ width, alignItems: "center" }}
                   >
-                    <View>
-                      <Image
-                        source={{ uri: image }}
-                        style={[styles.image, { width: width - 32 }]}
-                      />
+                    <View style={[styles.imageFrame, { width: width - 32 }]}>
+                      <Image source={{ uri: image }} style={styles.image} />
                       {index === 0 && imageList.length > 1 && (
                         <View style={styles.imageBadge}>
                           <Text style={styles.imageBadgeText}>
@@ -440,18 +696,12 @@ export default function CollectionPostDetailScreen() {
 
         <View style={styles.infoCard}>
           <View style={styles.authorRow}>
-            {post.avatar_url ? (
-              <Image
-                source={{ uri: post.avatar_url }}
-                style={styles.authorAvatar}
-              />
-            ) : (
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>
-                  {post.full_name?.[0] || "U"}
-                </Text>
-              </View>
-            )}
+            <UserAvatar
+              uri={avatarUrl}
+              fallbackName={post.full_name}
+              size={42}
+              style={styles.avatar}
+            />
             <View style={styles.authorDetails}>
               <Text style={styles.userName}>
                 {post.full_name || "Người dùng"}
@@ -461,48 +711,53 @@ export default function CollectionPostDetailScreen() {
           </View>
 
           <View style={styles.titleRow}>
-            <View style={styles.titleGroup}>
-              <Text style={styles.title}>{post.title || displayWasteType}</Text>
-              {!!displayWasteType &&
-                post.title &&
-                post.title !== displayWasteType && (
-                  <Text style={styles.subtitle}>{displayWasteType}</Text>
-                )}
-            </View>
-            <View
-              style={[
-                styles.statusBadge,
-                detailStatus === "COLLECTING" || detailStatus === "IN_PROGRESS"
-                  ? styles.statusBadgeCollecting
-                  : detailStatus === "COMPLETED"
-                    ? styles.statusBadgeCompleted
-                    : null,
-              ]}
-            >
-              <BadgeCheck
-                size={15}
-                color={
-                  detailStatus === "COLLECTING" ||
-                  detailStatus === "IN_PROGRESS"
-                    ? "#1767B2"
-                    : detailStatus === "COMPLETED"
-                      ? "#047857"
-                      : "#16845B"
-                }
-              />
-              <Text
+            <View style={styles.titleBadgesRow}>
+              <View
                 style={[
-                  styles.statusText,
+                  styles.statusBadge,
                   detailStatus === "COLLECTING" ||
                   detailStatus === "IN_PROGRESS"
-                    ? styles.statusTextCollecting
+                    ? styles.statusBadgeCollecting
                     : detailStatus === "COMPLETED"
-                      ? styles.statusTextCompleted
+                      ? styles.statusBadgeCompleted
                       : null,
                 ]}
               >
-                {detailStatusLabel}
-              </Text>
+                <BadgeCheck
+                  size={15}
+                  color={
+                    detailStatus === "COLLECTING" ||
+                    detailStatus === "IN_PROGRESS"
+                      ? "#1767B2"
+                      : detailStatus === "COMPLETED"
+                        ? "#047857"
+                        : "#16845B"
+                  }
+                />
+                <Text
+                  style={[
+                    styles.statusText,
+                    detailStatus === "COLLECTING" ||
+                    detailStatus === "IN_PROGRESS"
+                      ? styles.statusTextCollecting
+                      : detailStatus === "COMPLETED"
+                        ? styles.statusTextCompleted
+                        : null,
+                  ]}
+                >
+                  {detailStatusLabel}
+                </Text>
+              </View>
+              {!!displayWasteType && (
+                <View style={styles.categoryBadge}>
+                  <Text style={styles.categoryBadgeText}>
+                    {displayWasteType}
+                  </Text>
+                </View>
+              )}
+            </View>
+            <View style={styles.titleGroup}>
+              <Text style={styles.title}>{displayTitle}</Text>
             </View>
           </View>
 
@@ -510,7 +765,7 @@ export default function CollectionPostDetailScreen() {
             <Text style={styles.priceTitle}>Giá tham khảo</Text>
             {priceMaterial && priceLabel ? (
               <Text style={styles.priceValue}>
-                {priceLabel} VND/{priceMaterial.unit}
+                {priceLabel}/{priceMaterial.unit}
               </Text>
             ) : (
               <Text style={styles.priceUnavailable}>
@@ -524,11 +779,13 @@ export default function CollectionPostDetailScreen() {
           </View>
 
           {!!post.quantity_value && (
-            <View style={styles.detailRow}>
-              <Package size={19} color={COLORS.textMuted} />
+            <View style={styles.featureDetailRow}>
+              <View style={styles.featureIconWrap}>
+                <Package size={20} color="#258052" />
+              </View>
               <View style={styles.detailTextGroup}>
-                <Text style={styles.detailLabel}>Số lượng</Text>
-                <Text style={styles.metaText}>
+                <Text style={styles.featureDetailLabel}>Số lượng</Text>
+                <Text style={styles.featureDetailValue}>
                   {post.quantity_value} {post.quantity_unit || ""}
                 </Text>
               </View>
@@ -536,21 +793,36 @@ export default function CollectionPostDetailScreen() {
           )}
 
           {!!post.address && (
-            <View style={styles.detailRow}>
-              <MapPin size={19} color={COLORS.textMuted} />
-              <View style={styles.detailTextGroup}>
-                <Text style={styles.detailLabel}>Địa điểm</Text>
-                <Text style={styles.metaText}>{post.address}</Text>
+            <View style={styles.locationSection}>
+              <View style={styles.addressNote}>
+                <View style={styles.addressIconWrap}>
+                  <MapPin size={19} color="#258052" />
+                </View>
+                <View style={styles.addressTextGroup}>
+                  <Text style={styles.addressNoteTitle}>Địa chỉ thu gom</Text>
+                  <Text style={styles.addressNoteText}>{post.address}</Text>
+                </View>
+              </View>
+
+              <View style={styles.mapFrame}>
+                <CollectionPostLocationMap
+                  coordinate={locationCoordinate}
+                  address={post.address}
+                  loading={locationMapLoading}
+                  error={locationMapError}
+                />
               </View>
             </View>
           )}
 
           {!!(post.start_date || post.end_date) && (
-            <View style={styles.detailRow}>
-              <CalendarDays size={19} color={COLORS.textMuted} />
+            <View style={styles.featureDetailRow}>
+              <View style={styles.featureIconWrap}>
+                <CalendarDays size={20} color="#258052" />
+              </View>
               <View style={styles.detailTextGroup}>
-                <Text style={styles.detailLabel}>Thời gian thu gom</Text>
-                <Text style={styles.metaText}>
+                <Text style={styles.featureDetailLabel}>Thời gian thu gom</Text>
+                <Text style={styles.featureDetailValue}>
                   {post.start_date
                     ? formatDate(post.start_date)
                     : "Chưa xác định"}
@@ -560,10 +832,20 @@ export default function CollectionPostDetailScreen() {
             </View>
           )}
 
-          {!!postDescription && (
+          {!!(userDescription || descriptionLines.length > 0) && (
             <View style={styles.descriptionBlock}>
               <Text style={styles.detailLabel}>Mô tả</Text>
-              <Text style={styles.description}>{postDescription}</Text>
+              {!!userDescription && (
+                <Text style={styles.userDescription}>{userDescription}</Text>
+              )}
+              <View style={styles.descriptionList}>
+                {descriptionLines.map((line, index) => (
+                  <View key={`${index}-${line}`} style={styles.descriptionItem}>
+                    <View style={styles.descriptionBullet} />
+                    <Text style={styles.description}>{line}</Text>
+                  </View>
+                ))}
+              </View>
             </View>
           )}
         </View>
@@ -634,21 +916,35 @@ export default function CollectionPostDetailScreen() {
           </View>
 
           {/* COMMENT LIST */}
-          {comments.map((item: any) => (
-            <View key={item.id} style={styles.commentItem}>
-              <View style={styles.commentAvatar}>
-                <Text style={styles.commentAvatarText}>
-                  {(item.full_name || "U")[0]}
-                </Text>
-              </View>
+          {comments.map((item: any) => {
+            const rawCommentAvatar =
+              item.avatar_url ||
+              item.avatarUrl ||
+              item.profile_image_url ||
+              item.profile_picture;
+            const commentAvatarUrl = rawCommentAvatar
+              ? resolveAvatarDisplayUrl(rawCommentAvatar)
+              : undefined;
+            const commentUserName =
+              item.full_name || item.fullName || "Người dùng";
 
-              <View style={styles.commentBubble}>
-                <Text style={styles.commentUser}>{item.full_name}</Text>
+            return (
+              <View key={item.id} style={styles.commentItem}>
+                <UserAvatar
+                  uri={commentAvatarUrl}
+                  fallbackName={commentUserName}
+                  size={42}
+                  style={styles.commentAvatar}
+                />
 
-                <Text style={styles.commentContent}>{item.content}</Text>
+                <View style={styles.commentBubble}>
+                  <Text style={styles.commentUser}>{commentUserName}</Text>
+
+                  <Text style={styles.commentContent}>{item.content}</Text>
+                </View>
               </View>
-            </View>
-          ))}
+            );
+          })}
         </View>
       </ScrollView>
 
@@ -657,7 +953,7 @@ export default function CollectionPostDetailScreen() {
         <TouchableOpacity style={styles.acceptButton} onPress={handleAccept}>
           <Truck size={20} color="#FFF" />
 
-          <Text style={styles.acceptText}>Gửi yêu cầu nhận thu gom</Text>
+          <Text style={styles.acceptText}>Nhận thu gom ngay / Liên hệ</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -673,9 +969,15 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    height: 54,
-    paddingHorizontal: 16,
-    backgroundColor: "#FFF",
+    height: 42,
+    paddingHorizontal: 18,
+    paddingTop: 2,
+    backgroundColor: COLORS.background,
+  },
+
+  scrollContent: {
+    paddingTop: 12,
+    paddingBottom: 150,
   },
 
   backButton: {
@@ -685,16 +987,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
 
-  headerTitle: {
-    flex: 1,
-    textAlign: "center",
-    color: COLORS.textDark,
-    fontSize: 16,
-    fontWeight: "800",
-  },
-
   headerSpacer: {
-    width: 40,
+    flex: 1,
   },
 
   avatar: {
@@ -704,24 +998,14 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     justifyContent: "center",
     alignItems: "center",
-  },
-
-  authorAvatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-  },
-
-  avatarText: {
-    color: "#FFF",
-    fontWeight: "800",
-    fontSize: 16,
+    overflow: "hidden",
   },
 
   authorRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 20,
+    marginBottom: 22,
+    paddingHorizontal: 2,
   },
 
   authorDetails: {
@@ -741,14 +1025,27 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
 
+  imageFrame: {
+    height: 330,
+    borderRadius: 28,
+    overflow: "hidden",
+    backgroundColor: "#E5EFE8",
+    shadowColor: "#164B32",
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+
   image: {
-    height: 300,
-    borderRadius: 22,
+    width: "100%",
+    height: "100%",
     resizeMode: "cover",
   },
 
   emptyImage: {
     width: "90%",
+    height: 260,
     backgroundColor: "#E8EEE8",
     alignItems: "center",
     justifyContent: "center",
@@ -762,19 +1059,33 @@ const styles = StyleSheet.create({
   },
 
   infoCard: {
-    backgroundColor: "#FFF",
+    backgroundColor: "#FFFFFF",
     marginHorizontal: 16,
     marginBottom: 18,
-    borderRadius: 24,
-    padding: 18,
+    borderRadius: 28,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: "#E3F1E8",
+    shadowColor: "#245A3C",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 2,
   },
 
   titleRow: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    gap: 12,
+    marginBottom: 20,
+    paddingHorizontal: 2,
+  },
+
+  titleBadgesRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     justifyContent: "space-between",
-    gap: 10,
-    marginBottom: 14,
+    gap: 8,
   },
 
   titleGroup: {
@@ -789,25 +1100,27 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    fontSize: 20,
+    fontSize: 22,
+    lineHeight: 29,
     fontWeight: "800",
-    color: COLORS.textDark,
+    color: "#173D2B",
   },
 
   statusBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    backgroundColor: "#E6F5ED",
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 20,
+    gap: 5,
+    backgroundColor: "#FFF1D8",
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 22,
   },
 
   statusText: {
-    color: "#16845B",
+    color: "#A95708",
     fontSize: 11,
     fontWeight: "800",
+    flexShrink: 1,
   },
   statusBadgeCollecting: {
     backgroundColor: "#E0F0FF",
@@ -822,26 +1135,41 @@ const styles = StyleSheet.create({
     color: "#047857",
   },
 
+  categoryBadge: {
+    backgroundColor: "#E5F0E9",
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+
+  categoryBadgeText: {
+    color: "#315B43",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+
   priceBlock: {
-    borderRadius: 16,
-    backgroundColor: "#F0F7F2",
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 17,
+    borderRadius: 22,
+    backgroundColor: "#eaeedc83",
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: "#eaeedc83",
   },
 
   priceTitle: {
-    fontSize: 13,
-    color: COLORS.textMuted,
+    fontSize: 12,
+    color: "#818134",
     fontWeight: "700",
   },
 
   priceValue: {
-    color: COLORS.primary,
-    fontSize: 21,
-    lineHeight: 29,
+    color: "#813d30",
+    fontSize: 18,
+    lineHeight: 31,
     fontWeight: "800",
-    marginTop: 3,
+    marginTop: 4,
   },
 
   priceUnavailable: {
@@ -858,8 +1186,90 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
 
+  locationSection: {
+    marginTop: 8,
+    marginBottom: 20,
+    gap: 12,
+  },
+
+  addressNote: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+    paddingHorizontal: 4,
+    paddingVertical: 8,
+  },
+
+  addressIconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#E5F2E9",
+  },
+
+  addressTextGroup: {
+    flex: 1,
+    paddingTop: 2,
+  },
+
+  addressNoteTitle: {
+    color: "#568065",
+    fontSize: 12,
+    fontWeight: "700",
+    marginBottom: 4,
+  },
+
+  addressNoteText: {
+    color: "#173D2B",
+    fontSize: 14,
+    lineHeight: 21,
+    fontWeight: "600",
+  },
+
+  mapFrame: {
+    overflow: "hidden",
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "#DCEDE1",
+    backgroundColor: "#F1F8F3",
+  },
+
+  featureDetailRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 13,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
+    marginBottom: 4,
+  },
+
+  featureIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#E5F2E9",
+  },
+
   detailTextGroup: {
     flex: 1,
+  },
+
+  featureDetailLabel: {
+    color: "#568065",
+    fontWeight: "700",
+    fontSize: 12,
+    marginBottom: 5,
+  },
+
+  featureDetailValue: {
+    color: "#173D2B",
+    fontSize: 14,
+    lineHeight: 21,
+    fontWeight: "700",
   },
 
   detailLabel: {
@@ -870,16 +1280,43 @@ const styles = StyleSheet.create({
   },
 
   descriptionBlock: {
-    borderTopWidth: 1,
-    borderTopColor: "#EEF0EC",
-    paddingTop: 14,
-    marginTop: 1,
+    backgroundColor: "#F0F8F2",
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: "#E5F1E8",
+    padding: 18,
+    marginTop: 10,
+  },
+
+  descriptionList: {
+    marginTop: 10,
+    gap: 9,
+  },
+
+  descriptionItem: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 9,
+  },
+
+  descriptionBullet: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginTop: 7,
+    backgroundColor: "#3B8A5E",
   },
 
   description: {
+    flex: 1,
     color: COLORS.textMuted,
     lineHeight: 20,
-    marginTop: 4,
+  },
+
+  userDescription: {
+    color: COLORS.textMuted,
+    lineHeight: 21,
+    marginTop: 8,
   },
 
   metaRow: {
@@ -898,16 +1335,22 @@ const styles = StyleSheet.create({
   actionRow: {
     flexDirection: "row",
     justifyContent: "space-around",
-    backgroundColor: "#FFF",
-    paddingVertical: 18,
-    marginHorizontal: 20,
-    borderRadius: 20,
+    backgroundColor: "transparent",
+    paddingVertical: 4,
+    paddingHorizontal: 12,
+    marginHorizontal: 16,
+    gap: 10,
   },
 
   actionButton: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    justifyContent: "center",
+    gap: 7,
+    backgroundColor: "#EAF4F0",
+    paddingVertical: 15,
+    borderRadius: 24,
   },
 
   actionText: {
@@ -969,18 +1412,7 @@ const styles = StyleSheet.create({
   },
 
   commentAvatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: COLORS.primary,
-    justifyContent: "center",
-    alignItems: "center",
     marginRight: 12,
-  },
-
-  commentAvatarText: {
-    color: "#FFF",
-    fontWeight: "700",
   },
 
   commentBubble: {
@@ -1008,14 +1440,14 @@ const styles = StyleSheet.create({
     bottom: 0,
     backgroundColor: COLORS.background,
     paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 36,
+    paddingTop: 12,
+    paddingBottom: 24,
   },
 
   acceptButton: {
     backgroundColor: COLORS.primary,
-    borderRadius: 18,
-    paddingVertical: 18,
+    borderRadius: 24,
+    paddingVertical: 19,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
@@ -1028,48 +1460,37 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   galleryContainer: {
-    marginBottom: 12,
+    marginBottom: 16,
   },
 
   imageBadge: {
     position: "absolute",
-
     top: 16,
-
     right: 16,
-
-    backgroundColor: "rgba(0,0,0,0.7)",
-
-    paddingHorizontal: 14,
-
-    paddingVertical: 8,
-
+    backgroundColor: "rgba(15, 35, 25, 0.72)",
+    paddingHorizontal: 15,
+    paddingVertical: 9,
     borderRadius: 999,
   },
 
   imageBadgeText: {
     color: "#FFF",
-
     fontWeight: "800",
-
     fontSize: 16,
   },
 
   thumbnailRow: {
     paddingHorizontal: 16,
-
     marginTop: 14,
-
     gap: 10,
   },
 
   thumbnail: {
-    width: 72,
-
-    height: 72,
-
-    borderRadius: 16,
-
-    marginRight: 10,
+    width: 82,
+    height: 82,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: "#D9E9DE",
+    marginRight: 2,
   },
 });

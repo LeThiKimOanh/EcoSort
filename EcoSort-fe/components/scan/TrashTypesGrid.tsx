@@ -187,10 +187,14 @@ const generateIconAndColorForCategory = (index: number) => {
 };
 
 interface TrashTypesGridProps {
+  initialCategoryId?: string;
   onCategoryPress?: (category: TrashType) => void;
 }
 
-const TrashTypesGrid: React.FC<TrashTypesGridProps> = ({ onCategoryPress }) => {
+const TrashTypesGrid: React.FC<TrashTypesGridProps> = ({
+  initialCategoryId,
+  onCategoryPress,
+}) => {
   const [types, setTypes] = useState<TrashType[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -251,6 +255,12 @@ const TrashTypesGrid: React.FC<TrashTypesGridProps> = ({ onCategoryPress }) => {
           });
 
           setTypes(displayTypes);
+          const initialCategory = displayTypes.find(
+            (category) => category.id === initialCategoryId,
+          );
+          if (initialCategory) {
+            onCategoryPress?.(initialCategory);
+          }
           setError(null);
         }
       } catch (err: any) {
@@ -263,7 +273,7 @@ const TrashTypesGrid: React.FC<TrashTypesGridProps> = ({ onCategoryPress }) => {
     };
 
     fetchWasteCategories();
-  }, []);
+  }, [initialCategoryId, onCategoryPress]);
 
   const normalized = (value: string) =>
     value

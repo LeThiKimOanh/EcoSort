@@ -44,7 +44,7 @@ export default function ActionCards() {
           <Text style={styles.sectionEyebrow}>BẮT ĐẦU TỪ ĐÂU?</Text>
           <Text style={styles.sectionTitle}>Bạn muốn làm gì?</Text>
         </View>
-        <MaterialCommunityIcons name="sprout" size={26} color="#71956D" />
+        <MaterialCommunityIcons name="sprout" size={26} color="#2a7b39" />
       </View>
       <View style={styles.actionGrid}>
         {actions.map((action) => {
@@ -70,7 +70,7 @@ export default function ActionCards() {
               <Text style={styles.actionTitle}>{action.title}</Text>
               <Text style={styles.actionSubtitle}>{action.subtitle}</Text>
               <View style={styles.actionArrow}>
-                <Ionicons name="arrow-up-outline" size={14} color="#28583D" />
+                <Ionicons name="arrow-up-outline" size={14} color="#d19b1c" />
               </View>
             </TouchableOpacity>
           );

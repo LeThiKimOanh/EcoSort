@@ -1,60 +1,133 @@
 import { StyleSheet } from "react-native";
 
-const colors = {
-  surface: "#FFFFFF",
-  text: "#243329",
-  muted: "#778174",
-};
-
-const styles = StyleSheet.create({
-  categoryScroll: { paddingRight: 20, gap: 12 },
-  categorySeeAll: { flexDirection: "row", alignItems: "center", gap: 4 },
-  categorySeeAllText: { color: "#28583D", fontSize: 11, fontWeight: "800" },
-  categoryGrid: {
+const categoryStyles = StyleSheet.create({
+  sectionHeading: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    rowGap: 11,
-  },
-  categoryCardGrid: {
-    width: "23.5%",
-    minWidth: 72,
-    backgroundColor: colors.surface,
-    borderRadius: 17,
-    padding: 7,
-    borderWidth: 1,
-    borderColor: "#ECEDE5",
     alignItems: "center",
-    marginBottom: 1,
+    justifyContent: "space-between",
+    marginBottom: 18,
   },
+
+  headingLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+
+  headingIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    backgroundColor: "#E8F7ED",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  sectionSubtitle: {
+    fontSize: 11,
+    color: "#8A9B8F",
+    marginTop: 3,
+  },
+
+  seeAllButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 20,
+    backgroundColor: "#EAF7EF",
+  },
+
+  seeAllText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#16834A",
+  },
+
+  categoryList: {
+    paddingVertical: 4,
+    paddingRight: 16,
+  },
+
+  categorySeparator: {
+    width: 12,
+  },
+
   categoryCard: {
-    width: 112,
-    backgroundColor: colors.surface,
+    width: 155,
+    backgroundColor: "#FFFFFF",
     borderRadius: 19,
-    padding: 10,
     borderWidth: 1,
-    borderColor: "#ECEDE5",
+    borderColor: "#EDF2EE",
+    overflow: "hidden",
+
+    shadowColor: "#164A2E",
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.07,
+    shadowRadius: 9,
+    elevation: 3,
   },
+
+  categoryCardPressed: {
+    opacity: 0.88,
+    transform: [{ scale: 0.97 }],
+  },
+
   categoryImageWrap: {
-    width: "100%",
-    height: 84,
+    height: 120,
+    margin: 9,
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
-    marginBottom: 10,
+    position: "relative",
   },
-  categoryImageGreen: { backgroundColor: "#E5EDE0" },
-  categoryImageCream: { backgroundColor: "#F2EBDD" },
-  categoryImage: { width: "100%", height: "100%" },
+
+  categoryImage: {
+    width: "100%",
+    height: "100%",
+  },
+
+  categoryIconBadge: {
+    position: "absolute",
+    bottom: 8,
+    right: 8,
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  categoryInfo: {
+    paddingHorizontal: 12,
+    paddingBottom: 13,
+  },
+
   categoryName: {
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 14,
     fontWeight: "800",
-    color: colors.text,
-    minHeight: 34,
+    color: "#183B29",
+    marginBottom: 9,
   },
-  categoryCount: { fontSize: 10, color: colors.muted, marginTop: 4 },
+
+  categoryBottomRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 5,
+  },
+
+  categoryDescription: {
+    fontSize: 10,
+    color: "#8A9B8F",
+    flex: 1,
+  },
 });
 
-export default styles;
+export default categoryStyles;

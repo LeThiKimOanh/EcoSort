@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
   View,
   Text,
@@ -8,12 +8,12 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { router, useLocalSearchParams } from "expo-router";
 import Header from "../../components/scan/Header";
 import HeroBanner from "../../components/scan/HeroBanner";
 import TrashTypesGrid from "../../components/scan/TrashTypesGrid";
 import TipsList from "../../components/scan/TipsList";
 import ItemDetailModal from "../../components/scan/ItemDetailModal";
-import { router } from "expo-router";
 
 interface TrashType {
   id: string;
@@ -35,19 +35,21 @@ interface TrashType {
 }
 
 export default function ScanHomeScreen() {
+  const { categoryId } = useLocalSearchParams<{ categoryId?: string }>();
   const [selectedCategory, setSelectedCategory] = useState<TrashType | null>(
     null,
   );
   const [isModalVisible, setIsModalVisible] = useState(false);
 
-  const handleCategoryPress = (category: TrashType) => {
+  const handleCategoryPress = useCallback((category: TrashType) => {
     setSelectedCategory(category);
     setIsModalVisible(true);
-  };
+  }, []);
 
   const handleCloseModal = () => {
     setIsModalVisible(false);
     setSelectedCategory(null);
+    router.setParams({ categoryId: undefined });
   };
 
   return (
@@ -60,7 +62,10 @@ export default function ScanHomeScreen() {
           contentContainerStyle={styles.scrollContent}
         >
           <HeroBanner onStartScan={() => router.push("/camera")} />
-          <TrashTypesGrid onCategoryPress={handleCategoryPress} />
+          <TrashTypesGrid
+            initialCategoryId={categoryId}
+            onCategoryPress={handleCategoryPress}
+          />
           <TipsList />
         </ScrollView>
 

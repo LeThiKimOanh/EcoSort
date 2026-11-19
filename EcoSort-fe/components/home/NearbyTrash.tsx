@@ -31,7 +31,7 @@ export default function NearbyTrash({ bins = [], locationMessage }: Props) {
 
   const openPost = (id: string | number) =>
     router.push({
-      pathname: "/collection_post/[id]",
+      pathname: "/collection_post_detail",
       params: { id: String(id) },
     });
 

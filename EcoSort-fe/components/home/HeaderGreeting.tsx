@@ -4,14 +4,19 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import UserAvatar from "@/components/UserAvatar";
 import { useProfileContext } from "@/contexts/profile-context";
+import { resolveAvatarDisplayUrl } from "@/utils/avatar-display-url";
 import styles from "@/styles/home.styles";
 
 type Props = { user?: { fullName?: string; avatar?: string | null } };
 
 export default function HeaderGreeting({ user }: Props) {
   const router = useRouter();
-  const { profile, unreadNotificationCount, refreshUnreadCount } =
-    useProfileContext();
+  const {
+    profile,
+    remoteLoaded,
+    unreadNotificationCount,
+    refreshUnreadCount,
+  } = useProfileContext();
 
   useFocusEffect(
     useCallback(() => {
@@ -27,7 +32,12 @@ export default function HeaderGreeting({ user }: Props) {
         ? "Chào buổi chiều"
         : "Chào buổi tối";
   const displayName = user?.fullName || profile.fullName || "bạn";
-  const avatarUri = user?.avatar || profile.avatarUrl || undefined;
+  const rawAvatar = remoteLoaded
+    ? profile.avatarUrl
+    : user?.avatar || profile.avatarUrl;
+  const avatarUri = rawAvatar
+    ? resolveAvatarDisplayUrl(rawAvatar)
+    : undefined;
 
   return (
     <View style={styles.headerContainer}>
