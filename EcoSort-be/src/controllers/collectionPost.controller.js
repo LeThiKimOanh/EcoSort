@@ -149,7 +149,7 @@ exports.createPost = async (req, res) => {
 
 exports.getAllPosts = async (req, res) => {
   try {
-    const posts = await collectionPostModel.getAllPosts();
+    const posts = await collectionPostModel.getAllPosts(req.user?.id);
 
     res.json({
       success: true,
@@ -167,7 +167,10 @@ exports.getAllPosts = async (req, res) => {
 
 exports.getPostById = async (req, res) => {
   try {
-    const post = await collectionPostModel.getPostById(req.params.id);
+    const post = await collectionPostModel.getPostById(
+      req.params.id,
+      req.user?.id,
+    );
 
     if (!post) {
       return res.status(404).json({
@@ -232,6 +235,26 @@ exports.commentPost = async (req, res) => {
       content,
     );
 
+    const post = await getPostBrief(id);
+    if (post?.user_id && String(post.user_id) !== String(userId)) {
+      const actor = await userModel.findUserById(userId);
+      const actorName = String(actor?.full_name || "").trim() || "Ai đó";
+      const preview = String(content).trim().slice(0, 80);
+      await notifyPostOwner(post, {
+        type: "post_commented",
+        title: "Có bình luận mới trên bài đăng của bạn",
+        body: `${actorName} đã bình luận: ${preview}${
+          String(content).trim().length > 80 ? "…" : ""
+        }`,
+        metadata: {
+          action: "view_collection_post",
+          postId: post.id,
+          commentId: comment?.id,
+          actorId: userId,
+        },
+      });
+    }
+
     res.json({
       success: true,
 
@@ -294,10 +317,29 @@ exports.likePost = async (req, res) => {
 
     const result = await collectionPostModel.toggleLikePost(id, userId);
 
+    if (result.liked && !result.alreadyLiked) {
+      const post = await getPostBrief(id);
+      if (post?.user_id && String(post.user_id) !== String(userId)) {
+        const actor = await userModel.findUserById(userId);
+        const actorName = String(actor?.full_name || "").trim() || "Ai đó";
+        await notifyPostOwner(post, {
+          type: "post_liked",
+          title: "Bài đăng của bạn vừa được thích",
+          body: `${actorName} đã thích bài đăng ${postLabel(post)}.`,
+          metadata: {
+            action: "view_collection_post",
+            postId: post.id,
+            actorId: userId,
+          },
+        });
+      }
+    }
+
     res.json({
       success: true,
 
-      liked: result.liked,
+      liked: true,
+      alreadyLiked: Boolean(result.alreadyLiked),
     });
   } catch (err) {
     console.error("LIKE POST ERROR:", err);
@@ -361,7 +403,11 @@ exports.approvePost = async (req, res) => {
         type: "post_approved",
         title: "Bài đăng đã được duyệt",
         body: `Bài đăng ${postLabel(before ?? post)} đã được admin duyệt và hiển thị cho người thu gom.`,
-        metadata: { postId: post.id, status: "APPROVED" },
+        metadata: {
+          action: "view_collection_post",
+          postId: post.id,
+          status: "APPROVED",
+        },
       });
     }
 

@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   FlatList,
   Image,
+  Platform,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   View,
@@ -14,9 +15,13 @@ import {
 
 import { Ionicons } from "@expo/vector-icons";
 
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 
+import CollectionHeader from "@/components/collection/CollectionHeader";
+import FadeIn from "@/components/collection/FadeIn";
 import RowActionMenu from "@/components/ui/RowActionMenu";
+import { COLLECTION, COLLECTION_STATUS } from "@/styles/collection.theme";
 import {
   collectorCompletePost,
   getCollectorHistory,
@@ -76,45 +81,47 @@ type CollectorSummary = {
   ratingCount: number;
 };
 
-const STATUS_CONFIG: Record<
-  string,
-  {
-    label: string;
-    color: string;
-    bg: string;
-  }
-> = {
-  WAITING_COLLECTOR: {
-    label: "Chờ người nhận",
-    color: "#B45309",
-    bg: "#FEF3C7",
-  },
-
-  COLLECTING: {
-    label: "Đang thu gom",
-    color: "#2563EB",
-    bg: "#DBEAFE",
-  },
-
-  COMPLETED: {
-    label: "Hoàn tất",
-    color: "#15803D",
-    bg: "#DCFCE7",
-  },
-
-  CANCELLED: {
-    label: "Đã hủy",
-    color: "#DC2626",
-    bg: "#FEE2E2",
-  },
-};
-
 const collectorFlowKey = (item: AssignedPost) =>
   normalizeCollectionFlowStatus(item.collection_status || item.status);
 
-export default function CollectorAssignedScreen() {
-  const router = useRouter();
+function AnimatedCard({
+  index,
+  children,
+}: {
+  index: number;
+  children: React.ReactNode;
+}) {
+  const anim = useRef(new Animated.Value(0)).current;
 
+  useEffect(() => {
+    Animated.timing(anim, {
+      toValue: 1,
+      duration: 340,
+      delay: Math.min(index * 70, 500),
+      useNativeDriver: true,
+    }).start();
+  }, [anim, index]);
+
+  return (
+    <Animated.View
+      style={{
+        opacity: anim,
+        transform: [
+          {
+            translateY: anim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [20, 0],
+            }),
+          },
+        ],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+export default function CollectorAssignedScreen() {
   const params = useLocalSearchParams<{
     postId?: string | string[];
   }>();
@@ -222,52 +229,35 @@ export default function CollectorAssignedScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.center}>
-        <ActivityIndicator size="large" color="#16A34A" />
+      <SafeAreaView style={styles.center} edges={["top"]}>
+        <ActivityIndicator size="large" color={COLLECTION.green} />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Pressable style={styles.backBtn} onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={22} color="#111827" />
-        </Pressable>
+    <SafeAreaView style={styles.safe} edges={["top"]}>
+      <CollectionHeader
+        title="Đơn thu gom"
+        subtitle="Nhận đơn, cập nhật tiến độ và hoàn tất thu gom"
+        style={{ marginHorizontal: 0, borderRadius: 0 }}
+      />
 
-        <Text style={styles.title}>Đơn thu gom</Text>
-
-        <View style={{ width: 36 }} />
-      </View>
-
-      <View style={styles.summaryWrap}>
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryValue}>{summary.collecting}</Text>
-
-          <Text style={styles.summaryLabel}>Đang xử lý</Text>
+      <FadeIn delay={40}>
+        <View style={styles.statsRow}>
+          <StatCard label="Đang xử lý" value={summary.collecting} icon="bicycle-outline" color={COLLECTION.green} />
+          <StatCard label="Hoàn tất" value={summary.totalCompleted} icon="checkmark-circle-outline" color={COLLECTION.info} />
+          <StatCard label="Đánh giá" value={summary.ratingCount} icon="star-outline" color={COLLECTION.warning} />
         </View>
+      </FadeIn>
 
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryValue}>{summary.totalCompleted}</Text>
-
-          <Text style={styles.summaryLabel}>Hoàn tất</Text>
-        </View>
-
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryValue}>{summary.ratingCount}</Text>
-
-          <Text style={styles.summaryLabel}>Đánh giá</Text>
-        </View>
-      </View>
-
+      <FadeIn delay={80}>
       <View style={styles.tabRow}>
         <Pressable
           style={[styles.tabBtn, tab === "assigned" && styles.tabBtnActive]}
           onPress={() => setTab("assigned")}
         >
-          <Text
-            style={[styles.tabText, tab === "assigned" && styles.tabTextActive]}
-          >
+          <Text style={[styles.tabText, tab === "assigned" && styles.tabTextActive]}>
             Đang xử lý
           </Text>
         </Pressable>
@@ -283,129 +273,140 @@ export default function CollectorAssignedScreen() {
           </Text>
         </Pressable>
       </View>
+      </FadeIn>
 
       <FlatList
         data={filteredItems}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{
-          padding: 16,
+          paddingHorizontal: 16,
+          paddingTop: 8,
           paddingBottom: 120,
+          gap: 12,
         }}
-        ListEmptyComponent={<Text style={styles.empty}>Không có dữ liệu</Text>}
-        renderItem={({ item }) => {
+        ListEmptyComponent={
+          <View style={styles.emptyWrap}>
+            <View style={styles.emptyIcon}>
+              <Ionicons name="bicycle-outline" size={28} color={COLLECTION.green} />
+            </View>
+            <Text style={styles.emptyTitle}>Không có dữ liệu</Text>
+            <Text style={styles.emptyText}>Chưa có đơn nào trong mục này.</Text>
+          </View>
+        }
+        renderItem={({ item, index }) => {
           const image = item.images?.[0] || item.image_url;
 
           const flowKey = collectorFlowKey(item);
-          const status = STATUS_CONFIG[flowKey];
+          const status = COLLECTION_STATUS[flowKey as keyof typeof COLLECTION_STATUS];
 
           const highlighted = focusPostId === item.id;
 
           return (
-            <Pressable
-              style={[styles.card, highlighted && styles.cardHighlight]}
-              // onPress={() =>
-              //   router.push(
-              //     `/collection-post/${item.id}`,
-              //   )
-              // }
-            >
-              {image ? (
-                <Image source={{ uri: image }} style={styles.image} />
-              ) : null}
+            <AnimatedCard index={index}>
+              <Pressable
+                style={[styles.card, highlighted && styles.cardHighlight]}
+              >
+                {image ? (
+                  <Image source={{ uri: image }} style={styles.image} />
+                ) : null}
 
-              <View style={styles.content}>
-                <View style={styles.topRow}>
-                  <Text style={styles.cardTitle} numberOfLines={1}>
-                    {item.title}
-                  </Text>
+                <View style={styles.content}>
+                  {/* Title + status + action menu */}
+                  <View style={styles.topRow}>
+                    <Text style={styles.cardTitle} numberOfLines={1}>
+                      {item.title}
+                    </Text>
 
-                  <View style={styles.topRowRight}>
-                    <View
-                      style={[
-                        styles.badge,
-                        {
-                          backgroundColor: status?.bg,
-                        },
-                      ]}
-                    >
-                      <Text
+                    <View style={styles.topRowRight}>
+                      <View
                         style={[
-                          styles.badgeText,
-                          {
-                            color: status?.color,
-                          },
+                          styles.badge,
+                          { backgroundColor: status?.bg },
                         ]}
                       >
-                        {status?.label}
-                      </Text>
+                        <View style={[styles.badgeDot, { backgroundColor: status?.dot }]} />
+                        <Text
+                          style={[
+                            styles.badgeText,
+                            { color: status?.color },
+                          ]}
+                        >
+                          {status?.label ?? flowKey}
+                        </Text>
+                      </View>
+                      {flowKey === "COMPLETED" ? (
+                        <RowActionMenu
+                          deleteLabel="Xóa lịch sử"
+                          onDelete={async () => {
+                            try {
+                              await hideCollectorHistoryItem(item.id);
+                              await load();
+                            } catch (err: unknown) {
+                              const msg =
+                                (
+                                  err as {
+                                    response?: { data?: { message?: string } };
+                                  }
+                                )?.response?.data?.message || "Không thể xóa";
+                              Alert.alert("Lỗi", msg);
+                            }
+                          }}
+                        />
+                      ) : null}
                     </View>
-                    {flowKey === "COMPLETED" ? (
-                      <RowActionMenu
-                        deleteLabel="Xóa lịch sử"
-                        onDelete={async () => {
-                          try {
-                            await hideCollectorHistoryItem(item.id);
-                            await load();
-                          } catch (err: unknown) {
-                            const msg =
-                              (
-                                err as {
-                                  response?: { data?: { message?: string } };
-                                }
-                              )?.response?.data?.message || "Không thể xóa";
-                            Alert.alert("Lỗi", msg);
-                          }
-                        }}
-                      />
-                    ) : null}
                   </View>
-                </View>
 
-                <Text style={styles.caption} numberOfLines={2}>
-                  {item.caption || "Không có mô tả"}
-                </Text>
-
-                <Text style={styles.info}>
-                  Người dân: {item.owner_full_name}
-                </Text>
-
-                <Text style={styles.info}>
-                  SĐT: {item.contact_phone || item.owner_phone || "-"}
-                </Text>
-
-                <Text style={styles.info}>Loại rác: {item.waste_type}</Text>
-
-                <Text style={styles.info}>
-                  Khối lượng: {item.quantity_value} {item.quantity_unit}
-                </Text>
-
-                <Text style={styles.info}>Địa chỉ: {item.address}</Text>
-
-                {item.updated_at ? (
-                  <Text style={styles.time}>
-                    Cập nhật:{" "}
-                    {new Date(item.updated_at).toLocaleString("vi-VN")}
-                  </Text>
-                ) : null}
-
-                {flowKey === "COLLECTING" ? (
-                  <Pressable
-                    style={[
-                      styles.completeBtn,
-                      completingId === item.id && styles.disabled,
-                    ]}
-                    disabled={completingId === item.id}
-                    onPress={() => onCollectorComplete(item.id)}
-                  >
-                    <Text style={styles.completeText}>
-                      {completingId === item.id
-                        ? "Đang xử lý..."
-                        : "Đánh dấu hoàn tất"}
+                  {/* Caption */}
+                  {!!item.caption && (
+                    <Text style={styles.caption} numberOfLines={2}>
+                      {item.caption}
                     </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            </Pressable>
+                  )}
+
+                  <View style={styles.infoGrid}>
+                    <InfoPill icon="person-outline" text={item.owner_full_name || "—"} />
+                    <InfoPill icon="call-outline" text={item.contact_phone || item.owner_phone || "—"} />
+                    <InfoPill
+                      icon="leaf-outline"
+                      text={
+                        item.waste_type
+                          ? `${item.waste_type}${item.quantity_value != null ? ` · ${item.quantity_value} ${item.quantity_unit || ""}` : ""}`
+                          : "—"
+                      }
+                    />
+                    <InfoPill icon="location-outline" text={item.address || "—"} />
+                  </View>
+
+                  {item.updated_at ? (
+                    <Text style={styles.time}>
+                      Cập nhật:{" "}
+                      {new Date(item.updated_at).toLocaleString("vi-VN")}
+                    </Text>
+                  ) : null}
+
+                  {flowKey === "COLLECTING" ? (
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.completeBtn,
+                        completingId === item.id && styles.disabled,
+                        pressed && styles.completeBtnPressed,
+                      ]}
+                      disabled={completingId === item.id}
+                      onPress={() => onCollectorComplete(item.id)}
+                    >
+                      {completingId === item.id ? (
+                        <ActivityIndicator size="small" color="#fff" />
+                      ) : (
+                        <Ionicons name="checkmark-circle-outline" size={18} color="#fff" />
+                      )}
+                      <Text style={styles.completeText}>
+                        {completingId === item.id ? "Đang xử lý..." : "Đánh dấu hoàn tất"}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </Pressable>
+            </AnimatedCard>
           );
         }}
       />
@@ -413,10 +414,47 @@ export default function CollectorAssignedScreen() {
   );
 }
 
+function StatCard({
+  label,
+  value,
+  icon,
+  color,
+}: {
+  label: string;
+  value: number;
+  icon: keyof typeof Ionicons.glyphMap;
+  color: string;
+}) {
+  return (
+    <View style={styles.statCard}>
+      <View style={[styles.statIconWrap, { backgroundColor: color + "15" }]}>
+        <Ionicons name={icon} size={16} color={color} />
+      </View>
+      <Text style={[styles.statValue, { color }]}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function InfoPill({
+  icon,
+  text,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  text: string;
+}) {
+  return (
+    <View style={styles.infoPill}>
+      <Ionicons name={icon} size={12} color={COLLECTION.muted} />
+      <Text style={styles.infoPillText} numberOfLines={1}>{text}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F4F7FB",
+    backgroundColor: COLLECTION.bg,
   },
 
   center: {
@@ -425,62 +463,52 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#fff",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  title: {
-    fontSize: 18,
-    fontWeight: "700",
-  },
-
-  summaryWrap: {
+  // Stats
+  statsRow: {
     flexDirection: "row",
     gap: 10,
     paddingHorizontal: 16,
     marginBottom: 14,
   },
-
-  summaryCard: {
+  statCard: {
     flex: 1,
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    paddingVertical: 16,
+    backgroundColor: COLLECTION.surface,
+    borderRadius: 20,
+    paddingVertical: 13,
+    paddingHorizontal: 8,
     alignItems: "center",
+    borderWidth: 1,
+    borderColor: COLLECTION.border,
+    ...COLLECTION.shadow,
   },
-
-  summaryValue: {
+  statIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 7,
+  },
+  statValue: {
     fontSize: 20,
-    fontWeight: "700",
-    color: "#16A34A",
+    fontWeight: "800",
+    letterSpacing: -0.5,
+  },
+  statLabel: {
+    marginTop: 2,
+    color: COLLECTION.muted,
+    fontSize: 11,
+    fontWeight: "500",
   },
 
-  summaryLabel: {
-    marginTop: 4,
-    color: "#64748B",
-    fontSize: 12,
-  },
-
+  // Tabs
   tabRow: {
     flexDirection: "row",
     marginHorizontal: 16,
     marginBottom: 10,
-    backgroundColor: "#E5E7EB",
-    borderRadius: 12,
-    padding: 4,
+    backgroundColor: COLLECTION.borderLight,
+    borderRadius: 14,
+    padding: 3,
   },
 
   tabBtn: {
@@ -491,40 +519,70 @@ const styles = StyleSheet.create({
   },
 
   tabBtnActive: {
-    backgroundColor: "#fff",
+    backgroundColor: COLLECTION.surface,
+    ...Platform.select({
+      ios: { shadowColor: "#000", shadowOpacity: 0.07, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
+      android: { elevation: 1 },
+    }),
   },
 
   tabText: {
-    color: "#64748B",
+    color: COLLECTION.muted,
     fontWeight: "600",
+    fontSize: 13,
   },
 
   tabTextActive: {
-    color: "#111827",
+    color: COLLECTION.text,
     fontWeight: "700",
   },
 
-  empty: {
+  // Empty state
+  emptyWrap: {
+    alignItems: "center",
     marginTop: 60,
+    paddingHorizontal: 24,
+  },
+  emptyIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    backgroundColor: COLLECTION.greenPale,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 14,
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: COLLECTION.text,
+    marginBottom: 5,
+  },
+  emptyText: {
     textAlign: "center",
-    color: "#64748B",
+    color: COLLECTION.muted,
+    fontSize: 13,
+    lineHeight: 19,
   },
 
+  // Cards
   card: {
-    backgroundColor: "#fff",
+    backgroundColor: COLLECTION.surface,
     borderRadius: 20,
     overflow: "hidden",
-    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: COLLECTION.border,
+    ...COLLECTION.shadow,
   },
 
   cardHighlight: {
     borderWidth: 2,
-    borderColor: "#22C55E",
+    borderColor: COLLECTION.accent,
   },
 
   image: {
     width: "100%",
-    height: 210,
+    height: 190,
   },
 
   content: {
@@ -547,15 +605,24 @@ const styles = StyleSheet.create({
 
   cardTitle: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "700",
-    color: "#111827",
+    color: COLLECTION.text,
   },
 
   badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 999,
+  },
+
+  badgeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
 
   badgeText: {
@@ -564,35 +631,52 @@ const styles = StyleSheet.create({
   },
 
   caption: {
-    marginTop: 8,
-    color: "#6B7280",
-    lineHeight: 20,
+    marginTop: 7,
+    color: COLLECTION.muted,
+    fontSize: 12,
+    lineHeight: 18,
   },
 
-  info: {
-    marginTop: 8,
-    color: "#374151",
-    fontSize: 13,
+  infoGrid: {
+    marginTop: 10,
+    gap: 6,
+  },
+
+  infoPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+
+  infoPillText: {
+    flex: 1,
+    fontSize: 12,
+    color: COLLECTION.text,
+    fontWeight: "500",
   },
 
   time: {
-    marginTop: 10,
-    color: "#94A3B8",
+    marginTop: 8,
+    color: COLLECTION.soft,
     fontSize: 11,
   },
 
   completeBtn: {
     marginTop: 14,
-    backgroundColor: "#16A34A",
+    backgroundColor: COLLECTION.green,
     height: 46,
-    borderRadius: 14,
+    borderRadius: 13,
     alignItems: "center",
     justifyContent: "center",
+    flexDirection: "row",
+    gap: 8,
   },
+  completeBtnPressed: { opacity: 0.88 },
 
   completeText: {
     color: "#fff",
     fontWeight: "700",
+    fontSize: 14,
   },
 
   disabled: {

@@ -154,6 +154,11 @@ export default function DateRangeSection({
                 value={iosTempDate}
                 mode="date"
                 display="spinner"
+                // iOS 14+ / Pro: spinner can render white-on-white inside Modal
+                themeVariant="light"
+                textColor="#0F172A"
+                locale="vi-VN"
+                style={styles.iosPicker}
                 onChange={(_event, selectedDate) => {
                   if (selectedDate) {
                     setIosTempDate(selectedDate);
@@ -233,6 +238,11 @@ const styles = StyleSheet.create({
     color: COLORS.textDark,
     marginBottom: 8,
     textAlign: "center",
+  },
+  iosPicker: {
+    width: "100%",
+    height: 216,
+    alignSelf: "center",
   },
   modalActions: {
     flexDirection: "row",

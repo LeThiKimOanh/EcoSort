@@ -13,18 +13,23 @@ import { useRouter } from "expo-router";
 import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import { useFocusEffect } from "expo-router/react-navigation";
 
+import CollectionHeroBanner from "@/components/collection/CollectionHeroBanner";
+import FadeIn from "@/components/collection/FadeIn";
 import { useProfileContext } from "@/contexts/profile-context";
 import { getCollectorSummary } from "@/services/collection_post.service";
 import {
   getMyRevokeStatus,
   REVOKE_LOCK_MESSAGE,
 } from "@/services/collector.service";
+import { COLLECTION } from "@/styles/collection.theme";
 
 type HubItem = {
   key: string;
   title: string;
   subtitle: string;
   icon: keyof typeof Ionicons.glyphMap;
+  iconColor: string;
+  bgColor: string;
   onPress: () => void;
 };
 
@@ -67,14 +72,6 @@ export default function CollectionHubScreen() {
     }, [isCollector]),
   );
 
-  const goBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-    router.replace("/(tabs)");
-  };
-
   const openRevoke = () => {
     void (async () => {
       try {
@@ -87,7 +84,7 @@ export default function CollectionHubScreen() {
           return;
         }
       } catch {
-        /* vẫn cho vào màn nếu không kiểm tra được */
+        /* continue */
       }
       router.push("/collector_revoke_request");
     })();
@@ -97,23 +94,29 @@ export default function CollectionHubScreen() {
     {
       key: "my-posts",
       title: "Bài đăng của tôi",
-      subtitle: "Theo dõi trạng thái, chọn người thu gom và xác nhận hoàn tất.",
+      subtitle: "Theo dõi & xác nhận",
       icon: "newspaper-outline",
+      iconColor: "#087653",
+      bgColor: "#E4F2E8",
       onPress: () => router.push("/my_pickup_posts"),
     },
     {
       key: "post-history",
       title: "Lịch sử bài đăng",
-      subtitle: "Xem lại các bài đăng thu gom bạn đã tạo.",
+      subtitle: "Các bài đã tạo",
       icon: "time-outline",
-      onPress: () => router.push("/(tabs)/profile/post_history"),
+      iconColor: "#1D4ED8",
+      bgColor: "#EFF6FF",
+      onPress: () => router.push("/my_collection_history"),
     },
     {
-      key: "points-map",
-      title: "Bản đồ điểm thu gom",
-      subtitle: "Xem cơ sở thu gom gần bạn và chỉ đường.",
-      icon: "location-outline",
-      onPress: () => router.push("/explore_map"),
+      key: "scrap-prices",
+      title: "Bảng giá phế liệu",
+      subtitle: "Giá thu mua tham khảo",
+      icon: "pricetag-outline",
+      iconColor: "#B45309",
+      bgColor: "#FFF7ED",
+      onPress: () => router.push("/scrap_prices"),
     },
   ];
 
@@ -121,29 +124,37 @@ export default function CollectionHubScreen() {
     {
       key: "request-map",
       title: "Bản đồ yêu cầu",
-      subtitle: "Xem các bài đăng cần thu gom quanh bạn.",
+      subtitle: "Đơn quanh bạn",
       icon: "map-outline",
+      iconColor: "#087653",
+      bgColor: "#E4F2E8",
       onPress: () => router.push("/collector_map"),
     },
     {
       key: "nearby",
-      title: "Bài đăng gần đây",
-      subtitle: "Danh sách yêu cầu thu gom trong khu vực.",
+      title: "Yêu cầu gần đây",
+      subtitle: "Danh sách khu vực",
       icon: "list-outline",
+      iconColor: "#0E7490",
+      bgColor: "#ECFEFF",
       onPress: () => router.push("/collector_nearby"),
     },
     {
       key: "assigned",
-      title: "Đơn đang thu gom",
-      subtitle: "Đơn đã nhận, báo hoàn tất và xem lịch sử.",
+      title: "Đơn đang thu",
+      subtitle: "Nhận & hoàn tất",
       icon: "bicycle-outline",
+      iconColor: "#7C3AED",
+      bgColor: "#F5F3FF",
       onPress: () => router.push("/user_accept"),
     },
     {
       key: "revoke",
-      title: "Thu hồi quyền thu gom",
-      subtitle: "Gửi yêu cầu và theo dõi trạng thái xét duyệt.",
+      title: "Thu hồi quyền",
+      subtitle: "Gửi yêu cầu hủy",
       icon: "person-remove-outline",
+      iconColor: "#BE123C",
+      bgColor: "#FFF1F2",
       onPress: openRevoke,
     },
   ];
@@ -152,250 +163,307 @@ export default function CollectionHubScreen() {
     profile.collectorStatus === "pending"
       ? {
           title: "Đơn đăng ký đang chờ duyệt",
-          subtitle: "Admin sẽ xét duyệt hồ sơ người thu gom của bạn.",
+          subtitle: "Admin sẽ xét duyệt hồ sơ của bạn.",
           icon: "time-outline" as const,
+          pending: true,
         }
       : profile.collectorStatus === "rejected"
         ? {
             title: "Đăng ký lại làm người thu gom",
             subtitle:
               profile.collectorRejectionReason?.trim() ||
-              "Đơn trước đã bị từ chối. Bạn có thể gửi lại.",
+              "Đơn trước bị từ chối — bạn có thể gửi lại.",
             icon: "refresh-outline" as const,
+            pending: false,
           }
         : {
-            title: "Đăng ký làm người thu gom",
-            subtitle: "Gửi hồ sơ để admin xét duyệt quyền thu gom.",
+            title: "Trở thành người thu gom",
+            subtitle: "Thu gom phế liệu gần bạn và tăng thu nhập xanh.",
             icon: "person-add-outline" as const,
+            pending: false,
           };
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={styles.header}>
-        <Pressable
-          onPress={goBack}
-          style={styles.backButton}
-          accessibilityRole="button"
-          accessibilityLabel="Quay lại"
-        >
-          <Ionicons name="chevron-back" size={20} color="#111827" />
-        </Pressable>
-        <View style={styles.headerText}>
-          <Text style={styles.headerTitle}>Thu gom</Text>
-          <Text style={styles.headerSubtitle}>
-            Theo dõi bài đăng và các việc liên quan đến thu gom.
-          </Text>
+      {/* Compact brand header — like Quét rác */}
+      <View style={styles.topBar}>
+        <View style={styles.brandMark}>
+          <Ionicons name="leaf" size={18} color="#FFF" />
+        </View>
+        <View style={styles.topText}>
+          <Text style={styles.brandName}>EcoSort</Text>
+          <Text style={styles.topTitle}>Thu gom · Kết nối xanh</Text>
+        </View>
+        <View style={styles.topAccent}>
+          <Ionicons name="bicycle-outline" size={20} color={COLLECTION.green} />
         </View>
       </View>
 
       <ScrollView
-        contentContainerStyle={{ paddingBottom: tabBarHeight + 24 }}
         showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: tabBarHeight + 28 }}
       >
+        <FadeIn>
+          <CollectionHeroBanner />
+        </FadeIn>
+
         {isCollector && summary ? (
-          <View style={styles.summaryCard}>
-            <SummaryStat
-              label="Đã nhận"
-              value={String(summary.totalAssigned ?? 0)}
-            />
-            <SummaryStat
-              label="Hoàn tất"
-              value={String(summary.totalCompleted ?? 0)}
-            />
-            <SummaryStat
-              label="Đánh giá"
-              value={String(summary.ratingCount ?? 0)}
-            />
-          </View>
+          <FadeIn delay={60}>
+            <View style={styles.statsRow}>
+              <MiniStat
+                label="Đã nhận"
+                value={String(summary.totalAssigned ?? 0)}
+              />
+              <MiniStat
+                label="Hoàn tất"
+                value={String(summary.totalCompleted ?? 0)}
+              />
+              <MiniStat
+                label="Đánh giá"
+                value={String(summary.ratingCount ?? 0)}
+              />
+            </View>
+          </FadeIn>
         ) : null}
 
-        <Text style={styles.sectionLabel}>Dành cho bạn</Text>
-        <View style={styles.card}>
-          {residentItems.map((item, index) => (
-            <HubRow
-              key={item.key}
-              item={item}
-              bordered={index < residentItems.length - 1}
-            />
-          ))}
-        </View>
+        <FadeIn delay={100}>
+          <View style={styles.sectionHead}>
+            <Text style={styles.sectionTitle}>Dành cho bạn</Text>
+            <Text style={styles.sectionHint}>Người bán phế liệu</Text>
+          </View>
+          <View style={styles.grid}>
+            {residentItems.map((item) => (
+              <FeatureTile key={item.key} item={item} />
+            ))}
+          </View>
+        </FadeIn>
 
         {!isCollector ? (
-          <Pressable
-            style={styles.registerCard}
-            onPress={() => router.push("/collector-register")}
-          >
-            <View style={styles.iconWrap}>
-              <Ionicons name={registerCopy.icon} size={20} color="#0A704F" />
-            </View>
-            <View style={styles.textWrap}>
-              <Text style={styles.rowTitle}>{registerCopy.title}</Text>
-              <Text style={styles.rowSubtitle}>{registerCopy.subtitle}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
-          </Pressable>
-        ) : (
-          <>
-            <Text style={styles.sectionLabel}>Người thu gom</Text>
-            <View style={styles.card}>
-              {collectorItems.map((item, index) => (
-                <HubRow
-                  key={item.key}
-                  item={item}
-                  bordered={index < collectorItems.length - 1}
+          <FadeIn delay={160}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.cta,
+                registerCopy.pending && styles.ctaPending,
+                pressed && { opacity: 0.9 },
+              ]}
+              onPress={() => router.push("/collector-register")}
+            >
+              <View
+                style={[
+                  styles.ctaIcon,
+                  registerCopy.pending && { backgroundColor: "#FEF3C7" },
+                ]}
+              >
+                <Ionicons
+                  name={registerCopy.icon}
+                  size={20}
+                  color={
+                    registerCopy.pending ? COLLECTION.warning : COLLECTION.green
+                  }
                 />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.ctaTitle}>{registerCopy.title}</Text>
+                <Text style={styles.ctaSub}>{registerCopy.subtitle}</Text>
+              </View>
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={COLLECTION.greenSoft}
+              />
+            </Pressable>
+          </FadeIn>
+        ) : (
+          <FadeIn delay={160}>
+            <View style={styles.sectionHead}>
+              <Text style={styles.sectionTitle}>Người thu gom</Text>
+              <Text style={styles.sectionHint}>Công cụ nhận đơn</Text>
+            </View>
+            <View style={styles.grid}>
+              {collectorItems.map((item) => (
+                <FeatureTile key={item.key} item={item} />
               ))}
             </View>
-          </>
+          </FadeIn>
         )}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function SummaryStat({ label, value }: { label: string; value: string }) {
+function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.summaryItem}>
-      <Text style={styles.summaryValue}>{value}</Text>
-      <Text style={styles.summaryLabel}>{label}</Text>
+    <View style={styles.miniStat}>
+      <Text style={styles.miniValue}>{value}</Text>
+      <Text style={styles.miniLabel}>{label}</Text>
     </View>
   );
 }
 
-function HubRow({ item, bordered }: { item: HubItem; bordered: boolean }) {
+function FeatureTile({ item }: { item: HubItem }) {
   return (
     <Pressable
-      style={[styles.row, bordered && styles.rowBorder]}
+      style={({ pressed }) => [styles.tile, pressed && { opacity: 0.88 }]}
       onPress={item.onPress}
     >
-      <View style={styles.iconWrap}>
-        <Ionicons name={item.icon} size={20} color="#0A704F" />
+      <View style={[styles.tileIcon, { backgroundColor: item.bgColor }]}>
+        <Ionicons name={item.icon} size={22} color={item.iconColor} />
       </View>
-      <View style={styles.textWrap}>
-        <Text style={styles.rowTitle}>{item.title}</Text>
-        <Text style={styles.rowSubtitle}>{item.subtitle}</Text>
-      </View>
-      <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+      <Text style={styles.tileTitle}>{item.title}</Text>
+      <Text style={styles.tileSub}>{item.subtitle}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F3F4F6",
-    paddingHorizontal: 20,
-  },
-  header: {
+  container: { flex: 1, backgroundColor: COLLECTION.bg },
+  topBar: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    paddingBottom: 10,
+    gap: 10,
+  },
+  brandMark: {
+    width: 38,
+    height: 38,
+    borderRadius: 14,
+    backgroundColor: COLLECTION.green,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  topText: { flex: 1 },
+  brandName: {
+    color: COLLECTION.greenMid,
+    fontSize: 12,
+    fontWeight: "800",
+    marginBottom: 2,
+  },
+  topTitle: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: COLLECTION.greenDark,
+  },
+  topAccent: {
+    width: 38,
+    height: 38,
+    borderRadius: 14,
+    backgroundColor: COLLECTION.greenPale,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  statsRow: {
+    flexDirection: "row",
+    marginHorizontal: 16,
+    marginBottom: 18,
+    gap: 10,
+  },
+  miniStat: {
+    flex: 1,
+    backgroundColor: COLLECTION.surface,
+    borderRadius: 16,
+    paddingVertical: 12,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: COLLECTION.border,
+    ...COLLECTION.shadow,
+  },
+  miniValue: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: COLLECTION.green,
+  },
+  miniLabel: {
+    marginTop: 2,
+    fontSize: 11,
+    color: COLLECTION.muted,
+    fontWeight: "600",
+  },
+  sectionHead: {
+    paddingHorizontal: 18,
+    marginBottom: 12,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: COLLECTION.greenDark,
+  },
+  sectionHint: {
+    marginTop: 2,
+    fontSize: 12,
+    color: COLLECTION.muted,
+  },
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    paddingHorizontal: 16,
     gap: 12,
-    marginTop: 8,
-    marginBottom: 16,
+    marginBottom: 18,
   },
-  backButton: {
-    width: 36,
-    height: 36,
+  tile: {
+    width: "47%",
+    backgroundColor: COLLECTION.surface,
     borderRadius: 18,
+    padding: 14,
     borderWidth: 1,
-    borderColor: "#D1D5DB",
+    borderColor: COLLECTION.border,
+    minHeight: 118,
+    ...COLLECTION.shadow,
+  },
+  tileIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FFF",
+    marginBottom: 10,
   },
-  headerText: {
-    flex: 1,
-    paddingTop: 2,
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: "#111827",
-  },
-  headerSubtitle: {
+  tileTitle: {
     fontSize: 14,
-    color: "#6B7280",
-    marginTop: 4,
+    fontWeight: "800",
+    color: COLLECTION.greenDark,
+    marginBottom: 3,
   },
-  summaryCard: {
-    flexDirection: "row",
-    backgroundColor: "#FFF",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    paddingVertical: 14,
-    marginBottom: 16,
-  },
-  summaryItem: {
-    flex: 1,
-    alignItems: "center",
-  },
-  summaryValue: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#0A704F",
-  },
-  summaryLabel: {
+  tileSub: {
     fontSize: 12,
-    color: "#6B7280",
-    marginTop: 2,
+    color: COLLECTION.muted,
+    lineHeight: 16,
   },
-  sectionLabel: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#202938",
-    marginBottom: 8,
-  },
-  card: {
-    backgroundColor: "#FFF",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    marginBottom: 16,
-    overflow: "hidden",
-  },
-  registerCard: {
+  cta: {
+    marginHorizontal: 16,
+    marginBottom: 12,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFF",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#A7F3D0",
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    marginBottom: 16,
+    gap: 12,
+    backgroundColor: COLLECTION.surface,
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1.5,
+    borderColor: COLLECTION.greenPale,
+    ...COLLECTION.shadow,
   },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+  ctaPending: {
+    backgroundColor: COLLECTION.warningBg,
+    borderColor: "#FDE68A",
   },
-  rowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: "#F3F4F6",
-  },
-  iconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "#E8F8EF",
+  ctaIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: COLLECTION.greenPale,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 12,
   },
-  textWrap: {
-    flex: 1,
-    marginRight: 8,
+  ctaTitle: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: COLLECTION.greenDark,
+    marginBottom: 2,
   },
-  rowTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#111827",
-  },
-  rowSubtitle: {
+  ctaSub: {
     fontSize: 12,
-    color: "#6B7280",
-    marginTop: 2,
+    color: COLLECTION.muted,
+    lineHeight: 16,
   },
 });

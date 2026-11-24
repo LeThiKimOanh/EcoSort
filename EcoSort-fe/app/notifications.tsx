@@ -92,6 +92,21 @@ export default function NotificationsScreen() {
       return;
     }
 
+    if (
+      action === "view_collection_post" ||
+      notifType === "post_approved" ||
+      notifType === "post_liked" ||
+      notifType === "post_commented"
+    ) {
+      router.push({
+        pathname: "/(tabs)/collection_post",
+        params: {
+          postId: metadata?.postId ? String(metadata.postId) : "",
+        },
+      });
+      return;
+    }
+
     if (action === "view_revoke_detail" || action === "view_revoke_decree") {
       const notifType = item.type as string;
       let decreeType = "revoked_by_admin";
@@ -122,8 +137,12 @@ export default function NotificationsScreen() {
       action === "view_offer" ||
       action === "view_assigned_post" ||
       action === "view_owner_transactions" ||
+      action === "view_collection_post" ||
       action === "view_revoke_detail" ||
       action === "view_revoke_decree" ||
+      item.type === "post_approved" ||
+      item.type === "post_liked" ||
+      item.type === "post_commented" ||
       revokeTypes.includes(item.type as string)
     );
   };

@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from "react";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import {
   View,
   Text,
@@ -10,11 +10,15 @@ import {
   TextInput,
   Alert,
   Platform,
+  Modal,
+  KeyboardAvoidingView,
+  ActivityIndicator,
+  ScrollView,
 } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import {
   Heart,
   MessageCircle,
-  Share2,
   MapPin,
   Clock3,
   Package,
@@ -28,14 +32,17 @@ import {
   FileText,
   Coins,
   AlertTriangle,
+  Image as ImageIcon,
+  Send,
+  X,
 } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
   getCollectionPosts,
   likeCollectionPost,
-  shareCollectionPost,
-  createCollectionOffer,
+  commentCollectionPost,
+  getCollectionPostComments,
 } from "../../services/collection_post.service";
 import UserAvatar from "@/components/UserAvatar";
 import { getWasteCategoriesAPI } from "@/services/waste.service";
@@ -85,6 +92,7 @@ type CollectionPost = {
   image_url?: string;
   likes_count?: number;
   comments_count?: number;
+  is_liked?: boolean;
   shares_count?: number;
   collection_status?: string;
   status?: string;
@@ -361,6 +369,10 @@ const formatDate = (value?: string) => {
 export default function CollectionPostsScreen() {
   const router = useRouter();
   const { profile } = useProfileContext();
+  const params = useLocalSearchParams<{ postId?: string | string[] }>();
+  const focusPostId = Array.isArray(params.postId)
+    ? params.postId[0]
+    : params.postId;
   const [posts, setPosts] = useState<CollectionPost[]>([]);
   const [likedPosts, setLikedPosts] = useState<string[]>([]);
   const [searchText, setSearchText] = useState("");
@@ -370,12 +382,22 @@ export default function CollectionPostsScreen() {
   const [loading, setLoading] = useState(false);
   const [scrapPrices, setScrapPrices] = useState<ScrapMaterialPrice[]>([]);
   const [wasteCategories, setWasteCategories] = useState<WasteCategory[]>([]);
+  const [commentModalPostId, setCommentModalPostId] = useState<string | null>(
+    null,
+  );
+  const [comments, setComments] = useState<any[]>([]);
+  const [commentText, setCommentText] = useState("");
+  const [commentsLoading, setCommentsLoading] = useState(false);
 
   const fetchPosts = useCallback(async () => {
     setLoading(true);
     try {
       const res = await getCollectionPosts();
-      setPosts(Array.isArray(res.data) ? res.data : []);
+      const list = Array.isArray(res.data) ? res.data : [];
+      setPosts(list);
+      setLikedPosts(
+        list.filter((post: CollectionPost) => post.is_liked).map((post) => post.id),
+      );
     } catch (err) {
       console.log("Không thể tải bài đăng thu gom:", err);
     } finally {
@@ -404,22 +426,24 @@ export default function CollectionPostsScreen() {
     profile?.role === "collector" && profile?.collectorStatus === "approved";
 
   const filteredPosts = useMemo(() => {
-    const keyword = normalizeText(searchText);
-    let result = posts.filter((post) => {
-      if (isCompletedPost(post)) return false;
+    let result = posts.filter((post) => !isCompletedPost(post));
 
-      const searchableText = [
-        post.title,
-        post.caption,
-        post.waste_type,
-        getPostItemNameVi(post, wasteCategories),
-        post.address,
-        post.current_location_name,
-        post.full_name,
-      ]
-        .filter(Boolean)
-        .map(normalizeText)
-        .join(" ");
+    const keyword = isApprovedCollector ? normalizeText(searchText) : "";
+    result = result.filter((post) => {
+      const searchableText = keyword
+        ? [
+            post.title,
+            post.caption,
+            post.waste_type,
+            getPostItemNameVi(post, wasteCategories),
+            post.address,
+            post.current_location_name,
+            post.full_name,
+          ]
+            .filter(Boolean)
+            .map(normalizeText)
+            .join(" ")
+        : "";
 
       const matchesSearch = !keyword || searchableText.includes(keyword);
       return (
@@ -433,21 +457,23 @@ export default function CollectionPostsScreen() {
         (a, b) => Number(a.seconds_ago || 0) - Number(b.seconds_ago || 0),
       );
     }
-    return result;
-  }, [posts, searchText, activeCategory, activeSort, wasteCategories]);
 
-  const handleAccept = async (item: CollectionPost) => {
-    try {
-      await createCollectionOffer(item.id);
-      Alert.alert("Thành công", "Đã gửi yêu cầu nhận đơn tới người dân.");
-      fetchPosts();
-    } catch (err: any) {
-      Alert.alert(
-        "Lỗi",
-        err?.response?.data?.message || "Không gửi được yêu cầu nhận thu gom",
+    if (focusPostId) {
+      result = [...result].sort((a, b) =>
+        a.id === focusPostId ? -1 : b.id === focusPostId ? 1 : 0,
       );
     }
-  };
+
+    return result;
+  }, [
+    posts,
+    searchText,
+    activeCategory,
+    activeSort,
+    wasteCategories,
+    isApprovedCollector,
+    focusPostId,
+  ]);
 
   const openPostDetail = (item: CollectionPost) => {
     router.push({
@@ -455,6 +481,97 @@ export default function CollectionPostsScreen() {
       params: { id: String(item.id) },
     });
   };
+
+  const openCommentModal = useCallback(async (postId: string) => {
+    setCommentModalPostId(postId);
+    setCommentText("");
+    setComments([]);
+    setCommentsLoading(true);
+    try {
+      const res = await getCollectionPostComments(postId);
+      const payload = res?.data ?? res;
+      setComments(Array.isArray(payload) ? payload : payload?.data || []);
+    } catch (err) {
+      console.log(err);
+      Alert.alert("Lỗi", "Không thể tải bình luận.");
+    } finally {
+      setCommentsLoading(false);
+    }
+  }, []);
+
+  const closeCommentModal = () => {
+    setCommentModalPostId(null);
+    setComments([]);
+    setCommentText("");
+  };
+
+  const handleSendComment = async () => {
+    if (!commentModalPostId || !commentText.trim()) return;
+    try {
+      const res = await commentCollectionPost(
+        commentModalPostId,
+        commentText.trim(),
+      );
+      const responseData = res?.data ?? res;
+      const postedComment = responseData?.data ?? responseData;
+      const newComment = {
+        ...postedComment,
+        full_name:
+          postedComment?.full_name || profile?.fullName || "Người dùng",
+        avatar_url: postedComment?.avatar_url || profile?.avatarUrl,
+      };
+      setComments((prev) => [newComment, ...prev]);
+      setPosts((prev) =>
+        prev.map((post) =>
+          post.id === commentModalPostId
+            ? {
+                ...post,
+                comments_count: (post.comments_count ?? 0) + 1,
+              }
+            : post,
+        ),
+      );
+      setCommentText("");
+    } catch (err) {
+      console.log(err);
+      Alert.alert("Lỗi", "Không gửi được bình luận.");
+    }
+  };
+
+  const goToCreatePost = () => router.push("/create_post");
+
+  const pickImageForPost = async () => {
+    if (Platform.OS === "web") {
+      goToCreatePost();
+      return;
+    }
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert(
+          "Quyền truy cập",
+          "Vui lòng cho phép truy cập thư viện ảnh.",
+        );
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.85,
+      });
+      if (result.canceled || !result.assets[0]?.uri) return;
+      router.push({
+        pathname: "/create_post",
+        params: { imageUri: result.assets[0].uri },
+      });
+    } catch (err) {
+      console.log(err);
+      goToCreatePost();
+    }
+  };
+
+  const residentAvatarUrl = profile?.avatarUrl
+    ? resolveAvatarDisplayUrl(profile.avatarUrl)
+    : undefined;
 
   const handleLike = async (postId: string) => {
     if (likedPosts.includes(postId)) return;
@@ -477,22 +594,6 @@ export default function CollectionPostsScreen() {
             : post,
         ),
       );
-      console.log(err);
-    }
-  };
-
-  const handleShare = async (item: CollectionPost) => {
-    try {
-      await shareCollectionPost(item.id);
-      setPosts((prev) =>
-        prev.map((post) =>
-          post.id === item.id
-            ? { ...post, shares_count: (post.shares_count || 0) + 1 }
-            : post,
-        ),
-      );
-      Alert.alert("Chia sẻ", "Đã chia sẻ bài đăng");
-    } catch (err) {
       console.log(err);
     }
   };
@@ -590,106 +691,154 @@ export default function CollectionPostsScreen() {
       ? resolveAvatarDisplayUrl(rawAvatarUrl)
       : undefined;
 
-    return (
-      <View style={styles.postCard}>
-        <View style={styles.postHeader}>
-          <UserAvatar
-            uri={avatarUrl}
-            fallbackName={item.full_name}
-            size={48}
-            style={styles.avatar}
+    const socialRow = (
+      <View style={styles.socialRow}>
+        <TouchableOpacity
+          style={styles.socialAction}
+          onPress={() => handleLike(item.id)}
+        >
+          <Heart
+            size={18}
+            color={liked ? "#F04452" : "#64748B"}
+            fill={liked ? "#F04452" : "transparent"}
           />
-          <View style={styles.userInfo}>
-            <Text style={styles.userName} numberOfLines={1}>
-              {item.full_name || "Người dùng"}
-            </Text>
-            <Text style={styles.postTime}>
-              {formatTimeAgo(Number(item.seconds_ago))}
-              {item.address ? ` · ${item.address}` : ""}
-            </Text>
-          </View>
+          <Text style={[styles.socialCount, liked && styles.likedCount]}>
+            {item.likes_count || 0}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.socialAction}
+          onPress={() => openCommentModal(item.id)}
+        >
+          <MessageCircle size={18} color="#64748B" />
+          <Text style={styles.socialCount}>{item.comments_count ?? 0}</Text>
+        </TouchableOpacity>
+        <View style={styles.socialSpacer} />
+        {isApprovedCollector && status === "WAITING_COLLECTOR" && (
           <TouchableOpacity
-            accessibilityLabel="Xem chi tiết bài đăng"
-            style={styles.moreButton}
+            style={styles.smallAcceptButton}
             onPress={() => openPostDetail(item)}
           >
-            <Text style={styles.moreText}>•••</Text>
+            <Truck size={15} color="#FFFFFF" />
+            <Text style={styles.smallAcceptText}>Nhận thu gom</Text>
           </TouchableOpacity>
-        </View>
+        )}
+      </View>
+    );
 
+    const postHeader = (
+      <View style={styles.postHeader}>
+        <UserAvatar
+          uri={avatarUrl}
+          fallbackName={item.full_name}
+          size={48}
+          style={styles.avatar}
+        />
+        <View style={styles.userInfo}>
+          <Text style={styles.userName} numberOfLines={1}>
+            {item.full_name || "Người dùng"}
+          </Text>
+          <Text style={styles.postTime}>
+            {formatTimeAgo(Number(item.seconds_ago))}
+            {item.address ? ` · ${item.address}` : ""}
+          </Text>
+        </View>
+        <TouchableOpacity
+          accessibilityLabel="Xem chi tiết bài đăng"
+          style={styles.moreButton}
+          onPress={() => openPostDetail(item)}
+        >
+          <Text style={styles.moreText}>•••</Text>
+        </TouchableOpacity>
+      </View>
+    );
+
+    const highlighted = !!focusPostId && focusPostId === item.id;
+
+    const postInfo = (
+      <>
+        {image ? (
+          <Image source={{ uri: image }} style={styles.postImage} />
+        ) : (
+          <View style={[styles.postImage, styles.imagePlaceholder]}>
+            <Recycle size={34} color="#0B9B72" />
+            <Text style={styles.placeholderText}>Bài đăng thu gom</Text>
+          </View>
+        )}
+        <View style={styles.postDetails}>
+          <Text style={styles.postTitle} numberOfLines={2}>
+            {getPostDisplayTitle(item, wasteCategories)}
+          </Text>
+
+          <View
+            style={[styles.statusBadge, { backgroundColor: statusColors.bg }]}
+          >
+            {status === "WAITING_COLLECTOR" && (
+              <AlertTriangle size={13} color={statusColors.text} />
+            )}
+            <Text style={[styles.statusText, { color: statusColors.text }]}>
+              {getStatusLabel(status)}
+            </Text>
+          </View>
+
+          {!!item.waste_type && (
+            <View style={styles.wasteTypePill}>
+              <Recycle size={14} color="#07845D" />
+              <Text style={styles.wasteTypeText}>
+                {getPostCategoryLabel(item)}
+              </Text>
+            </View>
+          )}
+
+          {priceLabel ? (
+            <View style={styles.postPriceRow}>
+              <Coins size={22} color="#E58A16" />
+              <View style={styles.priceContent}>
+                <Text style={styles.postPriceCaption}>Giá tham khảo</Text>
+                <Text style={styles.postPriceValue} numberOfLines={2}>
+                  {priceLabel}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+
+          {item.quantity !== undefined && item.quantity !== null && (
+            <Text style={styles.quantityText}>
+              {`Số lượng: ${item.quantity}${item.unit ? ` ${item.unit}` : ""}`}
+            </Text>
+          )}
+
+          <View style={styles.locationRow}>
+            <MapPin size={15} color="#16845C" />
+            <Text style={styles.locationText} numberOfLines={2}>
+              {location}
+            </Text>
+          </View>
+
+          {!!item.start_date && (
+            <View style={styles.dateRow}>
+              <Clock3 size={14} color="#16845C" />
+              <Text style={styles.dateText} numberOfLines={2}>
+                {formatDate(item.start_date)}
+                {item.end_date ? ` → ${formatDate(item.end_date)}` : ""}
+              </Text>
+            </View>
+          )}
+        </View>
+      </>
+    );
+
+    return (
+      <View
+        style={[styles.postCard, highlighted && styles.postCardHighlight]}
+      >
+        {postHeader}
         <TouchableOpacity
           activeOpacity={0.92}
           onPress={() => openPostDetail(item)}
           style={styles.postContent}
         >
-          {image ? (
-            <Image source={{ uri: image }} style={styles.postImage} />
-          ) : (
-            <View style={[styles.postImage, styles.imagePlaceholder]}>
-              <Recycle size={34} color="#0B9B72" />
-              <Text style={styles.placeholderText}>Bài đăng thu gom</Text>
-            </View>
-          )}
-          <View style={styles.postDetails}>
-            <Text style={styles.postTitle} numberOfLines={2}>
-              {getPostDisplayTitle(item, wasteCategories)}
-            </Text>
-
-            <View
-              style={[styles.statusBadge, { backgroundColor: statusColors.bg }]}
-            >
-              {status === "WAITING_COLLECTOR" && (
-                <AlertTriangle size={13} color={statusColors.text} />
-              )}
-              <Text style={[styles.statusText, { color: statusColors.text }]}>
-                {getStatusLabel(status)}
-              </Text>
-            </View>
-
-            {!!item.waste_type && (
-              <View style={styles.wasteTypePill}>
-                <Recycle size={14} color="#07845D" />
-                <Text style={styles.wasteTypeText}>
-                  {getPostCategoryLabel(item)}
-                </Text>
-              </View>
-            )}
-
-            {priceLabel ? (
-              <View style={styles.postPriceRow}>
-                <Coins size={22} color="#E58A16" />
-                <View style={styles.priceContent}>
-                  <Text style={styles.postPriceCaption}>Giá tham khảo</Text>
-                  <Text style={styles.postPriceValue} numberOfLines={2}>
-                    {priceLabel}
-                  </Text>
-                </View>
-              </View>
-            ) : null}
-
-            {item.quantity !== undefined && item.quantity !== null && (
-              <Text style={styles.quantityText}>
-                {`Số lượng: ${item.quantity}${item.unit ? ` ${item.unit}` : ""}`}
-              </Text>
-            )}
-
-            <View style={styles.locationRow}>
-              <MapPin size={15} color="#16845C" />
-              <Text style={styles.locationText} numberOfLines={2}>
-                {location}
-              </Text>
-            </View>
-
-            {!!item.start_date && (
-              <View style={styles.dateRow}>
-                <Clock3 size={14} color="#16845C" />
-                <Text style={styles.dateText} numberOfLines={2}>
-                  {formatDate(item.start_date)}
-                  {item.end_date ? ` → ${formatDate(item.end_date)}` : ""}
-                </Text>
-              </View>
-            )}
-          </View>
+          {postInfo}
         </TouchableOpacity>
 
         {!!item.caption && (
@@ -698,50 +847,155 @@ export default function CollectionPostsScreen() {
           </Text>
         )}
 
-        <View style={styles.socialRow}>
-          <TouchableOpacity
-            style={styles.socialAction}
-            onPress={() => handleLike(item.id)}
-          >
-            <Heart
-              size={18}
-              color={liked ? "#F04452" : "#64748B"}
-              fill={liked ? "#F04452" : "transparent"}
-            />
-            <Text style={[styles.socialCount, liked && styles.likedCount]}>
-              {item.likes_count || 0}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.socialAction}
-            onPress={() => openPostDetail(item)}
-          >
-            <MessageCircle size={18} color="#64748B" />
-            <Text style={styles.socialCount}>{item.comments_count ?? 0}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.socialAction}
-            onPress={() => handleShare(item)}
-          >
-            <Share2 size={17} color="#64748B" />
-            <Text style={styles.socialCount}>{item.shares_count || 0}</Text>
-          </TouchableOpacity>
-          <View style={styles.socialSpacer} />
-          {isApprovedCollector && status === "WAITING_COLLECTOR" && (
-            <TouchableOpacity
-              style={styles.smallAcceptButton}
-              onPress={() => handleAccept(item)}
-            >
-              <Truck size={15} color="#FFFFFF" />
-              <Text style={styles.smallAcceptText}>Nhận thu gom</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+        {socialRow}
       </View>
     );
   };
 
-  const ListHeader = (
+  const residentListHeader = (
+    <View style={styles.feedHeader}>
+      <View style={styles.residentHero}>
+        <Text style={styles.residentHeroTitle}>Bảng tin xanh</Text>
+        <Text style={styles.residentHeroSubtitle}>Cộng đồng EcoSort</Text>
+      </View>
+
+      <View style={styles.composerCard}>
+        <View style={styles.composerTopRow}>
+          <UserAvatar
+            uri={residentAvatarUrl}
+            fallbackName={profile?.fullName}
+            size={44}
+            style={styles.composerAvatar}
+          />
+          <TouchableOpacity
+            style={styles.composerPrompt}
+            activeOpacity={0.85}
+            onPress={goToCreatePost}
+          >
+            <Text style={styles.composerPromptText}>
+              Bạn muốn đăng gì về thu gom hôm nay?
+            </Text>
+          </TouchableOpacity>
+        </View>
+        <View style={styles.composerActions}>
+          <TouchableOpacity
+            style={styles.composerActionBtn}
+            onPress={pickImageForPost}
+          >
+            <ImageIcon size={18} color="#087653" />
+            <Text style={styles.composerActionText}>Ảnh</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.composerActionBtn}
+            onPress={goToCreatePost}
+          >
+            <FileText size={18} color="#087653" />
+            <Text style={styles.composerActionText}>Đăng bài</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <FlatList
+        horizontal
+        data={FILTERS}
+        keyExtractor={(item) => item.key}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.categoryList}
+        renderItem={({ item: filter }) => {
+          const Icon = filter.icon;
+          const active = activeCategory === filter.key;
+          return (
+            <TouchableOpacity
+              style={styles.categoryItem}
+              onPress={() => setActiveCategory(filter.key)}
+            >
+              <View
+                style={[
+                  styles.categoryIcon,
+                  active && styles.categoryIconActive,
+                ]}
+              >
+                <Icon size={19} color={active ? "#FFFFFF" : "#0B9870"} />
+              </View>
+              <Text
+                style={[
+                  styles.categoryLabel,
+                  active && styles.categoryLabelActive,
+                ]}
+              >
+                {filter.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        }}
+      />
+
+      <View style={styles.sortRow}>
+        <View style={styles.sortOptions}>
+          {SORT_OPTIONS.map((option) => {
+            const active = activeSort === option;
+            return (
+              <TouchableOpacity
+                key={option}
+                style={[styles.sortChip, active && styles.sortChipActive]}
+                onPress={() => setActiveSort(option)}
+              >
+                <Text
+                  style={[
+                    styles.sortChipText,
+                    active && styles.sortChipTextActive,
+                  ]}
+                >
+                  {option}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        <TouchableOpacity
+          style={[
+            styles.filterButton,
+            showFilters && styles.filterButtonActive,
+          ]}
+          onPress={() => setShowFilters((value) => !value)}
+        >
+          <SlidersHorizontal
+            size={15}
+            color={showFilters ? "#FFFFFF" : "#334155"}
+          />
+          <Text
+            style={[styles.filterText, showFilters && styles.filterTextActive]}
+          >
+            Bộ lọc
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {showFilters && (
+        <View style={styles.filterPanel}>
+          <Text style={styles.filterPanelTitle}>Lọc theo trạng thái</Text>
+          <View style={styles.filterStatusRow}>
+            {["Tất cả", "Đang thu gom", "Đã hoàn tất"].map((label) => (
+              <View key={label} style={styles.filterStatusChip}>
+                <Text style={styles.filterStatusText}>{label}</Text>
+              </View>
+            ))}
+          </View>
+          <Text style={styles.filterHint}>
+            Lọc khoảng cách và giá sẽ hoạt động khi API cung cấp tọa độ và giá
+            thu gom.
+          </Text>
+        </View>
+      )}
+
+      <View style={styles.sectionHeading}>
+        <Text style={styles.sectionTitle}>Bài đăng gần đây</Text>
+        <Text style={styles.resultCount}>{filteredPosts.length} bài đăng</Text>
+      </View>
+    </View>
+  );
+
+  const collectorListHeader = (
     <View style={styles.feedHeader}>
       <View style={styles.headingRow}>
         <View style={styles.headingTextWrap}>
@@ -881,8 +1135,18 @@ export default function CollectionPostsScreen() {
     </View>
   );
 
+  const ListHeader = isApprovedCollector
+    ? collectorListHeader
+    : residentListHeader;
+
   return (
-    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+    <SafeAreaView
+      style={[
+        styles.container,
+        !isApprovedCollector && styles.containerResident,
+      ]}
+      edges={["top", "left", "right"]}
+    >
       <FlatList
         data={filteredPosts}
         keyExtractor={(item) => String(item.id)}
@@ -913,14 +1177,110 @@ export default function CollectionPostsScreen() {
         keyboardShouldPersistTaps="handled"
       />
 
-      <TouchableOpacity
-        style={styles.fab}
-        activeOpacity={0.9}
-        onPress={() => router.push("/create_post")}
+      {isApprovedCollector ? (
+        <TouchableOpacity
+          style={styles.fab}
+          activeOpacity={0.9}
+          onPress={goToCreatePost}
+        >
+          <Plus size={24} color="#FFFFFF" />
+          <Text style={styles.fabText}>Tạo bài đăng</Text>
+        </TouchableOpacity>
+      ) : null}
+
+      <Modal
+        visible={commentModalPostId !== null}
+        animationType="slide"
+        transparent
+        onRequestClose={closeCommentModal}
       >
-        <Plus size={24} color="#FFFFFF" />
-        <Text style={styles.fabText}>Tạo bài đăng</Text>
-      </TouchableOpacity>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          <View style={styles.commentModalCard}>
+            <View style={styles.commentModalHeader}>
+              <Text style={styles.commentModalTitle}>Bình luận</Text>
+              <TouchableOpacity
+                onPress={closeCommentModal}
+                accessibilityLabel="Đóng bình luận"
+              >
+                <X size={22} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            {commentsLoading ? (
+              <View style={styles.commentLoading}>
+                <ActivityIndicator color="#0BA879" />
+              </View>
+            ) : (
+              <ScrollView
+                style={styles.commentList}
+                keyboardShouldPersistTaps="handled"
+              >
+                {comments.length === 0 ? (
+                  <Text style={styles.commentEmpty}>
+                    Chưa có bình luận. Hãy là người đầu tiên!
+                  </Text>
+                ) : (
+                  comments.map((commentItem: any) => {
+                    const rawCommentAvatar =
+                      commentItem.avatar_url ||
+                      commentItem.avatarUrl ||
+                      commentItem.profile_image_url;
+                    const commentAvatarUrl = rawCommentAvatar
+                      ? resolveAvatarDisplayUrl(rawCommentAvatar)
+                      : undefined;
+                    const commentUserName =
+                      commentItem.full_name ||
+                      commentItem.fullName ||
+                      "Người dùng";
+                    return (
+                      <View
+                        key={String(commentItem.id ?? commentUserName + commentItem.content)}
+                        style={styles.commentItem}
+                      >
+                        <UserAvatar
+                          uri={commentAvatarUrl}
+                          fallbackName={commentUserName}
+                          size={40}
+                          style={styles.commentAvatar}
+                        />
+                        <View style={styles.commentBubble}>
+                          <Text style={styles.commentUser}>
+                            {commentUserName}
+                          </Text>
+                          <Text style={styles.commentContent}>
+                            {commentItem.content}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })
+                )}
+              </ScrollView>
+            )}
+
+            <View style={styles.commentInputRow}>
+              <TextInput
+                value={commentText}
+                onChangeText={setCommentText}
+                placeholder="Viết bình luận..."
+                placeholderTextColor="#94A3B8"
+                style={styles.commentInput}
+                multiline
+              />
+              <TouchableOpacity
+                style={styles.sendCommentButton}
+                onPress={handleSendComment}
+                disabled={!commentText.trim()}
+              >
+                <Send size={18} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -929,6 +1289,194 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#F0F7FC",
+  },
+  containerResident: {
+    backgroundColor: "#F5F9F6",
+  },
+  residentHero: {
+    marginBottom: 14,
+  },
+  residentHeroTitle: {
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: "800",
+    color: "#087653",
+    letterSpacing: -0.4,
+  },
+  residentHeroSubtitle: {
+    marginTop: 4,
+    fontSize: 13,
+    lineHeight: 18,
+    color: "#64748B",
+    fontWeight: "600",
+  },
+  composerCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "#DCEFE4",
+    ...(Platform.OS === "web"
+      ? ({ boxShadow: "0px 4px 14px rgba(8, 118, 83, 0.06)" } as any)
+      : {
+          shadowColor: "#087653",
+          shadowOpacity: 0.06,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 3 },
+          elevation: 2,
+        }),
+  },
+  composerTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  composerAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#DDF5E9",
+    overflow: "hidden",
+  },
+  composerPrompt: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 22,
+    backgroundColor: "#F0F7F3",
+    borderWidth: 1,
+    borderColor: "#E2EFE8",
+    justifyContent: "center",
+    paddingHorizontal: 16,
+  },
+  composerPromptText: {
+    fontSize: 13,
+    color: "#64748B",
+    fontWeight: "600",
+  },
+  composerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#EEF4F0",
+  },
+  composerActionBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    minHeight: 40,
+    borderRadius: 14,
+    backgroundColor: "#E8F8F0",
+  },
+  composerActionText: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#087653",
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(15, 23, 42, 0.45)",
+  },
+  commentModalCard: {
+    maxHeight: "78%",
+    backgroundColor: "#FFFFFF",
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingTop: 14,
+    paddingHorizontal: 16,
+    paddingBottom: Platform.OS === "ios" ? 24 : 16,
+  },
+  commentModalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  commentModalTitle: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: "#142943",
+  },
+  commentLoading: {
+    paddingVertical: 28,
+    alignItems: "center",
+  },
+  commentList: {
+    maxHeight: 360,
+    marginBottom: 10,
+  },
+  commentEmpty: {
+    textAlign: "center",
+    color: "#94A3B8",
+    fontSize: 13,
+    paddingVertical: 24,
+  },
+  commentItem: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    marginBottom: 12,
+  },
+  commentAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#DDF5E9",
+    overflow: "hidden",
+  },
+  commentBubble: {
+    flex: 1,
+    backgroundColor: "#F5F9F6",
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  commentUser: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#087653",
+    marginBottom: 3,
+  },
+  commentContent: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: "#334155",
+  },
+  commentInputRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 8,
+    borderTopWidth: 1,
+    borderTopColor: "#EEF2F7",
+    paddingTop: 10,
+  },
+  commentInput: {
+    flex: 1,
+    minHeight: 42,
+    maxHeight: 96,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#E2EAF1",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+    color: "#0F172A",
+    backgroundColor: "#FAFCFB",
+    outlineStyle: "none" as any,
+  },
+  sendCommentButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: "#0BA879",
+    alignItems: "center",
+    justifyContent: "center",
   },
   listContent: {
     paddingBottom: 120,
@@ -1176,6 +1724,11 @@ const styles = StyleSheet.create({
           shadowOffset: { width: 0, height: 3 },
           elevation: 2,
         }),
+  },
+  postCardHighlight: {
+    borderWidth: 2,
+    borderColor: "#087653",
+    backgroundColor: "#F3FBF7",
   },
   postHeader: {
     flexDirection: "row",

@@ -1,7 +1,8 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   FlatList,
   Image,
   Linking,
@@ -14,11 +15,13 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import { useFocusEffect } from "expo-router/react-navigation";
 
+import CollectionHeader from "@/components/collection/CollectionHeader";
+import FadeIn from "@/components/collection/FadeIn";
+import { COLLECTION } from "@/styles/collection.theme";
 import {
   createCollectionOffer,
   getNearbyCollectionPosts,
@@ -51,6 +54,44 @@ function formatDistance(km?: number | string) {
   if (!Number.isFinite(n)) return "Gần bạn";
   if (n < 1) return `${Math.round(n * 1000)} m`;
   return `${n.toFixed(1)} km`;
+}
+
+// Animated card wrapper
+function AnimatedCard({
+  index,
+  children,
+}: {
+  index: number;
+  children: React.ReactNode;
+}) {
+  const anim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(anim, {
+      toValue: 1,
+      duration: 320,
+      delay: Math.min(index * 60, 600),
+      useNativeDriver: true,
+    }).start();
+  }, [anim, index]);
+
+  return (
+    <Animated.View
+      style={{
+        opacity: anim,
+        transform: [
+          {
+            translateY: anim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [20, 0],
+            }),
+          },
+        ],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
 }
 
 export default function CollectorNearbyScreen() {
@@ -144,7 +185,7 @@ export default function CollectorNearbyScreen() {
 
   const openDetail = (post: NearbyPost) => {
     router.push({
-      pathname: "/collection_post/[id]",
+      pathname: "/collection_post_detail",
       params: { id: String(post.id) },
     });
   };
@@ -153,7 +194,9 @@ export default function CollectorNearbyScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={["top"]}>
         <View style={styles.blockedWrap}>
-          <Ionicons name="shield-outline" size={44} color="#94A3B8" />
+          <View style={styles.stateIconWrap}>
+            <Ionicons name="shield-outline" size={36} color={COLLECTION.green} />
+          </View>
           <Text style={styles.blockedTitle}>Cần tài khoản thu gom</Text>
           <Text style={styles.blockedSub}>
             Chỉ người thu gom đã được admin duyệt mới xem yêu cầu gần bạn.
@@ -172,84 +215,92 @@ export default function CollectorNearbyScreen() {
     );
   }
 
-  const renderItem = ({ item }: { item: NearbyPost }) => {
+  const renderItem = ({
+    item,
+    index,
+  }: {
+    item: NearbyPost;
+    index: number;
+  }) => {
     const img = postImage(item);
     const busy = offeringId === item.id;
 
     return (
-      <Pressable
-        style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-        onPress={() => openDetail(item)}
-      >
-        {img ? (
-          <Image source={{ uri: img }} style={styles.cardImage} />
-        ) : (
-          <View style={[styles.cardImage, styles.cardImagePlaceholder]}>
-            <Ionicons name="cube-outline" size={28} color="#94A3B8" />
-          </View>
-        )}
-
-        <View style={styles.cardBody}>
-          <View style={styles.cardTop}>
-            <Text style={styles.cardTitle} numberOfLines={1}>
-              {item.title || "Yêu cầu thu gom"}
-            </Text>
-            <View style={styles.distBadge}>
-              <Ionicons name="navigate" size={11} color="#059669" />
-              <Text style={styles.distText}>
-                {formatDistance(item.distance)}
-              </Text>
+      <AnimatedCard index={index}>
+        <Pressable
+          style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+          onPress={() => openDetail(item)}
+        >
+          {img ? (
+            <Image source={{ uri: img }} style={styles.cardImage} />
+          ) : (
+            <View style={[styles.cardImage, styles.cardImagePlaceholder]}>
+              <Ionicons name="cube-outline" size={28} color="#94A3B8" />
             </View>
-          </View>
-
-          {!!item.caption && (
-            <Text style={styles.caption} numberOfLines={2}>
-              {item.caption}
-            </Text>
           )}
 
-          <View style={styles.metaRow}>
-            <Ionicons name="leaf-outline" size={12} color="#059669" />
-            <Text style={styles.metaText} numberOfLines={1}>
-              {item.waste_type}
-              {item.quantity_value != null
-                ? ` · ${item.quantity_value} ${item.quantity_unit || ""}`
-                : ""}
-            </Text>
-          </View>
+          <View style={styles.cardBody}>
+            <View style={styles.cardTop}>
+              <Text style={styles.cardTitle} numberOfLines={1}>
+                {item.title || "Yêu cầu thu gom"}
+              </Text>
+              <View style={styles.distBadge}>
+                <Ionicons name="navigate" size={11} color={COLLECTION.green} />
+                <Text style={styles.distText}>
+                  {formatDistance(item.distance)}
+                </Text>
+              </View>
+            </View>
 
-          <View style={styles.metaRow}>
-            <Ionicons name="location-outline" size={12} color="#64748B" />
-            <Text style={styles.metaText} numberOfLines={1}>
-              {item.address || "Chưa có địa chỉ"}
-            </Text>
-          </View>
+            {!!item.caption && (
+              <Text style={styles.caption} numberOfLines={2}>
+                {item.caption}
+              </Text>
+            )}
 
-          <View style={styles.cardFooter}>
-            <View style={styles.ownerChip}>
-              <Ionicons name="person-outline" size={11} color="#475569" />
-              <Text style={styles.ownerText} numberOfLines={1}>
-                {item.full_name || "Người dân"}
+            <View style={styles.metaRow}>
+              <Ionicons name="leaf-outline" size={12} color={COLLECTION.accent} />
+              <Text style={styles.metaText} numberOfLines={1}>
+                {item.waste_type}
+                {item.quantity_value != null
+                  ? ` · ${item.quantity_value} ${item.quantity_unit || ""}`
+                  : ""}
               </Text>
             </View>
-            <TouchableOpacity
-              style={[styles.offerBtn, busy && styles.offerBtnBusy]}
-              onPress={() => handleOffer(item)}
-              disabled={busy}
-              activeOpacity={0.85}
-            >
-              {busy ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <>
-                  <Ionicons name="hand-left-outline" size={14} color="#fff" />
-                  <Text style={styles.offerBtnText}>Nhận đơn</Text>
-                </>
-              )}
-            </TouchableOpacity>
+
+            <View style={styles.metaRow}>
+              <Ionicons name="location-outline" size={12} color="#6B7280" />
+              <Text style={styles.metaText} numberOfLines={1}>
+                {item.address || "Chưa có địa chỉ"}
+              </Text>
+            </View>
+
+            <View style={styles.cardFooter}>
+              <View style={styles.ownerChip}>
+                <Ionicons name="person-outline" size={11} color="#6B7280" />
+                <Text style={styles.ownerText} numberOfLines={1}>
+                  {item.full_name || "Người dân"}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={[styles.offerBtn, busy && styles.offerBtnBusy]}
+                onPress={() => handleOffer(item)}
+                disabled={busy}
+                activeOpacity={0.85}
+              >
+                {busy ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <>
+                    <Ionicons name="hand-left-outline" size={14} color="#fff" />
+                    <Text style={styles.offerBtnText}>Nhận đơn</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
-      </Pressable>
+        </Pressable>
+      </AnimatedCard>
     );
   };
 
@@ -258,49 +309,60 @@ export default function CollectorNearbyScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
-      <LinearGradient colors={["#059669", "#10B981"]} style={styles.header}>
-        <Pressable
-          style={styles.backBtn}
-          onPress={() => router.back()}
-          hitSlop={10}
-        >
-          <Ionicons name="chevron-back" size={22} color="#fff" />
-        </Pressable>
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Gần bạn</Text>
-          <Text style={styles.headerSub} numberOfLines={1}>
-            {coordsLabel
-              ? `GPS: ${coordsLabel}`
-              : "Yêu cầu thu gom theo vị trí"}
-          </Text>
-        </View>
-        <Pressable
-          style={styles.refreshBtn}
-          onPress={() => router.push("/collector_map")}
-        >
-          <Ionicons name="map-outline" size={20} color="#fff" />
-        </Pressable>
-        <Pressable
-          style={styles.refreshBtn}
-          onPress={() => fetchNearby()}
-          disabled={loadState === "locating" || loadState === "loading"}
-        >
-          <Ionicons name="locate-outline" size={20} color="#fff" />
-        </Pressable>
-      </LinearGradient>
+      <CollectionHeader
+        title="Yêu cầu gần bạn"
+        subtitle={
+          coordsLabel
+            ? `GPS: ${coordsLabel}`
+            : "Yêu cầu thu gom theo vị trí"
+        }
+        style={{ marginHorizontal: 0, borderRadius: 0 }}
+        right={
+          <View style={styles.headerActions}>
+            <Pressable
+              style={styles.headerIconBtn}
+              onPress={() => router.push("/collector_map")}
+              accessibilityRole="button"
+              accessibilityLabel="Mở bản đồ"
+            >
+              <Ionicons name="map-outline" size={20} color={COLLECTION.green} />
+            </Pressable>
+            <Pressable
+              style={styles.headerIconBtn}
+              onPress={() => fetchNearby()}
+              disabled={loadState === "locating" || loadState === "loading"}
+              accessibilityRole="button"
+              accessibilityLabel="Làm mới vị trí"
+            >
+              <Ionicons name="locate-outline" size={20} color={COLLECTION.green} />
+            </Pressable>
+          </View>
+        }
+      />
 
       {loadState === "ready" && (
+        <FadeIn delay={50}>
         <View style={styles.summaryBar}>
-          <Text style={styles.summaryMain}>
-            {posts.length} yêu cầu trong bán kính 30 km
-          </Text>
+          <View style={styles.summaryLeft}>
+            <Ionicons name="radio-outline" size={16} color={COLLECTION.green} />
+            <Text style={styles.summaryMain}>
+              {posts.length} yêu cầu gần bạn
+            </Text>
+          </View>
+          <View style={styles.summaryChip}>
+            <Text style={styles.summaryChipText}>30 km</Text>
+          </View>
           <Text style={styles.summarySub}>Chỉ hiện đơn chờ người nhận</Text>
         </View>
+        </FadeIn>
       )}
 
+      {/* Denied state */}
       {loadState === "denied" && (
         <View style={styles.stateBox}>
-          <Ionicons name="location-outline" size={40} color="#F59E0B" />
+          <View style={styles.stateIconWrap}>
+            <Ionicons name="location-outline" size={36} color="#F59E0B" />
+          </View>
           <Text style={styles.stateTitle}>Cần quyền vị trí</Text>
           <Text style={styles.stateSub}>
             Bật định vị để xem các yêu cầu thu gom gần bạn nhất.
@@ -317,20 +379,29 @@ export default function CollectorNearbyScreen() {
         </View>
       )}
 
+      {/* Loading state */}
       {(loadState === "locating" || loadState === "loading") && !refreshing && (
         <View style={styles.stateBox}>
-          <ActivityIndicator size="large" color="#10B981" />
+          <ActivityIndicator size="large" color={COLLECTION.green} />
+          <Text style={styles.stateTitle}>
+            {loadState === "locating"
+              ? "Đang lấy vị trí..."
+              : "Đang tìm yêu cầu..."}
+          </Text>
           <Text style={styles.stateSub}>
             {loadState === "locating"
-              ? "Đang lấy vị trí GPS..."
-              : "Đang tìm yêu cầu gần bạn..."}
+              ? "Đang lấy vị trí GPS của bạn"
+              : "Tìm kiếm yêu cầu thu gom gần bạn nhất"}
           </Text>
         </View>
       )}
 
+      {/* Error state */}
       {loadState === "error" && !showList && (
         <View style={styles.stateBox}>
-          <Ionicons name="cloud-offline-outline" size={40} color="#94A3B8" />
+          <View style={styles.stateIconWrap}>
+            <Ionicons name="cloud-offline-outline" size={36} color="#94A3B8" />
+          </View>
           <Text style={styles.stateTitle}>Không tải được dữ liệu</Text>
           <Text style={styles.stateSub}>{errorMsg}</Text>
           <Pressable style={styles.primaryBtn} onPress={() => fetchNearby()}>
@@ -339,6 +410,7 @@ export default function CollectorNearbyScreen() {
         </View>
       )}
 
+      {/* List */}
       {showList && (
         <FlatList
           data={posts}
@@ -352,13 +424,15 @@ export default function CollectorNearbyScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor="#10B981"
+              tintColor={COLLECTION.green}
             />
           }
           ItemSeparatorComponent={() => <View style={styles.sep} />}
           ListEmptyComponent={
             <View style={styles.emptyInline}>
-              <Ionicons name="search-outline" size={36} color="#94A3B8" />
+              <View style={styles.stateIconWrap}>
+                <Ionicons name="search-outline" size={32} color="#94A3B8" />
+              </View>
               <Text style={styles.emptyTitle}>Chưa có yêu cầu gần đây</Text>
               <Text style={styles.emptySub}>
                 Kéo xuống để làm mới hoặc thử di chuyển sang khu vực khác.
@@ -374,69 +448,70 @@ export default function CollectorNearbyScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#ECFDF5",
+    backgroundColor: COLLECTION.bg,
   },
-  header: {
+  headerActions: {
     flexDirection: "row",
+    gap: 6,
     alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 8,
   },
-  backBtn: {
+  headerIconBtn: {
     width: 36,
     height: 36,
     borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.2)",
+    backgroundColor: COLLECTION.greenPale,
+    borderWidth: 1,
+    borderColor: COLLECTION.border,
     alignItems: "center",
     justifyContent: "center",
-  },
-  refreshBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerCenter: {
-    flex: 1,
-    minWidth: 0,
-  },
-  headerTitle: {
-    color: "#fff",
-    fontSize: 17,
-    fontWeight: "800",
-  },
-  headerSub: {
-    color: "rgba(255,255,255,0.88)",
-    fontSize: 10,
-    marginTop: 1,
   },
   summaryBar: {
-    backgroundColor: "#fff",
-    marginHorizontal: 12,
-    marginTop: 8,
+    backgroundColor: COLLECTION.surface,
+    marginHorizontal: 16,
+    marginTop: 4,
     marginBottom: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: "#A7F3D0",
+    borderColor: COLLECTION.border,
+    ...COLLECTION.shadow,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  summaryLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flex: 1,
   },
   summaryMain: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#065F46",
+    color: COLLECTION.greenDark,
+  },
+  summaryChip: {
+    backgroundColor: COLLECTION.greenPale,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 20,
+  },
+  summaryChipText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: COLLECTION.green,
   },
   summarySub: {
     fontSize: 11,
-    color: "#64748B",
-    marginTop: 2,
+    color: COLLECTION.muted,
+    width: "100%",
   },
+  // List
   listContent: {
     paddingHorizontal: 12,
-    paddingTop: 6,
+    paddingTop: 8,
     paddingBottom: 24,
   },
   listEmpty: {
@@ -444,22 +519,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 24,
   },
+  // Card
   card: {
     flexDirection: "row",
-    backgroundColor: "#fff",
-    borderRadius: 14,
+    backgroundColor: COLLECTION.surface,
+    borderRadius: 20,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
-    minHeight: 108,
+    borderColor: COLLECTION.border,
+    minHeight: 112,
+    ...COLLECTION.shadow,
   },
   cardPressed: {
-    opacity: 0.95,
+    opacity: 0.93,
+    transform: [{ scale: 0.99 }],
   },
   cardImage: {
     width: 96,
-    minHeight: 108,
-    backgroundColor: "#E2E8F0",
+    minHeight: 112,
+    backgroundColor: "#F1F5F9",
   },
   cardImagePlaceholder: {
     alignItems: "center",
@@ -467,8 +545,8 @@ const styles = StyleSheet.create({
   },
   cardBody: {
     flex: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     minWidth: 0,
   },
   cardTop: {
@@ -480,43 +558,43 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     fontWeight: "800",
-    color: "#0F172A",
+    color: COLLECTION.text,
   },
   distBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 2,
-    backgroundColor: "#ECFDF5",
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    gap: 3,
+    backgroundColor: COLLECTION.greenPale,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
     borderRadius: 8,
   },
   distText: {
     fontSize: 10,
     fontWeight: "700",
-    color: "#059669",
+    color: COLLECTION.green,
   },
   caption: {
     fontSize: 11,
-    color: "#64748B",
+    color: COLLECTION.muted,
     marginTop: 3,
     lineHeight: 15,
   },
   metaRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    marginTop: 4,
+    gap: 5,
+    marginTop: 5,
   },
   metaText: {
     flex: 1,
     fontSize: 11,
-    color: "#475569",
+    color: COLLECTION.muted,
   },
   cardFooter: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 6,
+    marginTop: 8,
     gap: 6,
   },
   ownerChip: {
@@ -528,22 +606,22 @@ const styles = StyleSheet.create({
   },
   ownerText: {
     fontSize: 10,
-    color: "#475569",
+    color: COLLECTION.muted,
     fontWeight: "600",
   },
   offerBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    backgroundColor: "#10B981",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    gap: 5,
+    backgroundColor: COLLECTION.green,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: 10,
-    minWidth: 88,
+    minWidth: 90,
     justifyContent: "center",
   },
   offerBtnBusy: {
-    opacity: 0.85,
+    opacity: 0.8,
   },
   offerBtnText: {
     color: "#fff",
@@ -551,67 +629,86 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   sep: {
-    height: 8,
+    height: 10,
   },
+  // State screens
   stateBox: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 28,
+    paddingHorizontal: 32,
+    gap: 4,
+  },
+  stateIconWrap: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: COLLECTION.bg,
+    borderWidth: 1,
+    borderColor: COLLECTION.border,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
   },
   stateTitle: {
-    marginTop: 12,
-    fontSize: 16,
+    marginTop: 4,
+    fontSize: 17,
     fontWeight: "800",
-    color: "#0F172A",
+    color: COLLECTION.text,
+    textAlign: "center",
   },
   stateSub: {
-    marginTop: 8,
+    marginTop: 6,
     fontSize: 13,
-    color: "#64748B",
+    color: COLLECTION.muted,
     textAlign: "center",
     lineHeight: 20,
   },
+  // Empty inline
   emptyInline: {
     alignItems: "center",
-    paddingVertical: 48,
+    paddingVertical: 56,
   },
   emptyTitle: {
-    marginTop: 12,
+    marginTop: 4,
     fontSize: 16,
     fontWeight: "800",
-    color: "#0F172A",
+    color: COLLECTION.text,
   },
   emptySub: {
     marginTop: 6,
     fontSize: 13,
-    color: "#64748B",
+    color: COLLECTION.muted,
     textAlign: "center",
+    lineHeight: 19,
   },
+  // Blocked
   blockedWrap: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 28,
+    paddingHorizontal: 32,
+    gap: 4,
   },
   blockedTitle: {
-    marginTop: 14,
+    marginTop: 4,
     fontSize: 18,
     fontWeight: "800",
-    color: "#0F172A",
+    color: COLLECTION.text,
   },
   blockedSub: {
     marginTop: 8,
     fontSize: 14,
-    color: "#64748B",
+    color: COLLECTION.muted,
     textAlign: "center",
     lineHeight: 21,
   },
+  // Buttons
   primaryBtn: {
     marginTop: 18,
-    backgroundColor: "#10B981",
-    paddingHorizontal: 22,
-    paddingVertical: 12,
+    backgroundColor: COLLECTION.green,
+    paddingHorizontal: 24,
+    paddingVertical: 13,
     borderRadius: 14,
   },
   primaryBtnText: {
@@ -620,11 +717,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   ghostBtn: {
-    marginTop: 10,
+    marginTop: 8,
     paddingVertical: 10,
   },
   ghostBtnText: {
-    color: "#059669",
+    color: COLLECTION.green,
     fontWeight: "600",
     fontSize: 14,
   },

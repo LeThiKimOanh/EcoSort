@@ -11,6 +11,7 @@ import {
   Alert,
   useWindowDimensions,
   ActivityIndicator,
+  Linking,
 } from "react-native";
 import * as Location from "expo-location";
 
@@ -25,6 +26,7 @@ import {
   ChevronLeft,
   CalendarDays,
   BadgeCheck,
+  Phone,
 } from "lucide-react-native";
 
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -388,17 +390,12 @@ export default function CollectionPostDetailScreen() {
   }, [post]);
 
   const handleLike = async () => {
+    if (liked) return;
     try {
       const res = await likeCollectionPost(post.id);
-
-      if (res.liked) {
-        setLiked(true);
-
+      setLiked(true);
+      if (!res?.alreadyLiked) {
         setLikesCount((prev: number) => prev + 1);
-      } else {
-        setLiked(false);
-
-        setLikesCount((prev: number) => Math.max(prev - 1, 0));
       }
     } catch (err) {
       console.log(err);
@@ -441,7 +438,54 @@ export default function CollectionPostDetailScreen() {
     }
   };
 
+  const isCollector = profile?.role === "collector";
+  const isApprovedCollector =
+    isCollector &&
+    String(profile?.collectorStatus || "").toLowerCase() === "approved";
+
+  const maskPhone = (phone: string) => phone.replace(/\d/g, "*");
+
+  const alertResidentOnly = () => {
+    Alert.alert(
+      "Bạn phải đăng kí trở thành người thu gom mới có quyền thực hiện hành động này.",
+    );
+  };
+
+  const openPhone = () => {
+    if (!isCollector) {
+      alertResidentOnly();
+      return;
+    }
+    if (!isApprovedCollector) {
+      Alert.alert(
+        "Hồ sơ đang chờ duyệt",
+        "Bạn cần được quản trị viên phê duyệt hồ sơ người thu gom trước khi liên hệ người đăng.",
+      );
+      return;
+    }
+    const phone = String(post?.contact_phone || "").trim();
+    if (!phone) {
+      Alert.alert("Không có số điện thoại", "Người đăng chưa cung cấp SĐT liên hệ.");
+      return;
+    }
+    Linking.openURL(`tel:${phone}`);
+  };
+
   const handleAccept = () => {
+    if (!isCollector) {
+      Alert.alert(
+        "Bạn phải đăng kí trở thành người thu gom mới có quyền thực hiện hành động này.",
+        undefined,
+        [
+          {
+            text: "OK",
+            onPress: () => router.push("/collector-register"),
+          },
+        ],
+      );
+      return;
+    }
+
     if (
       post?.status === "COMPLETED" ||
       post?.collection_status === "COMPLETED"
@@ -449,26 +493,6 @@ export default function CollectionPostDetailScreen() {
       Alert.alert(
         "Bài đăng đã hoàn tất",
         "Bài đăng này không còn nhận yêu cầu thu gom.",
-      );
-      return;
-    }
-
-    const isCollector = profile?.role === "collector";
-    const isApprovedCollector =
-      isCollector &&
-      String(profile?.collectorStatus || "").toLowerCase() === "approved";
-
-    if (!isCollector) {
-      Alert.alert(
-        "Cần đăng ký người thu gom",
-        "Bạn phải đăng ký trở thành người thu gom mới được nhận thu gom.",
-        [
-          { text: "Để sau", style: "cancel" },
-          {
-            text: "Đăng ký ngay",
-            onPress: () => router.push("/collector-register"),
-          },
-        ],
       );
       return;
     }
@@ -778,32 +802,89 @@ export default function CollectionPostDetailScreen() {
             )}
           </View>
 
-          {!!post.quantity_value && (
-            <View style={styles.featureDetailRow}>
-              <View style={styles.featureIconWrap}>
-                <Package size={20} color="#258052" />
+          <View style={styles.contactCard}>
+            {!!post.quantity_value && (
+              <View style={styles.contactRow}>
+                <View style={[styles.featureIconWrap, styles.contactIconQty]}>
+                  <Package size={18} color="#258052" />
+                </View>
+                <View style={styles.detailTextGroup}>
+                  <Text style={styles.featureDetailLabel}>Số lượng</Text>
+                  <Text style={styles.featureDetailValue}>
+                    {post.quantity_value} {post.quantity_unit || ""}
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            {!!post.address && (
+              <View style={styles.contactRow}>
+                <View style={[styles.featureIconWrap, styles.contactIconLoc]}>
+                  <MapPin size={18} color="#2563EB" />
+                </View>
+                <View style={styles.detailTextGroup}>
+                  <Text style={styles.featureDetailLabel}>Địa chỉ</Text>
+                  <Text style={styles.featureDetailValue}>{post.address}</Text>
+                </View>
+              </View>
+            )}
+
+            <View style={styles.contactRow}>
+              <View style={[styles.featureIconWrap, styles.contactIconPhone]}>
+                <Phone size={18} color="#DC2626" />
               </View>
               <View style={styles.detailTextGroup}>
-                <Text style={styles.featureDetailLabel}>Số lượng</Text>
+                <Text style={styles.featureDetailLabel}>Số điện thoại</Text>
                 <Text style={styles.featureDetailValue}>
-                  {post.quantity_value} {post.quantity_unit || ""}
+                  {post.contact_phone
+                    ? isApprovedCollector
+                      ? post.contact_phone
+                      : maskPhone(String(post.contact_phone))
+                    : "Không có"}
                 </Text>
               </View>
+              {!!post.contact_phone && (
+                <TouchableOpacity
+                  style={styles.callChip}
+                  onPress={openPhone}
+                  accessibilityRole="button"
+                  accessibilityLabel="Gọi điện người đăng"
+                >
+                  <Phone size={14} color="#FFFFFF" />
+                  <Text style={styles.callChipText}>Gọi</Text>
+                </TouchableOpacity>
+              )}
             </View>
-          )}
+
+            {!!(post.start_date || post.end_date || post.created_at) && (
+              <View style={[styles.contactRow, styles.contactRowLast]}>
+                <View style={[styles.featureIconWrap, styles.contactIconDate]}>
+                  <CalendarDays size={18} color="#7C3AED" />
+                </View>
+                <View style={styles.detailTextGroup}>
+                  <Text style={styles.featureDetailLabel}>
+                    {post.start_date || post.end_date
+                      ? "Thời gian thu gom"
+                      : "Ngày đăng"}
+                  </Text>
+                  <Text style={styles.featureDetailValue}>
+                    {post.start_date || post.end_date
+                      ? `${
+                          post.start_date
+                            ? formatDate(post.start_date)
+                            : "Chưa xác định"
+                        }${
+                          post.end_date ? ` → ${formatDate(post.end_date)}` : ""
+                        }`
+                      : formatDate(post.created_at)}
+                  </Text>
+                </View>
+              </View>
+            )}
+          </View>
 
           {!!post.address && (
             <View style={styles.locationSection}>
-              <View style={styles.addressNote}>
-                <View style={styles.addressIconWrap}>
-                  <MapPin size={19} color="#258052" />
-                </View>
-                <View style={styles.addressTextGroup}>
-                  <Text style={styles.addressNoteTitle}>Địa chỉ thu gom</Text>
-                  <Text style={styles.addressNoteText}>{post.address}</Text>
-                </View>
-              </View>
-
               <View style={styles.mapFrame}>
                 <CollectionPostLocationMap
                   coordinate={locationCoordinate}
@@ -811,23 +892,6 @@ export default function CollectionPostDetailScreen() {
                   loading={locationMapLoading}
                   error={locationMapError}
                 />
-              </View>
-            </View>
-          )}
-
-          {!!(post.start_date || post.end_date) && (
-            <View style={styles.featureDetailRow}>
-              <View style={styles.featureIconWrap}>
-                <CalendarDays size={20} color="#258052" />
-              </View>
-              <View style={styles.detailTextGroup}>
-                <Text style={styles.featureDetailLabel}>Thời gian thu gom</Text>
-                <Text style={styles.featureDetailValue}>
-                  {post.start_date
-                    ? formatDate(post.start_date)
-                    : "Chưa xác định"}
-                  {post.end_date ? ` → ${formatDate(post.end_date)}` : ""}
-                </Text>
               </View>
             </View>
           )}
@@ -948,12 +1012,17 @@ export default function CollectionPostDetailScreen() {
         </View>
       </ScrollView>
 
-      {/* ACCEPT */}
+      {/* ACCEPT / CONTACT */}
       <View style={styles.bottomBar}>
+        {!!post?.contact_phone && (
+          <TouchableOpacity style={styles.callButton} onPress={openPhone}>
+            <Phone size={18} color="#FFF" />
+            <Text style={styles.acceptText}>Gọi điện</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity style={styles.acceptButton} onPress={handleAccept}>
           <Truck size={20} color="#FFF" />
-
-          <Text style={styles.acceptText}>Nhận thu gom ngay / Liên hệ</Text>
+          <Text style={styles.acceptText}>Nhận thu gom ngay</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -1192,42 +1261,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
 
-  addressNote: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-    paddingHorizontal: 4,
-    paddingVertical: 8,
-  },
-
-  addressIconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#E5F2E9",
-  },
-
-  addressTextGroup: {
-    flex: 1,
-    paddingTop: 2,
-  },
-
-  addressNoteTitle: {
-    color: "#568065",
-    fontSize: 12,
-    fontWeight: "700",
-    marginBottom: 4,
-  },
-
-  addressNoteText: {
-    color: "#173D2B",
-    fontSize: 14,
-    lineHeight: 21,
-    fontWeight: "600",
-  },
-
   mapFrame: {
     overflow: "hidden",
     borderRadius: 20,
@@ -1270,6 +1303,66 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
     fontWeight: "700",
+  },
+
+  contactCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "#E5F1E8",
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    marginBottom: 12,
+    shadowColor: "#0F3D28",
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 1,
+  },
+
+  contactRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#EEF5F0",
+  },
+
+  contactRowLast: {
+    borderBottomWidth: 0,
+  },
+
+  contactIconQty: {
+    backgroundColor: "#E5F2E9",
+  },
+
+  contactIconLoc: {
+    backgroundColor: "#DBEAFE",
+  },
+
+  contactIconPhone: {
+    backgroundColor: "#FEE2E2",
+  },
+
+  contactIconDate: {
+    backgroundColor: "#EDE9FE",
+  },
+
+  callChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "#16A34A",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+
+  callChipText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+    fontSize: 12,
   },
 
   detailLabel: {
@@ -1442,9 +1535,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 24,
+    flexDirection: "row",
+    gap: 10,
+  },
+
+  callButton: {
+    flex: 0.9,
+    backgroundColor: "#16A34A",
+    borderRadius: 24,
+    paddingVertical: 19,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 8,
   },
 
   acceptButton: {
+    flex: 1.4,
     backgroundColor: COLORS.primary,
     borderRadius: 24,
     paddingVertical: 19,
@@ -1457,7 +1564,7 @@ const styles = StyleSheet.create({
   acceptText: {
     color: "#FFF",
     fontWeight: "800",
-    fontSize: 16,
+    fontSize: 15,
   },
   galleryContainer: {
     marginBottom: 16,

@@ -269,10 +269,18 @@ const createPost = async (data) => {
 /* =========================
    GET ALL POSTS
 ========================= */
-const getAllPosts = async () => {
+const getAllPosts = async (viewerId) => {
+  const likedSelect = viewerId
+    ? `, EXISTS (
+        SELECT 1 FROM collection_post_likes l
+        WHERE l.post_id = cp.id AND l.user_id = $1::uuid
+      ) AS is_liked`
+    : `, FALSE AS is_liked`;
+  const params = viewerId ? [viewerId] : [];
   let result;
   try {
-    result = await pool.query(`
+    result = await pool.query(
+      `
       SELECT
         cp.*,
 
@@ -285,6 +293,7 @@ const getAllPosts = async () => {
             NOW() - cp.created_at
           )
         ) AS seconds_ago
+        ${likedSelect}
 
       FROM collection_posts cp
       
@@ -294,11 +303,13 @@ const getAllPosts = async () => {
 
       WHERE cp.approval_status = 'APPROVED'
       ORDER BY cp.created_at DESC
-    
-    `);
+    `,
+      params,
+    );
   } catch (err) {
     if (err?.code !== "42703") throw err;
-    result = await pool.query(`
+    result = await pool.query(
+      `
       SELECT
         cp.*,
         u.full_name,
@@ -308,22 +319,32 @@ const getAllPosts = async () => {
             NOW() - cp.created_at
           )
         ) AS seconds_ago
+        ${likedSelect}
       FROM collection_posts cp
       JOIN users u
         ON cp.user_id = u.id
       WHERE cp.status IS DISTINCT FROM 'CANCELLED'
       ORDER BY cp.created_at DESC
-    `);
+    `,
+      params,
+    );
   }
 
   return result.rows.map((post) => ({
     ...post,
-
+    is_liked: Boolean(post.is_liked),
     images: normalizeImages(post.images, post.image_url),
   }));
 };
 
-const getPostById = async (id) => {
+const getPostById = async (id, viewerId) => {
+  const likedSelect = viewerId
+    ? `, EXISTS (
+        SELECT 1 FROM collection_post_likes l
+        WHERE l.post_id = cp.id AND l.user_id = $2::uuid
+      ) AS is_liked`
+    : `, FALSE AS is_liked`;
+  const params = viewerId ? [id, viewerId] : [id];
   const result = await pool.query(
     `
         SELECT
@@ -338,6 +359,7 @@ const getPostById = async (id) => {
               NOW() - cp.created_at
             )
           ) AS seconds_ago
+          ${likedSelect}
 
         FROM collection_posts cp
 
@@ -346,7 +368,7 @@ const getPostById = async (id) => {
 
         WHERE cp.id = $1::uuid
         `,
-    [id],
+    params,
   );
 
   const post = result.rows[0];
@@ -355,7 +377,7 @@ const getPostById = async (id) => {
 
   return {
     ...post,
-
+    is_liked: Boolean(post.is_liked),
     images: normalizeImages(post.images, post.image_url),
   };
 };
@@ -453,36 +475,13 @@ const toggleLikePost = async (postId, userId) => {
     [postId, userId],
   );
 
-  /* UNLIKE */
+  /* LIKE — mỗi tài khoản chỉ like một lần, không bỏ like */
   if (existing.rows.length > 0) {
-    await pool.query(
-      `
-      DELETE FROM collection_post_likes
-      WHERE post_id = $1::uuid
-      AND user_id = $2::uuid
-      `,
-      [postId, userId],
-    );
-
-    await pool.query(
-      `
-      UPDATE collection_posts
-      SET likes_count =
-        GREATEST(
-          likes_count - 1,
-          0
-        )
-      WHERE id = $1
-      `,
-      [postId],
-    );
-
     return {
-      liked: false,
+      liked: true,
+      alreadyLiked: true,
     };
   }
-
-  /* LIKE */
   await pool.query(
     `
     INSERT INTO collection_post_likes (

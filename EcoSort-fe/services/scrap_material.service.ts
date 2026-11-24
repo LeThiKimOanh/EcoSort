@@ -7,6 +7,10 @@ export type ScrapMaterialPrice = {
   unit: string;
   min_price: number | string | null;
   max_price: number | string | null;
+  display_image_url?: string | null;
+  image_url?: string | null;
+  description?: string | null;
+  is_recyclable?: boolean | null;
 };
 
 type ScrapMaterialPriceResponse = {

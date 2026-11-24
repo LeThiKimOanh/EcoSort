@@ -14,10 +14,11 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
 import { useFocusEffect } from "expo-router/react-navigation";
 
+import CollectionHeader from "@/components/collection/CollectionHeader";
+import FadeIn from "@/components/collection/FadeIn";
+import { COLLECTION } from "@/styles/collection.theme";
 import {
   getMyRevokeStatus,
   REVOKE_LOCK_MESSAGE,
@@ -60,7 +61,6 @@ function fmtDate(iso?: string | null) {
 }
 
 export default function CollectorRevokeRequestScreen() {
-  const router = useRouter();
   const { profile, refreshProfile } = useProfileContext();
 
   const [existing, setExisting] = useState<RevokeRequestDto | null>(null);
@@ -165,24 +165,15 @@ export default function CollectorRevokeRequestScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
-      <LinearGradient colors={["#DC2626", "#EF4444"]} style={styles.header}>
-        <Pressable
-          style={styles.backBtn}
-          onPress={() => router.back()}
-          hitSlop={10}
-        >
-          <Ionicons name="chevron-back" size={22} color="#fff" />
-        </Pressable>
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Yêu cầu hủy tư cách</Text>
-          <Text style={styles.headerSub}>Thu gom → Người dùng</Text>
-        </View>
-        <View style={{ width: 36 }} />
-      </LinearGradient>
+      <CollectionHeader
+        title="Thu hồi quyền thu gom"
+        subtitle="Chuyển về tài khoản người dùng thường"
+        style={{ marginHorizontal: 0, borderRadius: 0 }}
+      />
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator color="#DC2626" />
+          <ActivityIndicator color={COLLECTION.danger} />
         </View>
       ) : (
         <KeyboardAvoidingView
@@ -194,14 +185,15 @@ export default function CollectorRevokeRequestScreen() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            {/* Cảnh báo */}
+            <FadeIn delay={50}>
             <View style={styles.warningBox}>
-              <Ionicons name="warning-outline" size={20} color="#B45309" />
+              <Ionicons name="warning-outline" size={20} color={COLLECTION.warning} />
               <Text style={styles.warningText}>
                 Sau khi admin duyệt, tất cả quyền thu gom sẽ bị thu hồi. Bạn vẫn
                 có thể đăng ký lại sau.
               </Text>
             </View>
+            </FadeIn>
 
             {showStatusCard ? (
               <ExistingRequestCard
@@ -587,89 +579,72 @@ function FieldBlock({
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#FFF5F5" },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 8,
-  },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.22)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerCenter: { flex: 1 },
-  headerTitle: { color: "#fff", fontSize: 17, fontWeight: "800" },
-  headerSub: { color: "rgba(255,255,255,0.88)", fontSize: 11, marginTop: 1 },
+  safe: { flex: 1, backgroundColor: COLLECTION.bg },
   center: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 48,
   },
-  scroll: { padding: 14, gap: 14, paddingBottom: 36 },
+  scroll: { padding: 16, gap: 14, paddingBottom: 40 },
   warningBox: {
     flexDirection: "row",
     gap: 10,
     alignItems: "flex-start",
-    backgroundColor: "#FEF3C7",
-    borderRadius: 12,
-    padding: 12,
+    backgroundColor: COLLECTION.warningBg,
+    borderRadius: 20,
+    padding: 13,
     borderWidth: 1,
     borderColor: "#FDE68A",
   },
   warningText: { flex: 1, fontSize: 13, color: "#92400E", lineHeight: 19 },
   form: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
+    backgroundColor: COLLECTION.surface,
+    borderRadius: 20,
     padding: 16,
     gap: 14,
     borderWidth: 1,
-    borderColor: "#FCA5A5",
+    borderColor: COLLECTION.border,
+    ...COLLECTION.shadow,
   },
-  formTitle: { fontSize: 16, fontWeight: "800", color: "#0F172A" },
-  formSub: { fontSize: 12, color: "#64748B", marginTop: -8 },
-  fieldBlock: { gap: 4 },
-  fieldLabel: { fontSize: 13, fontWeight: "700", color: "#334155" },
-  fieldHint: { fontSize: 11, color: "#94A3B8", lineHeight: 16 },
+  formTitle: { fontSize: 16, fontWeight: "800", color: COLLECTION.text },
+  formSub: { fontSize: 12, color: COLLECTION.muted, marginTop: -8 },
+  fieldBlock: { gap: 6 },
+  fieldLabel: { fontSize: 12, fontWeight: "700", color: "#4B5563", textTransform: "uppercase", letterSpacing: 0.5 },
+  fieldHint: { fontSize: 11, color: "#9CA3AF", lineHeight: 16 },
   input: {
     borderWidth: 1,
-    borderColor: "#CBD5E1",
-    borderRadius: 10,
-    padding: 11,
+    borderColor: COLLECTION.border,
+    borderRadius: 12,
+    padding: 12,
     fontSize: 14,
-    color: "#0F172A",
-    backgroundColor: "#FAFAFA",
+    color: COLLECTION.text,
+    backgroundColor: COLLECTION.bg,
   },
-  inputError: { borderColor: "#DC2626" },
+  inputError: { borderColor: COLLECTION.danger },
   textarea: {
     borderWidth: 1,
-    borderColor: "#CBD5E1",
-    borderRadius: 10,
-    padding: 11,
-    minHeight: 90,
+    borderColor: COLLECTION.border,
+    borderRadius: 12,
+    padding: 12,
+    minHeight: 96,
     fontSize: 14,
-    color: "#0F172A",
-    backgroundColor: "#FAFAFA",
+    color: COLLECTION.text,
+    backgroundColor: COLLECTION.bg,
     textAlignVertical: "top",
   },
-  charCount: { fontSize: 11, color: "#64748B", alignSelf: "flex-end" },
+  charCount: { fontSize: 11, color: "#9CA3AF", alignSelf: "flex-end" },
   checkRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: "#FFF1F2",
+    backgroundColor: "#FEF2F2",
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#FCA5A5",
+    borderColor: "#FECACA",
   },
-  checkLabel: { flex: 1, fontSize: 13, color: "#334155", lineHeight: 19 },
+  checkLabel: { flex: 1, fontSize: 13, color: "#4B5563", lineHeight: 19 },
   submitBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -685,23 +660,24 @@ const styles = StyleSheet.create({
   blockedText: {
     marginTop: 12,
     fontSize: 14,
-    color: "#64748B",
+    color: COLLECTION.muted,
     textAlign: "center",
     lineHeight: 21,
   },
   // existing card
   existingCard: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
+    backgroundColor: COLLECTION.surface,
+    borderRadius: 20,
     padding: 16,
     gap: 12,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: COLLECTION.border,
+    ...COLLECTION.shadow,
   },
   statusSectionTitle: {
     fontSize: 12,
     fontWeight: "800",
-    color: "#64748B",
+    color: COLLECTION.muted,
     textTransform: "uppercase",
     letterSpacing: 0.6,
   },
@@ -713,24 +689,25 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   statusBadgeText: { fontSize: 12, fontWeight: "700" },
-  existingDate: { fontSize: 11, color: "#94A3B8", marginTop: 4 },
+  existingDate: { fontSize: 11, color: "#9CA3AF", marginTop: 4 },
   sectionRow: { gap: 2 },
   sectionLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
-    color: "#64748B",
+    color: "#6B7280",
     textTransform: "uppercase",
+    letterSpacing: 0.5,
   },
-  sectionValue: { fontSize: 14, color: "#1E293B", lineHeight: 21 },
+  sectionValue: { fontSize: 14, color: COLLECTION.text, lineHeight: 21 },
   adminNoteBox: {
     flexDirection: "row",
     gap: 10,
     alignItems: "flex-start",
     backgroundColor: "#FEF2F2",
-    borderRadius: 10,
+    borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#FCA5A5",
+    borderColor: "#FECACA",
   },
   adminNoteLabel: {
     fontSize: 11,
@@ -743,22 +720,22 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
     alignItems: "flex-start",
-    backgroundColor: "#ECFDF5",
-    borderRadius: 10,
+    backgroundColor: "#F0FDF4",
+    borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#A7F3D0",
+    borderColor: "#BBF7D0",
   },
-  approvedText: { flex: 1, fontSize: 13, color: "#065F46", lineHeight: 20 },
-  reviewedAt: { fontSize: 11, color: "#94A3B8", marginTop: 4 },
+  approvedText: { flex: 1, fontSize: 13, color: COLLECTION.greenDark, lineHeight: 20 },
+  reviewedAt: { fontSize: 11, color: "#9CA3AF", marginTop: 4 },
   lockBox: {
-    backgroundColor: "#FEF2F2",
-    borderRadius: 14,
+    backgroundColor: COLLECTION.dangerBg,
+    borderRadius: 20,
     padding: 16,
     alignItems: "center",
     gap: 8,
     borderWidth: 1,
-    borderColor: "#FCA5A5",
+    borderColor: "#FECACA",
   },
   lockTitle: { fontSize: 16, fontWeight: "800", color: "#991B1B" },
   lockText: {
@@ -779,7 +756,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   resubmitBtnDisabled: {
-    backgroundColor: "#94A3B8",
+    backgroundColor: "#9CA3AF",
     opacity: 0.85,
   },
   resubmitBtnText: { color: "#fff", fontWeight: "800", fontSize: 14 },
@@ -788,9 +765,9 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 18,
     borderRadius: 14,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#F3F4F6",
     borderWidth: 1,
-    borderColor: "#CBD5E1",
+    borderColor: "#E5E7EB",
   },
-  cancelBtnText: { fontWeight: "700", color: "#475569", fontSize: 14 },
+  cancelBtnText: { fontWeight: "700", color: "#4B5563", fontSize: 14 },
 });

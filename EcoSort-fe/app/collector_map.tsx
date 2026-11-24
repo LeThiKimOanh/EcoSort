@@ -11,12 +11,13 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import { useFocusEffect } from "expo-router/react-navigation";
 
+import CollectionHeader from "@/components/collection/CollectionHeader";
 import CollectorMapView from "@/components/map/CollectorMapView";
+import { COLLECTION } from "@/styles/collection.theme";
 import MapTypeToggle, { type MapKind } from "@/components/map/MapTypeToggle";
 import PostMapDialog from "@/components/map/PostMapDialog";
 import {
@@ -137,7 +138,7 @@ export default function CollectorMapScreen() {
 
   const openDetail = (post: MapPost) => {
     router.push({
-      pathname: "/collection_post/[id]",
+      pathname: "/collection_post_detail",
       params: { id: String(post.id) },
     });
   };
@@ -146,7 +147,7 @@ export default function CollectorMapScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={["top"]}>
         <View style={styles.centerBox}>
-          <Ionicons name="shield-outline" size={44} color="#94A3B8" />
+          <Ionicons name="shield-outline" size={44} color={COLLECTION.soft} />
           <Text style={styles.stateTitle}>Cần tài khoản thu gom</Text>
           <Text style={styles.stateSub}>
             Chỉ người thu gom đã được admin duyệt mới xem được bản đồ yêu cầu.
@@ -164,30 +165,26 @@ export default function CollectorMapScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
-      <LinearGradient colors={["#059669", "#10B981"]} style={styles.header}>
-        <Pressable
-          style={styles.iconBtn}
-          onPress={() => router.back()}
-          hitSlop={10}
-        >
-          <Ionicons name="chevron-back" size={22} color="#fff" />
-        </Pressable>
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Bản đồ yêu cầu</Text>
-          <Text style={styles.headerSub} numberOfLines={1}>
-            {loadState === "ready"
-              ? `${visiblePosts.length} yêu cầu trong ${radiusKm} km`
-              : "Đang tải..."}
-          </Text>
-        </View>
-        <Pressable
-          style={styles.iconBtn}
-          onPress={() => load(radiusKm, true)}
-          disabled={busy}
-        >
-          <Ionicons name="locate-outline" size={20} color="#fff" />
-        </Pressable>
-      </LinearGradient>
+      <CollectionHeader
+        title="Bản đồ yêu cầu"
+        subtitle={
+          loadState === "ready"
+            ? `${visiblePosts.length} yêu cầu trong ${radiusKm} km`
+            : "Đang tải dữ liệu..."
+        }
+        style={{ marginHorizontal: 0, borderRadius: 0, marginBottom: 8 }}
+        right={
+          <Pressable
+            style={styles.headerIconBtn}
+            onPress={() => load(radiusKm, true)}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityLabel="Định vị lại"
+          >
+            <Ionicons name="locate-outline" size={20} color={COLLECTION.green} />
+          </Pressable>
+        }
+      />
 
       <View style={styles.body}>
         {showMap && (
@@ -279,7 +276,7 @@ export default function CollectorMapScreen() {
 
         {busy && (
           <View style={styles.loadingPill}>
-            <ActivityIndicator size="small" color="#10B981" />
+            <ActivityIndicator size="small" color={COLLECTION.accent} />
             <Text style={styles.loadingText}>
               {loadState === "locating"
                 ? "Đang lấy vị trí GPS..."
@@ -346,41 +343,33 @@ export default function CollectorMapScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#ECFDF5" },
+  safe: { flex: 1, backgroundColor: COLLECTION.bg },
   body: { flex: 1 },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 8,
-  },
-  iconBtn: {
+  headerIconBtn: {
     width: 36,
     height: 36,
     borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.2)",
+    backgroundColor: COLLECTION.greenPale,
+    borderWidth: 1,
+    borderColor: COLLECTION.border,
     alignItems: "center",
     justifyContent: "center",
   },
-  headerCenter: { flex: 1, minWidth: 0 },
-  headerTitle: { color: "#fff", fontSize: 17, fontWeight: "800" },
-  headerSub: { color: "rgba(255,255,255,0.88)", fontSize: 11, marginTop: 1 },
 
-  chipsWrap: { position: "absolute", top: 8, left: 0, right: 0, gap: 6 },
+  chipsWrap: { position: "absolute", top: 10, left: 0, right: 0, gap: 6 },
   chipsRow: { paddingHorizontal: 12, gap: 8 },
   chip: {
     paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: 16,
-    backgroundColor: "#fff",
+    borderRadius: 14,
+    backgroundColor: COLLECTION.surface,
     borderWidth: 1,
-    borderColor: "#A7F3D0",
-    elevation: 2,
+    borderColor: COLLECTION.border,
+    ...COLLECTION.shadow,
   },
-  chipActive: { backgroundColor: "#10B981", borderColor: "#10B981" },
-  chipText: { fontSize: 12, fontWeight: "700", color: "#065F46" },
-  chipTextActive: { color: "#fff" },
+  chipActive: { backgroundColor: COLLECTION.green, borderColor: COLLECTION.green },
+  chipText: { fontSize: 12, fontWeight: "700", color: COLLECTION.muted },
+  chipTextActive: { color: "#FFFFFF" },
 
   loadingPill: {
     position: "absolute",
@@ -389,54 +378,58 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#fff",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 16,
-    elevation: 3,
+    backgroundColor: COLLECTION.surface,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLLECTION.border,
+    ...COLLECTION.shadow,
   },
-  loadingText: { fontSize: 12, color: "#334155", fontWeight: "600" },
+  loadingText: { fontSize: 12, color: COLLECTION.text, fontWeight: "600" },
   emptyPill: {
     position: "absolute",
     top: 96,
     alignSelf: "center",
-    backgroundColor: "#fff",
+    backgroundColor: COLLECTION.surface,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 16,
-    elevation: 3,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLLECTION.border,
     maxWidth: "88%",
+    ...COLLECTION.shadow,
   },
-  emptyText: { fontSize: 12, color: "#475569", textAlign: "center" },
+  emptyText: { fontSize: 12, color: COLLECTION.muted, textAlign: "center" },
 
   centerBox: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 28,
-    backgroundColor: "#ECFDF5",
+    backgroundColor: COLLECTION.bg,
   },
   stateTitle: {
     marginTop: 12,
     fontSize: 16,
     fontWeight: "800",
-    color: "#0F172A",
+    color: COLLECTION.text,
   },
   stateSub: {
     marginTop: 8,
     fontSize: 13,
-    color: "#64748B",
+    color: COLLECTION.muted,
     textAlign: "center",
     lineHeight: 20,
   },
   primaryBtn: {
     marginTop: 18,
-    backgroundColor: "#10B981",
+    backgroundColor: COLLECTION.green,
     paddingHorizontal: 22,
     paddingVertical: 12,
     borderRadius: 14,
   },
-  primaryBtnText: { color: "#fff", fontWeight: "700", fontSize: 14 },
+  primaryBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 14 },
   ghostBtn: { marginTop: 10, paddingVertical: 10 },
-  ghostBtnText: { color: "#059669", fontWeight: "600", fontSize: 14 },
+  ghostBtnText: { color: COLLECTION.green, fontWeight: "600", fontSize: 14 },
 });

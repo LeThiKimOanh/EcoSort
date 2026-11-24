@@ -1,6 +1,5 @@
 const userModel = require("../models/user.model");
 const contactChangeModel = require("../models/contact_change.model");
-const notificationModel = require("../models/notification.model");
 const { sendContactChangeOTPEmail } = require("./mail.service");
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -76,14 +75,6 @@ const updateBasicProfile = async (userId, body, publicBaseUrl) => {
   }
 
   const updated = await userModel.updateProfileFields(userId, fieldsToWrite);
-
-  await notificationModel.createNotification({
-    user_id: userId,
-    type: "profile_updated",
-    title: "Cập nhật hồ sơ",
-    body: "Thông tin cá nhân của bạn đã được cập nhật.",
-    metadata: { fields: Object.keys(fieldsToWrite) },
-  });
 
   return mapUserToProfile(updated, publicBaseUrl);
 };
@@ -165,24 +156,10 @@ const verifyContactChange = async (userId, changeType, otp, publicBaseUrl) => {
     const dup = await userModel.findUserByEmail(pending.new_value);
     if (dup && dup.id !== userId) throw new Error("Email đã được sử dụng");
     updated = await userModel.updateEmail(userId, pending.new_value);
-    await notificationModel.createNotification({
-      user_id: userId,
-      type: "email_changed",
-      title: "Đổi email thành công",
-      body: `Email đăng nhập đã được đổi thành ${pending.new_value}.`,
-      metadata: {},
-    });
   } else {
     const dup = await userModel.findUserByPhone(pending.new_value);
     if (dup && dup.id !== userId) throw new Error("Số điện thoại đã được sử dụng");
     updated = await userModel.updatePhone(userId, pending.new_value);
-    await notificationModel.createNotification({
-      user_id: userId,
-      type: "phone_changed",
-      title: "Đổi số điện thoại thành công",
-      body: `Số điện thoại đã được cập nhật thành ${pending.new_value}.`,
-      metadata: {},
-    });
   }
 
   await contactChangeModel.deletePending(userId, changeType);
@@ -201,13 +178,6 @@ const updateAvatar = async (userId, relativePath, publicBaseUrl) => {
   }
 
   const updated = await userModel.updateAvatarUrl(userId, relativePath);
-  await notificationModel.createNotification({
-    user_id: userId,
-    type: "avatar_updated",
-    title: "Ảnh đại diện đã cập nhật",
-    body: "Ảnh đại diện của bạn đã được thay đổi.",
-    metadata: {},
-  });
   return mapUserToProfile(updated, publicBaseUrl);
 };
 

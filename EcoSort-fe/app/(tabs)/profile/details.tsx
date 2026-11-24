@@ -13,10 +13,12 @@ import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 
 import UserAvatar from "@/components/UserAvatar";
+import { useSuccessToast } from "@/components/ui/SuccessToast";
 import { useProfileContext } from "@/contexts/profile-context";
 
 export default function ProfileDetailsScreen() {
   const router = useRouter();
+  const { showSuccessToast } = useSuccessToast();
   const { profile, uploadAvatar } = useProfileContext();
   const [avatarBusy, setAvatarBusy] = useState(false);
   const collectorStatusLabel =
@@ -55,6 +57,7 @@ export default function ProfileDetailsScreen() {
       if (result.canceled || !result.assets[0]?.uri) return;
       setAvatarBusy(true);
       await uploadAvatar(result.assets[0].uri);
+      showSuccessToast("Đã cập nhật ảnh đại diện.");
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Không thể tải ảnh lên";
       Alert.alert("Lỗi", msg);

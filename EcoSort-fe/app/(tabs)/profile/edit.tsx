@@ -13,6 +13,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
+import { useSuccessToast } from "@/components/ui/SuccessToast";
 import { useProfileContext } from "@/contexts/profile-context";
 import {
   requestEmailChange,
@@ -36,6 +37,7 @@ function getApiErrorMessage(error: unknown, fallback: string): string {
 
 export default function EditProfileScreen() {
   const router = useRouter();
+  const { showSuccessToast } = useSuccessToast();
   const { profile, saveProfile, verifyContact, isLoading } = useProfileContext();
   const [name, setName] = useState(profile.fullName);
   const [email, setEmail] = useState(profile.email);
@@ -128,6 +130,20 @@ export default function EditProfileScreen() {
     const emailChanged = email.trim() !== baseline.current.email;
     const phoneChanged = phone.trim() !== baseline.current.phone;
 
+    const changedLabels: string[] = [];
+    if (name.trim() !== (profile.fullName || "").trim()) {
+      changedLabels.push("họ tên");
+    }
+    if (dob.trim() !== (profile.dateOfBirth || "").trim()) {
+      changedLabels.push("ngày sinh");
+    }
+    if (district.trim() !== (profile.district || "").trim()) {
+      changedLabels.push("quận/huyện");
+    }
+    if (address.trim() !== (profile.address || "").trim()) {
+      changedLabels.push("địa chỉ");
+    }
+
     try {
       await saveProfile({
         fullName: name.trim(),
@@ -139,6 +155,9 @@ export default function EditProfileScreen() {
       if (!token) {
         if (emailChanged) setEmail(baseline.current.email);
         if (phoneChanged) setPhone(baseline.current.phone);
+        if (changedLabels.length > 0) {
+          showSuccessToast(`Đã cập nhật ${changedLabels.join(", ")}.`);
+        }
         goBack();
         return;
       }
@@ -168,6 +187,9 @@ export default function EditProfileScreen() {
         return;
       }
 
+      if (changedLabels.length > 0) {
+        showSuccessToast(`Đã cập nhật ${changedLabels.join(", ")}.`);
+      }
       goBack();
     } catch (e: unknown) {
       Alert.alert(
@@ -234,9 +256,12 @@ export default function EditProfileScreen() {
         return;
       }
 
-      Alert.alert("Thành công", "Đã cập nhật thông tin liên hệ.", [
-        { text: "OK", onPress: () => goBack() },
-      ]);
+      showSuccessToast(
+        kind === "email"
+          ? "Đã cập nhật email."
+          : "Đã cập nhật số điện thoại.",
+      );
+      goBack();
     } catch (e: unknown) {
       Alert.alert("Lỗi", getApiErrorMessage(e, "Mã OTP không hợp lệ hoặc đã hết hạn."));
     } finally {

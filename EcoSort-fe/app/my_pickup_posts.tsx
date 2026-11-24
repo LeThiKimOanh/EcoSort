@@ -1,18 +1,23 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   FlatList,
   Pressable,
-  SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 
+import CollectionHeader from "@/components/collection/CollectionHeader";
+import FadeIn from "@/components/collection/FadeIn";
 import RowActionMenu from "@/components/ui/RowActionMenu";
+import { COLLECTION, COLLECTION_STATUS } from "@/styles/collection.theme";
 import {
   getOwnerTransactions,
   hideOwnerTransaction,
@@ -20,8 +25,19 @@ import {
 } from "@/services/collection_post.service";
 import {
   COLLECTION_FLOW_STATUS_LABELS,
+  CollectionFlowStatus,
   normalizeCollectionFlowStatus,
 } from "@/utils/collection-status";
+
+type FilterKey = "ALL" | CollectionFlowStatus;
+
+const FILTER_TABS: { key: FilterKey; label: string }[] = [
+  { key: "ALL",              label: "Tất cả" },
+  { key: "WAITING_COLLECTOR", label: "Chờ nhận" },
+  { key: "COLLECTING",       label: "Đang gom" },
+  { key: "COMPLETED",        label: "Hoàn tất" },
+  { key: "CANCELLED",        label: "Đã hủy" },
+];
 
 type OwnerTransaction = {
   id: string;
@@ -39,8 +55,32 @@ type OwnerTransaction = {
   updated_at?: string;
 };
 
+// ── Animated list item wrapper ──────────────────────────────────────────────
+function AnimatedListItem({ index, children }: { index: number; children: React.ReactNode }) {
+  const anim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(anim, {
+      toValue: 1,
+      duration: 350,
+      delay: Math.min(index * 80, 600),
+      useNativeDriver: true,
+    }).start();
+  }, []);
+  return (
+    <Animated.View
+      style={{
+        opacity: anim,
+        transform: [
+          { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) },
+        ],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
 export default function MyPickupPostsScreen() {
-  const router = useRouter();
   const params = useLocalSearchParams<{ postId?: string | string[] }>();
   const focusPostId = Array.isArray(params.postId)
     ? params.postId[0]
@@ -49,6 +89,7 @@ export default function MyPickupPostsScreen() {
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<OwnerTransaction[]>([]);
   const [confirmingId, setConfirmingId] = useState<string>("");
+  const [filterKey, setFilterKey] = useState<FilterKey>("ALL");
 
   const load = async () => {
     try {
@@ -63,6 +104,9 @@ export default function MyPickupPostsScreen() {
     load();
   }, []);
 
+  const getPostStatus = (item: OwnerTransaction) =>
+    normalizeCollectionFlowStatus(item.collection_status || item.status);
+
   const sortedItems = useMemo(() => {
     if (!focusPostId) return items;
     return [...items].sort((a, b) =>
@@ -70,8 +114,22 @@ export default function MyPickupPostsScreen() {
     );
   }, [focusPostId, items]);
 
-  const getPostStatus = (item: OwnerTransaction) =>
-    normalizeCollectionFlowStatus(item.collection_status || item.status);
+  const displayedItems = useMemo(() => {
+    if (filterKey === "ALL") return sortedItems;
+    return sortedItems.filter((item) => getPostStatus(item) === filterKey);
+  }, [sortedItems, filterKey]);
+
+  // Count items that are COMPLETED but not yet resident_confirmed
+  const pendingConfirmCount = useMemo(
+    () =>
+      items.filter(
+        (it) =>
+          getPostStatus(it) === "COMPLETED" &&
+          !!it.collector_completed_at &&
+          !it.resident_confirmed_at,
+      ).length,
+    [items],
+  );
 
   const canConfirm = (item: OwnerTransaction) =>
     getPostStatus(item) === "COMPLETED" &&
@@ -95,140 +153,171 @@ export default function MyPickupPostsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Pressable style={styles.backBtn} onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={21} color="#0F172A" />
-        </Pressable>
-        <View style={styles.headerCenter}>
-          <Text style={styles.title}>Đơn thu gom của tôi</Text>
-          <Text style={styles.headerSubtitle}>
-            Theo dõi trạng thái giao dịch
-          </Text>
-        </View>
-        <View style={styles.backBtnPlaceholder} />
-      </View>
+    <SafeAreaView style={styles.safe} edges={["top"]}>
+      <CollectionHeader
+        title="Đơn thu gom của tôi"
+        subtitle="Theo dõi & xác nhận giao dịch"
+        style={{ marginHorizontal: 0, borderRadius: 0 }}
+        right={
+          pendingConfirmCount > 0 ? (
+            <View style={styles.pendingBadge}>
+              <Text style={styles.pendingBadgeText}>{pendingConfirmCount}</Text>
+            </View>
+          ) : undefined
+        }
+      />
+
+      <FadeIn delay={60}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filterScroll}
+          contentContainerStyle={styles.filterContent}
+        >
+          {FILTER_TABS.map((tab) => {
+            const isActive = filterKey === tab.key;
+            return (
+              <Pressable
+                key={tab.key}
+                style={[styles.filterChip, isActive && styles.filterChipActive]}
+                onPress={() => setFilterKey(tab.key)}
+              >
+                <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
+                  {tab.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </FadeIn>
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator color="#0A704F" size="large" />
+          <ActivityIndicator color={COLLECTION.green} size="large" />
           <Text style={styles.loadingText}>Đang tải dữ liệu...</Text>
         </View>
       ) : (
         <FlatList
-          data={sortedItems}
+          data={displayedItems}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
               <View style={styles.emptyIcon}>
-                <Ionicons name="file-tray-outline" size={30} color="#0A704F" />
+                <Ionicons name="file-tray-outline" size={28} color={COLLECTION.green} />
               </View>
               <Text style={styles.emptyTitle}>Chưa có giao dịch</Text>
-              <Text style={styles.empty}>
-                Bạn chưa có giao dịch thu gom nào.
-              </Text>
+              <Text style={styles.emptyText}>Bạn chưa có giao dịch thu gom nào.</Text>
             </View>
           }
-          renderItem={({ item }) => {
+          renderItem={({ item, index }) => {
             const status = getPostStatus(item);
+            const st = COLLECTION_STATUS[status];
 
             return (
-              <View style={styles.card}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.cardIcon}>
-                    <Ionicons name="cube-outline" size={20} color="#0A704F" />
+              <AnimatedListItem index={index}>
+                <View style={styles.card}>
+                  {/* Card header */}
+                  <View style={styles.cardHeader}>
+                    <View style={styles.cardIcon}>
+                      <Ionicons name="cube-outline" size={20} color={COLLECTION.green} />
+                    </View>
+                    <View style={styles.cardTitleWrap}>
+                      <Text style={styles.cardTitle} numberOfLines={1}>
+                        {item.title || "Đơn thu gom"}
+                      </Text>
+                      <View style={[styles.statusBadge, { backgroundColor: st.bg }]}>
+                        <View style={[styles.statusDot, { backgroundColor: st.dot }]} />
+                        <Text style={[styles.statusText, { color: st.color }]}>
+                          {COLLECTION_FLOW_STATUS_LABELS[status]}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* Row action menu (hide) */}
+                    <RowActionMenu
+                      deleteLabel="Ẩn đơn này"
+                      onDelete={async () => {
+                        try {
+                          await hideOwnerTransaction(item.id);
+                          await load();
+                        } catch (err: any) {
+                          Alert.alert(
+                            "Lỗi",
+                            err?.response?.data?.message || "Không thể ẩn đơn",
+                          );
+                        }
+                      }}
+                    />
                   </View>
 
-                  <View style={styles.cardTitleWrap}>
-                    <Text style={styles.cardTitle}>
-                      {item.title || "Đơn thu gom"}
-                    </Text>
-                    <View style={styles.statusBadge}>
-                      <Ionicons name="ellipse" size={7} color="#0A704F" />
-                      <Text style={styles.statusText}>
-                        {COLLECTION_FLOW_STATUS_LABELS[status]}
-                      </Text>
+                  <View style={styles.divider} />
+
+                  {/* Info rows */}
+                  <InfoRow
+                    icon="person-outline"
+                    label="Người thu gom"
+                    value={item.collector_full_name || "—"}
+                  />
+                  <InfoRow
+                    icon="call-outline"
+                    label="Số điện thoại"
+                    value={item.collector_phone || "—"}
+                  />
+                  <InfoRow
+                    icon="leaf-outline"
+                    label="Loại phế liệu"
+                    value={
+                      item.waste_type
+                        ? `${item.waste_type}${item.quantity_value != null ? ` · ${item.quantity_value} ${item.quantity_unit || ""}` : ""}`
+                        : "—"
+                    }
+                  />
+
+                  {/* Address */}
+                  <View style={styles.addressRow}>
+                    <Ionicons name="location-outline" size={15} color={COLLECTION.muted} />
+                    <View style={styles.addressContent}>
+                      <Text style={styles.infoLabel}>Địa chỉ</Text>
+                      <Text style={styles.addressText}>{item.address || "—"}</Text>
                     </View>
                   </View>
-                </View>
 
-                <View style={styles.divider} />
+                  {/* Pending notice */}
+                  {item.collector_completed_at ? (
+                    <View style={styles.pendingBox}>
+                      <Ionicons name="time-outline" size={15} color={COLLECTION.warning} />
+                      <Text style={styles.pendingText}>
+                        Người thu gom báo hoàn tất lúc{" "}
+                        {new Date(item.collector_completed_at).toLocaleString("vi-VN")}
+                      </Text>
+                    </View>
+                  ) : null}
 
-                <View style={styles.infoRow}>
-                  <Ionicons name="person-outline" size={16} color="#64748B" />
-                  <Text style={styles.infoLabel}>Người thu gom</Text>
-                  <Text style={styles.infoValue}>
-                    {item.collector_full_name || "-"}
-                  </Text>
-                </View>
-
-                <View style={styles.infoRow}>
-                  <Ionicons name="call-outline" size={16} color="#64748B" />
-                  <Text style={styles.infoLabel}>Số điện thoại</Text>
-                  <Text style={styles.infoValue}>
-                    {item.collector_phone || "-"}
-                  </Text>
-                </View>
-
-                <View style={styles.infoRow}>
-                  <Ionicons name="trash-outline" size={16} color="#64748B" />
-                  <Text style={styles.infoLabel}>Loại rác</Text>
-                  <Text style={styles.infoValue}>
-                    {item.waste_type || "-"} - {item.quantity_value ?? "-"}{" "}
-                    {item.quantity_unit || ""}
-                  </Text>
-                </View>
-
-                <View style={styles.addressRow}>
-                  <Ionicons name="location-outline" size={16} color="#64748B" />
-                  <View style={styles.addressContent}>
-                    <Text style={styles.infoLabel}>Địa chỉ</Text>
-                    <Text style={styles.addressText}>
-                      {item.address || "-"}
-                    </Text>
-                  </View>
-                </View>
-
-                {item.collector_completed_at ? (
-                  <View style={styles.pendingBox}>
-                    <Ionicons name="time-outline" size={16} color="#B45309" />
-                    <Text style={styles.pending}>
-                      Người thu gom đã báo hoàn tất lúc{" "}
-                      {new Date(item.collector_completed_at).toLocaleString(
-                        "vi-VN",
+                  {/* Confirm button */}
+                  {canConfirm(item) ? (
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.confirmBtn,
+                        confirmingId === item.id && styles.btnDisabled,
+                        pressed && styles.btnPressed,
+                      ]}
+                      onPress={() => onConfirm(item.id)}
+                      disabled={confirmingId === item.id}
+                    >
+                      {confirmingId === item.id ? (
+                        <ActivityIndicator color="#fff" size="small" />
+                      ) : (
+                        <Ionicons name="checkmark-circle-outline" size={18} color="#fff" />
                       )}
-                    </Text>
-                  </View>
-                ) : null}
-
-                {canConfirm(item) ? (
-                  <Pressable
-                    style={[
-                      styles.confirmBtn,
-                      confirmingId === item.id && styles.btnDisabled,
-                    ]}
-                    onPress={() => onConfirm(item.id)}
-                    disabled={confirmingId === item.id}
-                  >
-                    {confirmingId === item.id ? (
-                      <ActivityIndicator color="#fff" size="small" />
-                    ) : (
-                      <Ionicons
-                        name="checkmark-circle-outline"
-                        size={18}
-                        color="#fff"
-                      />
-                    )}
-                    <Text style={styles.confirmText}>
-                      {confirmingId === item.id
-                        ? "Đang xác nhận..."
-                        : "Xác nhận hoàn tất"}
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
+                      <Text style={styles.confirmText}>
+                        {confirmingId === item.id ? "Đang xác nhận..." : "Xác nhận hoàn tất"}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </AnimatedListItem>
             );
           }}
         />
@@ -236,47 +325,74 @@ export default function MyPickupPostsScreen() {
     </SafeAreaView>
   );
 }
+
+function InfoRow({
+  icon,
+  label,
+  value,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  value: string;
+}) {
+  return (
+    <View style={styles.infoRow}>
+      <Ionicons name={icon} size={15} color={COLLECTION.muted} />
+      <Text style={styles.infoLabel}>{label}</Text>
+      <Text style={styles.infoValue} numberOfLines={1}>{value}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: COLLECTION.bg,
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 18,
-    paddingTop: 8,
-    paddingBottom: 14,
-    backgroundColor: "#F8FAFC",
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  pendingBadge: {
+    minWidth: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: COLLECTION.danger,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
+    paddingHorizontal: 6,
   },
-  backBtnPlaceholder: {
-    width: 40,
-    height: 40,
-  },
-  headerCenter: {
-    flex: 1,
-    alignItems: "center",
-  },
-  title: {
-    fontSize: 18,
+  pendingBadgeText: {
+    color: "#fff",
+    fontSize: 11,
     fontWeight: "800",
-    color: "#0F172A",
   },
-  headerSubtitle: {
-    marginTop: 2,
+  // Filter tabs
+  filterScroll: {
+    maxHeight: 46,
+    marginBottom: 4,
+  },
+  filterContent: {
+    paddingHorizontal: 16,
+    gap: 8,
+    alignItems: "center",
+    paddingBottom: 4,
+  },
+  filterChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: COLLECTION.surface,
+    borderWidth: 1,
+    borderColor: COLLECTION.border,
+  },
+  filterChipActive: {
+    backgroundColor: COLLECTION.green,
+    borderColor: COLLECTION.green,
+  },
+  filterChipText: {
     fontSize: 12,
-    color: "#64748B",
-    fontWeight: "500",
+    fontWeight: "600",
+    color: COLLECTION.muted,
+  },
+  filterChipTextActive: {
+    color: "#fff",
   },
   center: {
     flex: 1,
@@ -286,113 +402,108 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 13,
-    color: "#64748B",
-    fontWeight: "500",
+    color: COLLECTION.muted,
   },
   list: {
     paddingHorizontal: 18,
     paddingTop: 8,
-    paddingBottom: 34,
-    gap: 14,
+    paddingBottom: 40,
+    gap: 12,
   },
   emptyWrap: {
     alignItems: "center",
-    justifyContent: "center",
-    marginTop: 90,
+    marginTop: 80,
     paddingHorizontal: 30,
   },
   emptyIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: "#DCFCE7",
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    backgroundColor: COLLECTION.greenPale,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 14,
   },
   emptyTitle: {
     fontSize: 16,
-    fontWeight: "800",
-    color: "#0F172A",
+    fontWeight: "700",
+    color: COLLECTION.text,
     marginBottom: 6,
   },
-  empty: {
+  emptyText: {
     textAlign: "center",
-    color: "#64748B",
-    fontSize: 14,
-    lineHeight: 20,
+    color: COLLECTION.muted,
+    fontSize: 13,
+    lineHeight: 19,
   },
   card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 22,
+    backgroundColor: COLLECTION.surface,
+    borderRadius: 20,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.06,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 3,
+    borderColor: COLLECTION.border,
+    ...COLLECTION.shadow,
   },
   cardHeader: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 12,
   },
   cardIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     backgroundColor: "#ECFDF5",
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 12,
   },
-  cardTitleWrap: {
-    flex: 1,
-  },
+  cardTitleWrap: { flex: 1 },
   cardTitle: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: "#0F172A",
-    marginBottom: 6,
+    fontSize: 15,
+    fontWeight: "700",
+    color: COLLECTION.text,
+    marginBottom: 5,
   },
   statusBadge: {
     alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    backgroundColor: "#DCFCE7",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 999,
   },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
   statusText: {
-    fontSize: 12,
-    color: "#0A704F",
+    fontSize: 11,
     fontWeight: "700",
   },
   divider: {
-    height: 1,
-    backgroundColor: "#EEF2F7",
-    marginVertical: 14,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: COLLECTION.border,
+    marginVertical: 13,
   },
   infoRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 10,
+    marginBottom: 9,
     gap: 8,
   },
   infoLabel: {
-    width: 96,
-    fontSize: 13,
-    color: "#64748B",
-    fontWeight: "600",
+    width: 108,
+    fontSize: 12,
+    color: COLLECTION.muted,
+    fontWeight: "500",
   },
   infoValue: {
     flex: 1,
     fontSize: 13,
-    color: "#0F172A",
-    fontWeight: "700",
+    color: COLLECTION.text,
+    fontWeight: "600",
     textAlign: "right",
   },
   addressRow: {
@@ -401,39 +512,37 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 2,
   },
-  addressContent: {
-    flex: 1,
-  },
+  addressContent: { flex: 1 },
   addressText: {
-    marginTop: 4,
+    marginTop: 2,
     fontSize: 13,
-    color: "#0F172A",
+    color: COLLECTION.text,
     lineHeight: 19,
-    fontWeight: "600",
+    fontWeight: "500",
   },
   pendingBox: {
-    marginTop: 14,
+    marginTop: 12,
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 8,
-    backgroundColor: "#FFFBEB",
+    backgroundColor: COLLECTION.warningBg,
     borderWidth: 1,
     borderColor: "#FDE68A",
-    borderRadius: 14,
+    borderRadius: 12,
     padding: 11,
   },
-  pending: {
+  pendingText: {
     flex: 1,
     fontSize: 12,
-    color: "#B45309",
-    fontWeight: "700",
-    lineHeight: 18,
+    color: COLLECTION.warning,
+    fontWeight: "600",
+    lineHeight: 17,
   },
   confirmBtn: {
     marginTop: 14,
     height: 46,
     borderRadius: 14,
-    backgroundColor: "#0A704F",
+    backgroundColor: COLLECTION.green,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
@@ -441,10 +550,9 @@ const styles = StyleSheet.create({
   },
   confirmText: {
     color: "#FFFFFF",
-    fontWeight: "800",
+    fontWeight: "700",
     fontSize: 14,
   },
-  btnDisabled: {
-    opacity: 0.75,
-  },
+  btnDisabled: { opacity: 0.65 },
+  btnPressed: { opacity: 0.88 },
 });

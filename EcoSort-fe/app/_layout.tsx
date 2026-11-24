@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
 
 import { ProfileProvider } from '@/contexts/profile-context';
+import { SuccessToastProvider } from '@/components/ui/SuccessToast';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export const unstable_settings = {
@@ -15,26 +16,30 @@ export default function RootLayout() {
 
   return (
     <ProfileProvider>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <Stack>
-          <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
-          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="notifications" options={{ headerShown: false }} />
-          <Stack.Screen name="collector-register" options={{ headerShown: false }} />
-          <Stack.Screen name="offer_review" options={{ headerShown: false }} />
-          <Stack.Screen name="user_accept" options={{ headerShown: false }} />
-          <Stack.Screen name="my_pickup_posts" options={{ headerShown: false }} />
-          <Stack.Screen name="scan_result_history" options={{ headerShown: false }} />
-          <Stack.Screen name="collector_nearby" options={{ headerShown: false }} />
-          <Stack.Screen name="collector_map" options={{ headerShown: false }} />
-          <Stack.Screen name="explore_map" options={{ headerShown: false }} />
-          <Stack.Screen name="collector_revoke_request" options={{ headerShown: false }} />
-          <Stack.Screen name="revoke_decree" options={{ headerShown: false }} />
-          <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-        </Stack>
-        <StatusBar style="auto" />
-      </ThemeProvider>
+      <SuccessToastProvider>
+        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+          <Stack>
+            <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
+            <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="notifications" options={{ headerShown: false }} />
+            <Stack.Screen name="collector-register" options={{ headerShown: false }} />
+            <Stack.Screen name="offer_review" options={{ headerShown: false }} />
+            <Stack.Screen name="user_accept" options={{ headerShown: false }} />
+            <Stack.Screen name="my_pickup_posts" options={{ headerShown: false }} />
+            <Stack.Screen name="scan_result_history" options={{ headerShown: false }} />
+            <Stack.Screen name="collector_nearby" options={{ headerShown: false }} />
+            <Stack.Screen name="collector_map" options={{ headerShown: false }} />
+            <Stack.Screen name="explore_map" options={{ headerShown: false }} />
+            <Stack.Screen name="collector_revoke_request" options={{ headerShown: false }} />
+            <Stack.Screen name="revoke_decree" options={{ headerShown: false }} />
+            <Stack.Screen name="scrap_prices" options={{ headerShown: false }} />
+            <Stack.Screen name="my_collection_history" options={{ headerShown: false }} />
+            <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
+          </Stack>
+          <StatusBar style="auto" />
+        </ThemeProvider>
+      </SuccessToastProvider>
     </ProfileProvider>
   );
 }

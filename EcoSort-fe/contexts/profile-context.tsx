@@ -103,30 +103,25 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       try {
         const updated = await updateProfileBasic(body);
         setProfile(updated);
-        await refreshUnreadCount();
       } finally {
         setIsLoading(false);
       }
     },
-    [refreshUnreadCount]
+    []
   );
 
-  const uploadAvatar = useCallback(
-    async (localUri: string) => {
-      const token = await getToken();
-      if (!token) throw new Error("Cần đăng nhập để đổi ảnh đại diện");
-      setIsLoading(true);
-      try {
-        const updated = await uploadAvatarApi(localUri);
-        setProfile(updated);
-        setRemoteLoaded(true);
-        await refreshUnreadCount();
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [refreshUnreadCount]
-  );
+  const uploadAvatar = useCallback(async (localUri: string) => {
+    const token = await getToken();
+    if (!token) throw new Error("Cần đăng nhập để đổi ảnh đại diện");
+    setIsLoading(true);
+    try {
+      const updated = await uploadAvatarApi(localUri);
+      setProfile(updated);
+      setRemoteLoaded(true);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   const verifyContact = useCallback(
     async (changeType: "email" | "phone", otp: string) => {
@@ -134,12 +129,11 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       try {
         const updated = await verifyContactChange(changeType, otp);
         setProfile(updated);
-        await refreshUnreadCount();
       } finally {
         setIsLoading(false);
       }
     },
-    [refreshUnreadCount]
+    []
   );
 
   const value = useMemo<ProfileContextValue>(

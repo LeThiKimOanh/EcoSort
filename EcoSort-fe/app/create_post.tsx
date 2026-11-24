@@ -290,7 +290,10 @@ ${place.city || ""}
 
       await createCollectionPost(payload);
 
-      Alert.alert("Thành công", "Đã tạo bài đăng thu gom ♻️");
+      Alert.alert(
+        "Bài đăng đã được gửi!",
+        "Bài viết của bạn đã được tiếp nhận và đang chờ admin xác nhận. Sau khi duyệt, bài sẽ xuất hiện trên bảng tin thu gom của ứng dụng.",
+      );
 
       router.replace("/collection_post");
     } catch (err: any) {

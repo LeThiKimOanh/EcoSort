@@ -15,4 +15,16 @@ const authRequired = (req, res, next) => {
   }
 };
 
-module.exports = { authRequired };
+const authOptional = (req, _res, next) => {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith("Bearer ")) return next();
+  try {
+    const payload = jwt.verify(header.slice(7), process.env.JWT_SECRET);
+    req.user = { id: payload.id, role: payload.role };
+  } catch {
+    /* guest */
+  }
+  next();
+};
+
+module.exports = { authRequired, authOptional };
