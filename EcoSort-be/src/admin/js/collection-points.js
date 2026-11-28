@@ -64,7 +64,7 @@ async function loadPoints() {
 function renderPoints() {
   if (!points.length) {
     bodyEl.innerHTML =
-      '<tr><td colspan="7" class="muted">Chưa có điểm thu gom nào. Bấm “Thêm điểm” để tạo.</td></tr>';
+      '<tr><td colspan="7" class="muted">Chưa có cơ sở thu gom nào. Bấm “Thêm cơ sở” để tạo.</td></tr>';
     return;
   }
 
@@ -113,8 +113,8 @@ function showError(msg) {
 function openModal(point) {
   editingId = point ? point.id : null;
   document.getElementById("modalTitle").textContent = point
-    ? "Sửa điểm thu gom"
-    : "Thêm điểm thu gom";
+    ? "Sửa cơ sở thu gom"
+    : "Thêm cơ sở thu gom";
   document.getElementById("fName").value = point?.name || "";
   document.getElementById("fType").value = point?.point_type || "SCRAP_BUYER";
   document.getElementById("fPhone").value = point?.phone || "";

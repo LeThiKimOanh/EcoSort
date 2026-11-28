@@ -28,6 +28,8 @@ import {
 import { getToken } from "@/utils/storage";
 import ServiceAreaMapPicker from "@/components/map/ServiceAreaMapPicker";
 import { COLLECTION } from "@/styles/collection.theme";
+import { isPersonalProfileComplete } from "@/utils/collector-register-gate";
+import { showAppDialog } from "@/components/ui/AppDialog";
 
 export default function CollectorRegisterScreen() {
   const router = useRouter();
@@ -154,6 +156,19 @@ export default function CollectorRegisterScreen() {
 
   const onSubmit = async () => {
     if (collectorStatus === "approved" || collectorStatus === "pending") return;
+    if (!isPersonalProfileComplete(profile)) {
+      showAppDialog(
+        "Chưa đủ thông tin cá nhân",
+        "Bạn chưa cập nhật đầy đủ thông tin cá nhân cần thiết. Để có thể gửi đơn đăng kí, vui lòng hoàn thiện thông tin cá nhân trong hồ sơ.",
+        [
+          {
+            text: "OK",
+            onPress: () => router.replace("/(tabs)/profile/edit"),
+          },
+        ],
+      );
+      return;
+    }
 
     const v = vehicle.trim();
     const area = serviceArea.trim();

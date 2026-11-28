@@ -48,10 +48,10 @@ export const MENU_BY_ROLE: Record<UserRole, ProfileMenuItem[]> = {
       action: "view",
     },
     {
-      key: "darkmode",
-      label: "Chế độ tối",
-      icon: "moon-outline",
-      action: "toggle",
+      key: "support",
+      label: "Liên hệ tổng đài hỗ trợ",
+      icon: "headset-outline",
+      action: "view",
     },
     {
       key: "logout",
@@ -68,10 +68,10 @@ export const MENU_BY_ROLE: Record<UserRole, ProfileMenuItem[]> = {
       action: "view",
     },
     {
-      key: "darkmode",
-      label: "Chế độ tối",
-      icon: "moon-outline",
-      action: "toggle",
+      key: "support",
+      label: "Liên hệ tổng đài hỗ trợ",
+      icon: "headset-outline",
+      action: "view",
     },
     {
       key: "logout",

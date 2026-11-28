@@ -374,6 +374,11 @@ const API = {
         body: JSON.stringify({ reason, violations }),
       }),
   },
+  ADMIN_RECEIPTS: {
+    LIST: (params = "") =>
+      adminRequest(`/collection-receipts${params ? `?${params}` : ""}`),
+    GET: (id) => adminRequest(`/collection-receipts/${id}`),
+  },
   ADMIN_DASHBOARD: {
     GET_STATS: () => adminRequest("/dashboard"),
   },

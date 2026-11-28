@@ -5,7 +5,6 @@ import {
   Modal,
   Pressable,
   RefreshControl,
-  SafeAreaView,
   StyleSheet,
   Text,
   View,
@@ -15,6 +14,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { showAppDialog } from "@/components/ui/AppDialog";
 import { useRouter } from "expo-router";
 import { useFocusEffect } from "expo-router/react-navigation";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   deleteNotification,
@@ -61,6 +61,7 @@ function pickupTabForNotification(
 
 export default function NotificationsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const { refreshUnreadCount } = useProfileContext();
   const [items, setItems] = useState<NotificationItem[]>([]);
@@ -326,7 +327,7 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top + 10 }]}>
       <View style={styles.header}>
         <Pressable onPress={goBack} style={styles.backButton}>
           <Ionicons name="chevron-back" size={20} color="#111827" />
@@ -379,7 +380,10 @@ export default function NotificationsScreen() {
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[
+            styles.listContent,
+            { paddingBottom: insets.bottom + 28 },
+          ]}
           ListEmptyComponent={
             <Text style={styles.empty}>Chưa có thông báo nào.</Text>
           }
@@ -470,7 +474,10 @@ export default function NotificationsScreen() {
           <View
             style={[
               styles.headerMenuCard,
-              { maxWidth: Math.min(300, windowWidth - 32) },
+              {
+                top: insets.top + 62,
+                maxWidth: Math.min(300, windowWidth - 48),
+              },
             ]}
           >
             <Pressable
@@ -507,7 +514,7 @@ export default function NotificationsScreen() {
         animationType="fade"
         onRequestClose={() => setItemSheet(null)}
       >
-        <View style={styles.sheetModalRoot}>
+        <View style={[styles.sheetModalRoot, { paddingBottom: insets.bottom + 18 }]}>
           <Pressable
             style={StyleSheet.absoluteFill}
             onPress={() => setItemSheet(null)}
@@ -546,23 +553,22 @@ export default function NotificationsScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: "#F4F7F5",
     paddingHorizontal: 20,
-    paddingTop: 8,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 16,
-    columnGap: 8,
+    marginBottom: 14,
+    columnGap: 10,
   },
   backButton: {
     width: 36,
@@ -636,7 +642,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   listContent: {
-    paddingBottom: 32,
+    paddingTop: 4,
+    gap: 12,
   },
   empty: {
     textAlign: "center",
@@ -648,15 +655,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     backgroundColor: "#FFF",
-    borderRadius: 14,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
-    marginBottom: 10,
+    borderColor: "#E5EBE6",
     overflow: "hidden",
+    shadowColor: "#0D3927",
+    shadowOpacity: 0.06,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 10,
+    elevation: 2,
   },
   rowUnread: {
-    borderColor: "#A7F3D0",
-    backgroundColor: "#F0FDF4",
+    borderColor: "#B7E0C8",
+    backgroundColor: "#F3FBF6",
   },
   checkboxHit: {
     paddingLeft: 10,
@@ -666,14 +677,15 @@ const styles = StyleSheet.create({
   rowMain: {
     flex: 1,
     flexDirection: "row",
-    padding: 12,
-    columnGap: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    columnGap: 12,
   },
   iconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#E8F8EF",
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: "#E4F2E8",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -730,8 +742,7 @@ const styles = StyleSheet.create({
   },
   headerMenuCard: {
     position: "absolute",
-    top: 52,
-    right: 16,
+    right: 20,
     backgroundColor: "#fff",
     borderRadius: 14,
     minWidth: 260,
@@ -769,16 +780,15 @@ const styles = StyleSheet.create({
   sheetModalRoot: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(15, 23, 42, 0.45)",
-    paddingHorizontal: 16,
-    paddingBottom: 28,
+    backgroundColor: "rgba(23, 60, 45, 0.45)",
+    paddingHorizontal: 20,
   },
   sheetCard: {
     backgroundColor: "#fff",
-    borderRadius: 16,
+    borderRadius: 22,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E5EBE6",
   },
   sheetRow: {
     flexDirection: "row",

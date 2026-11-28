@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Admin — Điểm thu gom</title>
+    <title>Quản lí Cơ sở thu gom lớn | EcoSort Admin</title>
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
@@ -13,6 +13,7 @@
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
     />
     <link rel="stylesheet" href="../css/style.css" />
+    <link rel="stylesheet" href="../css/admin-section.css" />
     <style>
       .toolbar {
         display: flex;
@@ -232,30 +233,36 @@
     <div class="app-container">
       <div class="dashboard-wrapper">
         <div id="navbarContainer"></div>
-        <main class="main-content">
+        <main class="main-content section-main">
           <div id="topbarContainer"></div>
 
-          <div class="page-header">
-            <div class="page-title">
-              <h1>Điểm thu gom</h1>
+          <section class="section-hero">
+            <div>
+              <div class="section-eyebrow">
+                <i class="fa-solid fa-warehouse"></i> CƠ SỞ THU GOM
+              </div>
+              <h1>Quản lí Cơ sở thu gom lớn</h1>
               <p>
-                Quản lý các điểm thu mua phế liệu, trạm tái chế, thùng rác phân
-                loại hiển thị trên bản đồ của người dân.
+                Quản lý điểm thu mua phế liệu, trạm tái chế và thùng rác phân
+                loại đang hiện trên bản đồ của người dân.
               </p>
             </div>
-            <button type="button" class="btn-primary" id="btnAdd">
-              <i class="fa-solid fa-plus"></i> Thêm điểm
-            </button>
-          </div>
+            <div class="section-hero-side">
+              <button type="button" class="btn-primary" id="btnAdd">
+                <i class="fa-solid fa-plus"></i> Thêm cơ sở
+              </button>
+            </div>
+          </section>
 
-          <div class="toolbar">
+          <section class="section-card">
+          <div class="section-toolbar">
             <input
               type="text"
               id="searchInput"
-              placeholder="Tìm theo tên hoặc địa chỉ…"
+              placeholder="Tìm theo tên hoặc địa chỉ"
             />
             <button class="btn-primary" id="btnSearch" type="button">
-              <i class="fa-solid fa-search"></i>
+              <i class="fa-solid fa-magnifying-glass"></i> Tìm
             </button>
           </div>
 
@@ -279,13 +286,14 @@
               </tbody>
             </table>
           </div>
+          </section>
         </main>
       </div>
     </div>
 
     <div class="cp-mask" id="pointModal">
       <div class="cp-box">
-        <h2 id="modalTitle">Thêm điểm thu gom</h2>
+        <h2 id="modalTitle">Thêm cơ sở thu gom</h2>
         <form id="pointForm" autocomplete="off">
           <div class="form-grid">
             <div class="field full">

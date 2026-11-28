@@ -260,7 +260,7 @@ export default function CollectionOrderStatusScreen() {
               </View>
               <View style={styles.stepRow}>
                 <View style={styles.stepDot} />
-                <Text style={styles.step}>Cân xong, chờ bạn xác nhận hoàn tất</Text>
+                <Text style={styles.step}>Cân xong, người thu gom xác nhận đã giao tiền</Text>
               </View>
             </View>
 

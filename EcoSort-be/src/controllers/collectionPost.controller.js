@@ -1,4 +1,5 @@
 const collectionPostModel = require("../models/collectionPost.model");
+const transactionModel = require("../models/collection_transaction.model");
 const notificationModel = require("../models/notification.model");
 const userModel = require("../models/user.model");
 const pool = require("../config/db");
@@ -339,6 +340,35 @@ exports.updateMyPost = async (req, res) => {
   } catch (err) {
     console.error("UPDATE MY POST ERROR:", err);
     res.status(500).json({ message: err.message });
+  }
+};
+
+exports.purgeFromPostHistory = async (req, res) => {
+  try {
+    const result = await collectionPostModel.purgeFromPostHistory(
+      req.params.id,
+      req.user.id,
+    );
+    if (!result.ok && result.reason === "locked") {
+      return res.status(400).json({
+        message:
+          "Bài đang có người gửi yêu cầu hoặc đang thu gom, nên không xóa được.",
+      });
+    }
+    if (!result.ok && result.reason === "not-finished") {
+      return res.status(400).json({
+        message: "Chỉ xóa được bài đã hủy hoặc đã hoàn tất thu gom.",
+      });
+    }
+    if (!result.ok) {
+      return res.status(404).json({ message: "Không tìm thấy bài đăng của bạn" });
+    }
+    return res.json({
+      success: true,
+      message: "Đã xóa bài khỏi lịch sử và bảng tin.",
+    });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
   }
 };
 
@@ -1378,6 +1408,84 @@ exports.getCollectorAssignedPosts = async (req, res) => {
   }
 };
 
+const parseMoney = (value) => {
+  const number = Number(String(value ?? "").replace(",", "."));
+  return Number.isFinite(number) ? number : null;
+};
+
+const buildReceiptLines = async (client, rawLines) => {
+  if (!Array.isArray(rawLines) || rawLines.length < 1) {
+    const error = new Error("Hãy nhập ít nhất một dòng cân.");
+    error.status = 400;
+    throw error;
+  }
+  const lines = [];
+  for (let index = 0; index < rawLines.length; index += 1) {
+    const raw = rawLines[index] || {};
+    const materialId = Number(raw.materialId);
+    const unit = String(raw.unit || "");
+    const weight = parseMoney(raw.weight);
+    const price = parseMoney(raw.price);
+    if (!Number.isInteger(materialId) || materialId <= 0) {
+      const error = new Error("Mỗi dòng cần chọn loại phế liệu.");
+      error.status = 400;
+      throw error;
+    }
+    if (!transactionModel.KG_PER_UNIT[unit]) {
+      const error = new Error("Đơn vị tính không hợp lệ.");
+      error.status = 400;
+      throw error;
+    }
+    if (weight == null || weight <= 0 || price == null || price <= 0) {
+      const error = new Error("Mỗi dòng cần số cân và giá lớn hơn 0.");
+      error.status = 400;
+      throw error;
+    }
+    const material = await client.query(
+      `
+        SELECT id, name, min_price, max_price
+        FROM scrap_materials
+        WHERE id = $1 AND is_active = TRUE
+      `,
+      [materialId],
+    );
+    const row = material.rows[0];
+    if (!row) {
+      const error = new Error("Loại phế liệu không còn trong danh mục mua bán.");
+      error.status = 400;
+      throw error;
+    }
+    const min = row.min_price == null ? null : Number(row.min_price);
+    const max = row.max_price == null ? null : Number(row.max_price);
+    const hasMin = Number.isFinite(min) && min > 0;
+    const hasMax = Number.isFinite(max) && max > 0;
+    if (!hasMin && !hasMax) {
+      const error = new Error(`Admin chưa quy định khoảng giá cho ${row.name}.`);
+      error.status = 400;
+      throw error;
+    }
+    if ((hasMin && price < min) || (hasMax && price > max)) {
+      const error = new Error(`Giá ${row.name} nằm ngoài khoảng admin cho phép.`);
+      error.status = 400;
+      throw error;
+    }
+    const weightKg = weight * transactionModel.KG_PER_UNIT[unit];
+    lines.push({
+      scrapMaterialId: row.id,
+      materialName: row.name,
+      unit,
+      weight,
+      weightKg,
+      unitPriceVnd: price,
+      minPriceVnd: hasMin ? min : null,
+      maxPriceVnd: hasMax ? max : null,
+      lineAmount: Math.round(weightKg * price),
+      sortOrder: index,
+    });
+  }
+  return lines;
+};
+
 exports.collectorCompletePost = async (req, res) => {
   const collectorId = req.user.id;
   const postId = req.params.id;
@@ -1388,10 +1496,52 @@ exports.collectorCompletePost = async (req, res) => {
         .status(403)
         .json({ message: "Tài khoản chưa được duyệt thu gom" });
     }
+    const imageUrl = req.file?.path || req.file?.secure_url || "";
+    if (!imageUrl) {
+      return res.status(400).json({ message: "Hãy gửi ảnh minh chứng giao dịch." });
+    }
+    let rawLines = req.body?.lines;
+    if (typeof rawLines === "string") {
+      try {
+        rawLines = JSON.parse(rawLines);
+      } catch {
+        return res.status(400).json({ message: "Danh sách cân không hợp lệ." });
+      }
+    }
 
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      const postResult = await client.query(
+        `
+          SELECT cp.*, owner.full_name AS owner_name, owner.phone AS owner_phone
+          FROM collection_posts cp
+          JOIN users owner ON owner.id = cp.user_id
+          WHERE cp.id = $1::uuid
+          FOR UPDATE
+        `,
+        [postId],
+      );
+      const post = postResult.rows[0];
+      if (!post || post.collector_id !== collectorId) {
+        await client.query("ROLLBACK");
+        return res.status(403).json({ message: "Bạn không phải người đang thu đơn này." });
+      }
+      const lines = await buildReceiptLines(client, rawLines);
+      const totalAmount = lines.reduce((sum, line) => sum + line.lineAmount, 0);
+      await transactionModel.createCompleted(client, {
+        postId,
+        collectorId,
+        residentId: post.user_id,
+        collectorName: collector.full_name || "Người thu gom",
+        collectorPhone: collector.phone || null,
+        residentName: post.owner_name || "Người dân",
+        residentPhone: post.owner_phone || post.contact_phone || null,
+        address: post.address || null,
+        totalAmount,
+        imageUrl,
+        lines,
+      });
       const updated = await collectionPostModel.markCollectorCompleted(client, {
         postId,
         collectorId,
@@ -1399,8 +1549,7 @@ exports.collectorCompletePost = async (req, res) => {
       if (!updated) {
         await client.query("ROLLBACK");
         return res.status(400).json({
-          message:
-            "Không thể cập nhật. Đơn phải ở trạng thái COLLECTING và chưa đánh dấu hoàn tất",
+          message: "Đơn phải đang thu gom thì mới hoàn tất được.",
         });
       }
       await client.query("COMMIT");
@@ -1408,27 +1557,66 @@ exports.collectorCompletePost = async (req, res) => {
       await notificationModel.createNotification({
         user_id: updated.user_id,
         type: "collector_marked_completed",
-        title: "Người thu gom đã báo hoàn tất",
-        body: "Hãy vào mục đơn thu gom của bạn để xác nhận hoàn tất giao dịch.",
+        title: "Giao dịch thu gom đã hoàn tất",
+        body: "Bạn có thể xem biên lai trong mục đơn đã hoàn tất.",
         metadata: { action: "view_owner_transactions", postId: updated.id },
       });
 
       return res.json({ success: true, data: updated });
     } catch (err) {
       await client.query("ROLLBACK");
+      if (err.status) return res.status(err.status).json({ message: err.message });
+      if (err.code === "23505") {
+        return res.status(400).json({ message: "Đơn này đã có biên lai." });
+      }
       if (err.code === "22P02") {
         return res.status(400).json({ message: "ID bài đăng không hợp lệ" });
-      }
-      if (err.code === "42703") {
-        return res.status(500).json({
-          message:
-            "Thiếu cột phase 2 trong database (collector_completed_at/resident_confirmed_at). Vui lòng chạy migration: Database/migrate_collection_phase2_completion.sql",
-        });
       }
       return res.status(500).json({ message: err.message });
     } finally {
       client.release();
     }
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+};
+
+exports.getCollectionReceipt = async (req, res) => {
+  try {
+    const found = await transactionModel.findReceiptByPost(req.params.id, req.user.id);
+    if (!found) {
+      return res.status(404).json({ message: "Chưa có biên lai cho đơn này." });
+    }
+    const { transaction, lines, photos } = found;
+    return res.json({
+      success: true,
+      data: {
+        id: transaction.id,
+        postId: transaction.post_id,
+        completedAt: transaction.completed_at,
+        paymentMethod: transaction.payment_method,
+        totalAmount: Number(transaction.total_amount),
+        address: transaction.address,
+        collectorName: transaction.collector_name,
+        collectorPhone: transaction.collector_phone,
+        residentName: transaction.resident_name,
+        residentPhone: transaction.resident_phone,
+        lines: lines.map((line) => ({
+          id: line.id,
+          materialName: line.material_name,
+          unit: line.unit,
+          weight: Number(line.weight),
+          weightKg: Number(line.weight_kg),
+          unitPriceVnd: Number(line.unit_price_vnd),
+          lineAmount: Number(line.line_amount),
+        })),
+        photos: photos.map((photo) => ({
+          id: photo.id,
+          kind: photo.kind,
+          imageUrl: photo.image_url,
+        })),
+      },
+    });
   } catch (err) {
     return res.status(500).json({ message: err.message });
   }

@@ -23,6 +23,7 @@ import {
 } from "@/services/collector.service";
 import { COLLECTION } from "@/styles/collection.theme";
 import { showAppDialog } from "@/components/ui/AppDialog";
+import { openCollectorRegister } from "@/utils/collector-register-gate";
 
 type HubItem = {
   key: string;
@@ -37,7 +38,7 @@ type HubItem = {
 export default function CollectionHubScreen() {
   const router = useRouter();
   const tabBarHeight = useBottomTabBarHeight();
-  const { profile, refreshProfile } = useProfileContext();
+  const { profile, refreshProfile, remoteLoaded } = useProfileContext();
   const [summary, setSummary] = useState<{
     totalAssigned: number;
     totalCompleted: number;
@@ -94,7 +95,7 @@ export default function CollectionHubScreen() {
   const residentItems: HubItem[] = [
     {
       key: "my-posts",
-      title: "Bài đăng của tôi",
+      title: "Đơn thu gom của tôi",
       subtitle: "Theo dõi & xác nhận",
       icon: "newspaper-outline",
       iconColor: "#087653",
@@ -249,7 +250,7 @@ export default function CollectionHubScreen() {
                 registerCopy.pending && styles.ctaPending,
                 pressed && { opacity: 0.9 },
               ]}
-              onPress={() => router.push("/collector-register")}
+              onPress={() => openCollectorRegister(router, profile, remoteLoaded)}
             >
               <View
                 style={[

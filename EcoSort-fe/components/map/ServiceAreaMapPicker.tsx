@@ -319,7 +319,22 @@ export default function ServiceAreaMapPicker({ onPicked }: Props) {
   };
 
   const confirm = async () => {
-    const { latitude, longitude } = centerRef.current;
+    let { latitude, longitude } = centerRef.current;
+    try {
+      const camera = await mapRef.current?.getCamera();
+      if (
+        camera?.center &&
+        Number.isFinite(camera.center.latitude) &&
+        Number.isFinite(camera.center.longitude)
+      ) {
+        latitude = camera.center.latitude;
+        longitude = camera.center.longitude;
+      }
+    } catch {
+      // Giữ tâm của lần kéo bản đồ gần nhất.
+    }
+    centerRef.current = { latitude, longitude };
+    setCenter(centerRef.current);
     setConfirming(true);
     const here = findProvinceAt(latitude, longitude);
     const provinceName = here?.name || province?.name || "";
@@ -410,6 +425,12 @@ export default function ServiceAreaMapPicker({ onPicked }: Props) {
                 showsUserLocation
                 showsMyLocationButton={false}
                 toolbarEnabled={false}
+                onRegionChange={(region) => {
+                  centerRef.current = {
+                    latitude: region.latitude,
+                    longitude: region.longitude,
+                  };
+                }}
                 onRegionChangeComplete={(region) => {
                   const next = {
                     latitude: region.latitude,

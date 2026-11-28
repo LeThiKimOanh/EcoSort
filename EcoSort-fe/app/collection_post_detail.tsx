@@ -36,6 +36,7 @@ import UserAvatar from "@/components/UserAvatar";
 import CollectionPostLocationMap from "@/components/post/CollectionPostLocationMap";
 import { useProfileContext } from "@/contexts/profile-context";
 import { showAppDialog } from "@/components/ui/AppDialog";
+import { openCollectorRegister } from "@/utils/collector-register-gate";
 import { resolveAvatarDisplayUrl } from "@/utils/avatar-display-url";
 
 import COLORS from "../constants/colors";
@@ -129,11 +130,16 @@ const getLocalizedPostTitle = (
 
 export default function CollectionPostDetailScreen() {
   const router = useRouter();
-  const { profile } = useProfileContext();
+  const { profile, remoteLoaded } = useProfileContext();
   const { width } = useWindowDimensions();
 
-  const { id } = useLocalSearchParams<{ id?: string | string[] }>();
+  const { id, fromHistory } = useLocalSearchParams<{
+    id?: string | string[];
+    fromHistory?: string | string[];
+  }>();
   const postId = Array.isArray(id) ? id[0] : id;
+  const openedFromHistory =
+    (Array.isArray(fromHistory) ? fromHistory[0] : fromHistory) === "1";
   const [postState, setPostState] = useState<{
     requestedId: string;
     post: any | null;
@@ -536,7 +542,7 @@ export default function CollectionPostDetailScreen() {
         [
           {
             text: "OK",
-            onPress: () => router.push("/collector-register"),
+            onPress: () => openCollectorRegister(router, profile, remoteLoaded),
           },
         ],
       );
@@ -562,7 +568,7 @@ export default function CollectionPostDetailScreen() {
           { text: "Để sau", style: "cancel" },
           {
             text: "Xem đăng ký",
-            onPress: () => router.push("/collector-register"),
+            onPress: () => openCollectorRegister(router, profile, remoteLoaded),
           },
         ],
       );
@@ -736,6 +742,7 @@ export default function CollectionPostDetailScreen() {
   const isOwner =
     String(post?.user_id || "") === String(profile.userId || "");
   const hidePickupActions =
+    openedFromHistory ||
     postDeleted ||
     detailStatus === "CANCELLED" ||
     viewerOffer === "rejected" ||

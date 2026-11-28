@@ -57,6 +57,8 @@ export default function RootLayout() {
             <Stack.Screen name="collection_transaction" options={{ headerShown: false }} />
             <Stack.Screen name="collection_order_status" options={{ headerShown: false }} />
             <Stack.Screen name="collection_receipt" options={{ headerShown: false }} />
+            <Stack.Screen name="chat_history" options={{ headerShown: false }} />
+            <Stack.Screen name="support_hotline" options={{ headerShown: false }} />
             <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
           </Stack>
           <StatusBar style="auto" />
