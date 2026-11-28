@@ -14,16 +14,23 @@ import {
   Image,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback } from "react";
 
 import CollectionHeader from "@/components/collection/CollectionHeader";
-import { getMyCollectionPosts } from "../services/collection_post.service";
+import {
+  getMyCollectionPosts,
+  hideOwnerTransaction,
+} from "../services/collection_post.service";
 import { COLLECTION, COLLECTION_STATUS } from "@/styles/collection.theme";
+import { showAppDialog } from "@/components/ui/AppDialog";
 import {
   collectionFlowStatusLabel,
   normalizeCollectionFlowStatus,
@@ -150,23 +157,23 @@ function EmptyState() {
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
 export default function MyCollectionHistoryScreen() {
+  const router = useRouter();
   const [posts, setPosts] = useState<any[]>([]);
 
-  useEffect(() => {
-    let active = true;
-    const fetchPosts = async () => {
-      try {
-        const res = await getMyCollectionPosts();
-        if (active) setPosts(res.data || []);
-      } catch (err) {
-        console.error("LOAD MY POSTS ERROR:", err);
-      }
-    };
-    void fetchPosts();
-    return () => {
-      active = false;
-    };
+  const loadPosts = useCallback(async () => {
+    try {
+      const res = await getMyCollectionPosts();
+      setPosts(res.data || []);
+    } catch (err) {
+      console.error("LOAD MY POSTS ERROR:", err);
+    }
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadPosts();
+    }, [loadPosts]),
+  );
 
   const renderImages = (images: string[]) => {
     if (!images || images.length === 0) return null;
@@ -192,6 +199,33 @@ export default function MyCollectionHistoryScreen() {
     );
   };
 
+  const purgePost = (item: any) => {
+    showAppDialog(
+      "Xóa hẳn bài này?",
+      "Bài sẽ mất khỏi lịch sử và bạn không xem lại được nữa.",
+      [
+        { text: "Không", style: "cancel" },
+        {
+          text: "Xóa",
+          style: "destructive",
+          onPress: () => {
+            void (async () => {
+              try {
+                await hideOwnerTransaction(String(item.id));
+                setPosts((prev) => prev.filter((row) => row.id !== item.id));
+              } catch (err: any) {
+                showAppDialog(
+                  "Không xóa được",
+                  err?.response?.data?.message || "Thử lại sau.",
+                );
+              }
+            })();
+          },
+        },
+      ],
+    );
+  };
+
   const renderCard = ({ item, index }: { item: any; index: number }) => {
     const images =
       item.images?.length > 0
@@ -199,10 +233,24 @@ export default function MyCollectionHistoryScreen() {
         : item.image_url
           ? [item.image_url]
           : [];
+    const removed = Boolean(item.deleted_at);
+    const cancelled =
+      normalizeCollectionFlowStatus(item.collection_status || item.status) ===
+      "CANCELLED";
+    const canPurge = removed || cancelled;
 
     return (
       <AnimatedCard index={index}>
-        <View style={styles.card}>
+        <TouchableOpacity
+          activeOpacity={0.9}
+          style={styles.card}
+          onPress={() =>
+            router.push({
+              pathname: "/collection_post_detail",
+              params: { id: String(item.id) },
+            })
+          }
+        >
           {/* Images */}
           {renderImages(images)}
 
@@ -210,11 +258,21 @@ export default function MyCollectionHistoryScreen() {
           <View style={styles.content}>
             {/* Badge row */}
             <View style={styles.badgeRow}>
-              <ApprovalBadge status={item.approval_status} />
-              <CollectionBadge
-                collectionStatus={item.collection_status}
-                statusFallback={item.status}
-              />
+              {removed ? (
+                <View style={[styles.badge, { backgroundColor: "#FEE2E2" }]}>
+                  <Text style={[styles.badgeText, { color: "#B91C1C" }]}>
+                    Bài đăng đã bị xóa
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  <ApprovalBadge status={item.approval_status} />
+                  <CollectionBadge
+                    collectionStatus={item.collection_status}
+                    statusFallback={item.status}
+                  />
+                </>
+              )}
             </View>
 
             {/* Title */}
@@ -255,8 +313,17 @@ export default function MyCollectionHistoryScreen() {
                 text={new Date(item.created_at).toLocaleDateString("vi-VN")}
               />
             </View>
+            {canPurge ? (
+              <TouchableOpacity
+                style={styles.purgeBtn}
+                onPress={() => purgePost(item)}
+              >
+                <Ionicons name="trash-outline" size={16} color="#B91C1C" />
+                <Text style={styles.purgeText}>Xóa hẳn</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
-        </View>
+        </TouchableOpacity>
       </AnimatedCard>
     );
   };
@@ -303,6 +370,22 @@ const styles = StyleSheet.create({
   },
 
   // Card
+  purgeBtn: {
+    marginTop: 12,
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: "#FEF2F2",
+  },
+  purgeText: {
+    color: "#B91C1C",
+    fontWeight: "700",
+    fontSize: 13,
+  },
   card: {
     backgroundColor: COLLECTION.surface,
     borderRadius: 22,

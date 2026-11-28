@@ -17,11 +17,15 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { useRouter } from "expo-router";
 
-import { getMyCollectionPosts } from "../../../services/collection_post.service";
+import {
+  getMyCollectionPosts,
+  hideOwnerTransaction,
+} from "../../../services/collection_post.service";
 import {
   collectionFlowStatusLabel,
   normalizeCollectionFlowStatus,
 } from "@/utils/collection-status";
+import { showAppDialog } from "@/components/ui/AppDialog";
 
 // ─── Design tokens ───────────────────────────────────────────────────────────
 const C = {
@@ -208,11 +212,21 @@ export default function PostHistoryScreen() {
           <View style={styles.content}>
             {/* Badge row */}
             <View style={styles.badgeRow}>
-              <ApprovalBadge status={item.approval_status} />
-              <CollectionBadge
-                collectionStatus={item.collection_status}
-                statusFallback={item.status}
-              />
+              {item.deleted_at ? (
+                <View style={[styles.badge, { backgroundColor: "#FEE2E2" }]}>
+                  <Text style={[styles.badgeText, { color: "#B91C1C" }]}>
+                    Bài đăng đã bị xóa
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  <ApprovalBadge status={item.approval_status} />
+                  <CollectionBadge
+                    collectionStatus={item.collection_status}
+                    statusFallback={item.status}
+                  />
+                </>
+              )}
             </View>
 
             {/* Title */}
@@ -253,6 +267,52 @@ export default function PostHistoryScreen() {
                 text={new Date(item.created_at).toLocaleDateString("vi-VN")}
               />
             </View>
+            {item.deleted_at ||
+            normalizeCollectionFlowStatus(
+              item.collection_status || item.status,
+            ) === "CANCELLED" ? (
+              <TouchableOpacity
+                style={styles.purgeBtn}
+                onPress={() => {
+                  showAppDialog(
+                    "Xóa hẳn bài này?",
+                    "Bài sẽ mất khỏi lịch sử và bạn không xem lại được nữa.",
+                    [
+                      { text: "Không", style: "cancel" },
+                      {
+                        text: "Xóa",
+                        style: "destructive",
+                        onPress: () => {
+                          void (async () => {
+                            try {
+                              await hideOwnerTransaction(String(item.id));
+                              void loadPosts();
+                            } catch (err: any) {
+                              showAppDialog(
+                                "Không xóa được",
+                                err?.response?.data?.message || "Thử lại sau.",
+                              );
+                            }
+                          })();
+                        },
+                      },
+                    ],
+                  );
+                }}
+              >
+                <Text style={styles.purgeText}>Xóa hẳn</Text>
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity
+              onPress={() =>
+                router.push({
+                  pathname: "/collection_post_detail",
+                  params: { id: String(item.id) },
+                })
+              }
+            >
+              <Text style={styles.openText}>Xem lại ›</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </AnimatedCard>
@@ -410,6 +470,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 999,
+  },
+  purgeBtn: {
+    alignSelf: "flex-start",
+    marginTop: 10,
+    backgroundColor: "#FEF2F2",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  purgeText: { color: "#B91C1C", fontWeight: "700", fontSize: 13 },
+  openText: {
+    marginTop: 8,
+    color: "#166534",
+    fontWeight: "700",
+    fontSize: 13,
   },
   badgeText: {
     fontSize: 12,

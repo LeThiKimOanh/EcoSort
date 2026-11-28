@@ -8,7 +8,6 @@ import {
   Image,
   TouchableOpacity,
   TextInput,
-  Alert,
   Platform,
   Modal,
   KeyboardAvoidingView,
@@ -28,6 +27,8 @@ import {
   SlidersHorizontal,
   Bookmark,
   Recycle,
+  ChevronRight,
+  Trash2,
   Leaf,
   FileText,
   Coins,
@@ -43,6 +44,8 @@ import {
   likeCollectionPost,
   commentCollectionPost,
   getCollectionPostComments,
+  deleteCollectionPostComment,
+  softDeleteMyCollectionPost,
 } from "../../services/collection_post.service";
 import UserAvatar from "@/components/UserAvatar";
 import { getWasteCategoriesAPI } from "@/services/waste.service";
@@ -53,9 +56,11 @@ import {
   ScrapMaterialPrice,
 } from "../../services/scrap_material.service";
 import { normalizeCollectionFlowStatus } from "@/utils/collection-status";
+import { showAppDialog } from "@/components/ui/AppDialog";
 
 type CollectionPost = {
   id: string;
+  user_id?: string;
   full_name?: string;
   avatar_url?: string | null;
   avatar?: string | null;
@@ -181,8 +186,23 @@ const matchesCategory = (wasteType: unknown, selectedCategory: string) => {
   return aliases.some((alias) => type.includes(normalizeText(alias)));
 };
 
-const getStatusLabel = (status: string) => {
-  if (status === "WAITING_COLLECTOR") return "Chưa có người nhận";
+const getStatusLabel = (
+  status: string,
+  options?: {
+    hasPendingOffer?: boolean;
+    isMyPendingOffer?: boolean;
+    isCollector?: boolean;
+  },
+) => {
+  if (status === "WAITING_COLLECTOR") {
+    if (options?.isCollector && options.isMyPendingOffer) {
+      return "Bạn đang gửi yêu cầu nhận đơn này";
+    }
+    if (options?.isCollector && options.hasPendingOffer) {
+      return "Có người đang nhận đơn này";
+    }
+    return "Chưa có người nhận";
+  }
   if (status === "COLLECTING") return "Đã có người nhận · Đang thu gom";
   if (status === "COMPLETED") return "Đã hoàn tất";
   if (status === "CANCELLED") return "Đã hủy";
@@ -493,7 +513,7 @@ export default function CollectionPostsScreen() {
       setComments(Array.isArray(payload) ? payload : payload?.data || []);
     } catch (err) {
       console.log(err);
-      Alert.alert("Lỗi", "Không thể tải bình luận.");
+      showAppDialog("Lỗi", "Không thể tải bình luận.");
     } finally {
       setCommentsLoading(false);
     }
@@ -534,7 +554,7 @@ export default function CollectionPostsScreen() {
       setCommentText("");
     } catch (err) {
       console.log(err);
-      Alert.alert("Lỗi", "Không gửi được bình luận.");
+      showAppDialog("Lỗi", "Không gửi được bình luận.");
     }
   };
 
@@ -548,7 +568,7 @@ export default function CollectionPostsScreen() {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert(
+        showAppDialog(
           "Quyền truy cập",
           "Vui lòng cho phép truy cập thư viện ảnh.",
         );
@@ -574,28 +594,116 @@ export default function CollectionPostsScreen() {
     : undefined;
 
   const handleLike = async (postId: string) => {
-    if (likedPosts.includes(postId)) return;
-    setLikedPosts((prev) => [...prev, postId]);
+    const wasLiked = likedPosts.includes(postId);
+    setLikedPosts((prev) =>
+      wasLiked ? prev.filter((id) => id !== postId) : [...prev, postId],
+    );
     setPosts((prev) =>
       prev.map((post) =>
         post.id === postId
-          ? { ...post, likes_count: (post.likes_count || 0) + 1 }
+          ? {
+              ...post,
+              likes_count: Math.max(
+                0,
+                (post.likes_count || 0) + (wasLiked ? -1 : 1),
+              ),
+            }
           : post,
       ),
     );
     try {
-      await likeCollectionPost(postId);
+      const res = await likeCollectionPost(postId);
+      const liked = Boolean(res?.liked);
+      setLikedPosts((prev) =>
+        liked
+          ? prev.includes(postId)
+            ? prev
+            : [...prev, postId]
+          : prev.filter((id) => id !== postId),
+      );
     } catch (err) {
-      setLikedPosts((prev) => prev.filter((id) => id !== postId));
+      setLikedPosts((prev) =>
+        wasLiked
+          ? prev.includes(postId)
+            ? prev
+            : [...prev, postId]
+          : prev.filter((id) => id !== postId),
+      );
       setPosts((prev) =>
         prev.map((post) =>
           post.id === postId
-            ? { ...post, likes_count: Math.max(0, (post.likes_count || 1) - 1) }
+            ? {
+                ...post,
+                likes_count: Math.max(
+                  0,
+                  (post.likes_count || 0) + (wasLiked ? 1 : -1),
+                ),
+              }
             : post,
         ),
       );
       console.log(err);
     }
+  };
+
+  const openOwnPostMenu = (item: CollectionPost) => {
+    const flow = normalizeCollectionFlowStatus(
+      item.collection_status || item.status,
+    );
+    const cannotDelete = flow === "COLLECTING" || Boolean(item.has_pending_offer);
+    showAppDialog(item.title || "Bài đăng của bạn", undefined, [
+      {
+        text: "Chỉnh sửa bài đăng",
+        onPress: () =>
+          router.push({
+            pathname: "/create_post",
+            params: { postId: String(item.id) },
+          }),
+      },
+      {
+        text: "Xóa bài đăng",
+        style: "destructive",
+        onPress: () => {
+          if (cannotDelete) {
+            showAppDialog(
+              "Chưa xóa được",
+              "Bài này đã có người xin nhận hoặc đang được thu gom, nên chưa xóa được.",
+              [{ text: "Đã hiểu" }],
+            );
+            return;
+          }
+          showAppDialog(
+            "Xóa bài đăng?",
+            "Bài sẽ rời bảng tin và được lưu trong lịch sử với nhãn Bài đăng đã bị xóa.",
+            [
+              { text: "Không", style: "cancel" },
+              {
+                text: "Xóa",
+                style: "destructive",
+                onPress: () => {
+                  void (async () => {
+                    try {
+                      await softDeleteMyCollectionPost(item.id);
+                      setPosts((prev) => prev.filter((post) => post.id !== item.id));
+                      showAppDialog(
+                        "Đã xóa khỏi bảng tin",
+                        "Bạn có thể xem lại trong Lịch sử bài đăng.",
+                      );
+                    } catch (err: any) {
+                      showAppDialog(
+                        "Không xóa được",
+                        err?.response?.data?.message || "Thử lại sau.",
+                      );
+                    }
+                  })();
+                },
+              },
+            ],
+          );
+        },
+      },
+      { text: "Đóng", style: "cancel" },
+    ]);
   };
 
   const normalizePriceText = (value: unknown) =>
@@ -651,7 +759,7 @@ export default function CollectionPostsScreen() {
     if (!mins.length && !maxs.length) return null;
 
     const format = (value: number) =>
-      `${(value * 1000).toLocaleString("vi-VN")} đ`;
+      `${Math.round(value).toLocaleString("vi-VN")} đ`;
 
     const min = mins.length ? Math.min(...mins) : null;
     const max = maxs.length ? Math.max(...maxs) : null;
@@ -691,6 +799,7 @@ export default function CollectionPostsScreen() {
       ? resolveAvatarDisplayUrl(rawAvatarUrl)
       : undefined;
 
+    const hasPendingOffer = Boolean(item.has_pending_offer);
     const socialRow = (
       <View style={styles.socialRow}>
         <TouchableOpacity
@@ -714,7 +823,17 @@ export default function CollectionPostsScreen() {
           <Text style={styles.socialCount}>{item.comments_count ?? 0}</Text>
         </TouchableOpacity>
         <View style={styles.socialSpacer} />
-        {isApprovedCollector && status === "WAITING_COLLECTOR" && (
+        <TouchableOpacity
+          style={styles.detailLink}
+          onPress={() => openPostDetail(item)}
+          accessibilityLabel="Xem chi tiết bài đăng"
+        >
+          <Text style={styles.detailLinkText}>Xem chi tiết</Text>
+          <ChevronRight size={14} color="#087653" />
+        </TouchableOpacity>
+        {isApprovedCollector &&
+          status === "WAITING_COLLECTOR" &&
+          !hasPendingOffer && (
           <TouchableOpacity
             style={styles.smallAcceptButton}
             onPress={() => openPostDetail(item)}
@@ -743,13 +862,17 @@ export default function CollectionPostsScreen() {
             {item.address ? ` · ${item.address}` : ""}
           </Text>
         </View>
-        <TouchableOpacity
-          accessibilityLabel="Xem chi tiết bài đăng"
-          style={styles.moreButton}
-          onPress={() => openPostDetail(item)}
-        >
-          <Text style={styles.moreText}>•••</Text>
-        </TouchableOpacity>
+        {String(item.user_id || "") === String(profile.userId || "") ? (
+          <TouchableOpacity
+            accessibilityLabel="Tùy chọn bài đăng"
+            style={styles.moreButton}
+            onPress={() => openOwnPostMenu(item)}
+          >
+            <Text style={styles.moreText}>•••</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.moreButton} />
+        )}
       </View>
     );
 
@@ -777,7 +900,11 @@ export default function CollectionPostsScreen() {
               <AlertTriangle size={13} color={statusColors.text} />
             )}
             <Text style={[styles.statusText, { color: statusColors.text }]}>
-              {getStatusLabel(status)}
+              {getStatusLabel(status, {
+                hasPendingOffer,
+                isMyPendingOffer: item.viewer_offer_status === "pending",
+                isCollector: isApprovedCollector,
+              })}
             </Text>
           </View>
 
@@ -1007,7 +1134,7 @@ export default function CollectionPostsScreen() {
         <TouchableOpacity
           style={styles.bookmarkButton}
           onPress={() =>
-            Alert.alert(
+            showAppDialog(
               "Bài đã lưu",
               "Tính năng bài đã lưu chưa được kết nối với API.",
             )
@@ -1254,6 +1381,58 @@ export default function CollectionPostsScreen() {
                             {commentItem.content}
                           </Text>
                         </View>
+                        {String(commentItem.user_id || "") ===
+                        String(profile.userId || "") ? (
+                          <TouchableOpacity
+                            accessibilityLabel="Xóa bình luận"
+                            onPress={() => {
+                              showAppDialog("Xóa bình luận?", undefined, [
+                                { text: "Không", style: "cancel" },
+                                {
+                                  text: "Xóa",
+                                  style: "destructive",
+                                  onPress: () => {
+                                    void (async () => {
+                                      try {
+                                        await deleteCollectionPostComment(
+                                          commentModalPostId as string,
+                                          String(commentItem.id),
+                                        );
+                                        setComments((prev) =>
+                                          prev.filter(
+                                            (row) => row.id !== commentItem.id,
+                                          ),
+                                        );
+                                        setPosts((prev) =>
+                                          prev.map((post) =>
+                                            post.id === commentModalPostId
+                                              ? {
+                                                  ...post,
+                                                  comments_count: Math.max(
+                                                    0,
+                                                    (post.comments_count ?? 1) -
+                                                      1,
+                                                  ),
+                                                }
+                                              : post,
+                                          ),
+                                        );
+                                      } catch (err: any) {
+                                        showAppDialog(
+                                          "Không xóa được",
+                                          err?.response?.data?.message ||
+                                            "Thử lại sau.",
+                                        );
+                                      }
+                                    })();
+                                  },
+                                },
+                              ]);
+                            }}
+                          >
+                            <Trash2 size={16} color="#B91C1C" />
+                          </TouchableOpacity>
+                        ) : null}
                       </View>
                     );
                   })
@@ -1902,6 +2081,16 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 10,
     gap: 18,
+  },
+  detailLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 1,
+  },
+  detailLinkText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#087653",
   },
   socialAction: {
     flexDirection: "row",

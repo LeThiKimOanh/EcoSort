@@ -13,6 +13,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import MapView, { type Region } from "react-native-maps";
 
+import MapTypeToggle, { type MapKind } from "@/components/map/MapTypeToggle";
 import COLORS from "../../constants/colors";
 
 type Props = {
@@ -38,6 +39,7 @@ export default function LocationMapPicker({
 }: Props) {
   const [visible, setVisible] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [mapKind, setMapKind] = useState<MapKind>("hybrid");
   const mapRef = useRef<MapView>(null);
 
   const start =
@@ -135,6 +137,7 @@ export default function LocationMapPicker({
             <MapView
               ref={mapRef}
               style={StyleSheet.absoluteFill}
+              mapType={mapKind}
               initialRegion={initialRegion}
               showsUserLocation
               showsMyLocationButton={false}
@@ -156,6 +159,7 @@ export default function LocationMapPicker({
                 Kéo bản đồ để đặt ghim đúng nhà bạn
               </Text>
             </View>
+            <MapTypeToggle value={mapKind} onChange={setMapKind} bottom={16} />
           </View>
 
           <View style={styles.footer}>

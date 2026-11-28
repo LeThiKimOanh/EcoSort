@@ -287,6 +287,102 @@ exports.getComments = async (req, res) => {
     });
   }
 };
+
+exports.deleteComment = async (req, res) => {
+  try {
+    const removed = await collectionPostModel.deleteComment(
+      req.params.id,
+      req.params.commentId,
+      req.user.id,
+    );
+    if (!removed) {
+      return res.status(404).json({ message: "Không thể xóa bình luận này" });
+    }
+    res.json({ success: true });
+  } catch (err) {
+    console.error("DELETE COMMENT ERROR:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+exports.updateMyPost = async (req, res) => {
+  try {
+    const body = req.body || {};
+    const title = String(body.title || "").trim();
+    if (!title) {
+      return res.status(400).json({ message: "Hãy nhập tiêu đề bài đăng" });
+    }
+    const result = await collectionPostModel.updateMyPost(req.params.id, req.user.id, {
+      title,
+      caption: body.caption ?? null,
+      description: body.description ?? null,
+      wasteType: body.wasteType,
+      quantityValue: body.quantityValue,
+      quantityUnit: body.quantityUnit || "kg",
+      images: body.images,
+      address: body.address,
+      latitude: body.latitude,
+      longitude: body.longitude,
+      startDate: body.startDate || null,
+      endDate: body.endDate || null,
+      contactPhone: body.contactPhone,
+    });
+    if (!result.ok && result.reason === "locked") {
+      return res.status(400).json({
+        message: "Không sửa được bài đang thu gom, đã hoàn tất hoặc đã hủy",
+      });
+    }
+    if (!result.ok) {
+      return res.status(404).json({ message: "Không tìm thấy bài đăng của bạn" });
+    }
+    res.json({ success: true, message: "Đã lưu bài đăng" });
+  } catch (err) {
+    console.error("UPDATE MY POST ERROR:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+exports.softDeleteMyPost = async (req, res) => {
+  try {
+    const result = await collectionPostModel.softDeleteMyPost(
+      req.params.id,
+      req.user.id,
+    );
+    if (!result.ok && result.reason === "locked") {
+      return res.status(400).json({
+        message:
+          "Bài này đã có người xin nhận hoặc đang được thu gom, nên chưa xóa được.",
+      });
+    }
+    if (!result.ok) {
+      return res.status(404).json({ message: "Không tìm thấy bài đăng của bạn" });
+    }
+    res.json({
+      success: true,
+      message: "Đã xóa khỏi bảng tin. Bài được lưu trong lịch sử.",
+    });
+  } catch (err) {
+    console.error("SOFT DELETE POST ERROR:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+exports.restoreMyPost = async (req, res) => {
+  try {
+    const restored = await collectionPostModel.restoreMyPost(
+      req.params.id,
+      req.user.id,
+    );
+    if (!restored) {
+      return res.status(404).json({ message: "Không thể đăng lại bài này" });
+    }
+    res.json({ success: true, message: "Đã đăng lại bài" });
+  } catch (err) {
+    console.error("RESTORE POST ERROR:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
 /* =========================
    SHARE POST
 ========================= */
@@ -317,7 +413,7 @@ exports.likePost = async (req, res) => {
 
     const result = await collectionPostModel.toggleLikePost(id, userId);
 
-    if (result.liked && !result.alreadyLiked) {
+    if (result.liked) {
       const post = await getPostBrief(id);
       if (post?.user_id && String(post.user_id) !== String(userId)) {
         const actor = await userModel.findUserById(userId);
@@ -337,9 +433,7 @@ exports.likePost = async (req, res) => {
 
     res.json({
       success: true,
-
-      liked: true,
-      alreadyLiked: Boolean(result.alreadyLiked),
+      liked: Boolean(result.liked),
     });
   } catch (err) {
     console.error("LIKE POST ERROR:", err);
@@ -680,11 +774,156 @@ exports.createOffer = async (req, res) => {
     if (err.code === "22P02") {
       return res.status(400).json({ message: "ID bài đăng không hợp lệ" });
     }
+    if (err.code === "OFFER_ALREADY_PENDING" || err.code === "OFFER_ALREADY_ACCEPTED") {
+      return res.status(400).json({ message: err.message });
+    }
     if (err.code === "23505") {
+      const alreadyMine = err.constraint === "uq_collection_post_offer_post_collector";
+      return res.status(400).json({
+        message: alreadyMine
+          ? "Bạn đã từng gửi yêu cầu cho đơn này."
+          : "Đơn này đã có yêu cầu nhận đang chờ xác nhận",
+      });
+    }
+    return res.status(500).json({ message: err.message });
+  } finally {
+    client.release();
+  }
+};
+
+exports.listMyOffers = async (req, res) => {
+  try {
+    const rows = await collectionPostModel.listOffersForCollector(req.user.id);
+    return res.json({ success: true, data: rows });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+};
+
+exports.deleteMyOffer = async (req, res) => {
+  try {
+    const deleted = await collectionPostModel.deleteCollectorOffer(
+      req.params.offerId,
+      req.user.id,
+    );
+    if (!deleted) {
+      return res.status(404).json({
+        message:
+          "Không thể xóa đơn này. Chỉ xóa được đơn người dân đã từ chối hoặc đã hủy.",
+      });
+    }
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+};
+
+exports.cancelMyPendingOffer = async (req, res) => {
+  const collectorId = req.user.id;
+  const offerId = req.params.offerId;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
+      `
+        SELECT o.*, cp.user_id AS post_owner_id
+        FROM collection_post_offers o
+        JOIN collection_posts cp ON cp.id = o.post_id
+        WHERE o.id = $1::uuid
+        FOR UPDATE OF o
+      `,
+      [offerId],
+    );
+    const offer = result.rows[0];
+    if (!offer) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "Không tìm thấy yêu cầu thu gom" });
+    }
+    if (offer.collector_id !== collectorId) {
+      await client.query("ROLLBACK");
+      return res.status(403).json({ message: "Bạn không có quyền hủy yêu cầu này" });
+    }
+    if (offer.status !== "pending") {
+      await client.query("ROLLBACK");
       return res
         .status(400)
-        .json({ message: "Đơn này đã có yêu cầu nhận đang chờ xác nhận" });
+        .json({ message: "Yêu cầu này không còn ở trạng thái chờ xác nhận" });
     }
+    await collectionPostModel.updateOfferStatus(client, offerId, "cancelled");
+    await client.query("COMMIT");
+
+    await notificationModel.createNotification({
+      user_id: offer.post_owner_id,
+      type: "collector_offer_cancelled",
+      title: "Người thu gom đã hủy yêu cầu",
+      body: "Yêu cầu nhận đơn đã được hủy. Bài đăng của bạn mở lại để người thu gom khác có thể gửi yêu cầu.",
+      metadata: {
+        action: "view_collection_post",
+        postId: offer.post_id,
+        offerId,
+      },
+    });
+
+    return res.json({ success: true });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    return res.status(500).json({ message: err.message });
+  } finally {
+    client.release();
+  }
+};
+
+exports.rejectOffer = async (req, res) => {
+  const ownerId = req.user.id;
+  const offerId = req.params.offerId;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
+      `
+        SELECT o.*, cp.user_id AS post_owner_id
+        FROM collection_post_offers o
+        JOIN collection_posts cp ON cp.id = o.post_id
+        WHERE o.id = $1::uuid
+        FOR UPDATE OF o
+      `,
+      [offerId],
+    );
+    const offer = result.rows[0];
+    if (!offer) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "Không tìm thấy yêu cầu nhận đơn" });
+    }
+    if (offer.post_owner_id !== ownerId) {
+      await client.query("ROLLBACK");
+      return res
+        .status(403)
+        .json({ message: "Bạn không có quyền từ chối yêu cầu này" });
+    }
+    if (offer.status !== "pending") {
+      await client.query("ROLLBACK");
+      return res
+        .status(400)
+        .json({ message: "Yêu cầu này không còn ở trạng thái chờ xác nhận" });
+    }
+    await collectionPostModel.updateOfferStatus(client, offerId, "rejected");
+    await client.query("COMMIT");
+
+    await notificationModel.createNotification({
+      user_id: offer.collector_id,
+      type: "collector_offer_rejected",
+      title: "Người dân đã từ chối yêu cầu thu gom",
+      body: "Yêu cầu nhận đơn của bạn đã bị từ chối. Bạn có thể xem trong mục Đã hủy.",
+      metadata: {
+        action: "view_collection_post",
+        postId: offer.post_id,
+        offerId,
+      },
+    });
+
+    return res.json({ success: true });
+  } catch (err) {
+    await client.query("ROLLBACK");
     return res.status(500).json({ message: err.message });
   } finally {
     client.release();
@@ -761,10 +1000,38 @@ exports.getOfferDetailForOwner = async (req, res) => {
   }
 };
 
+function validateContactPhone(value) {
+  const raw = String(value || "").trim();
+  if (!raw) {
+    return { error: "Hãy nhập số điện thoại để người thu gom liên lạc." };
+  }
+  const compact = raw.replace(/[\s.-]/g, "");
+  let digits = compact;
+  if (digits.startsWith("+84")) digits = `0${digits.slice(3)}`;
+  else if (digits.startsWith("84")) digits = `0${digits.slice(2)}`;
+  if (!/^\d+$/.test(digits)) {
+    return { error: "Số điện thoại không đúng. Chỉ nhập chữ số, bắt đầu bằng 0." };
+  }
+  if (digits.length < 10) {
+    return { error: "Số điện thoại chưa đủ. Hãy nhập đủ 10 số." };
+  }
+  if (!/^0(3|5|7|8|9)\d{8}$/.test(digits)) {
+    return {
+      error:
+        "Số điện thoại không đúng. Hãy nhập số di động 10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.",
+    };
+  }
+  return { phone: digits };
+}
+
 exports.acceptOffer = async (req, res) => {
   const ownerId = req.user.id;
   const offerId = req.params.offerId;
-  const contactPhone = req.body?.contactPhone;
+  const phoneCheck = validateContactPhone(req.body?.contactPhone);
+  if (phoneCheck.error) {
+    return res.status(400).json({ message: phoneCheck.error });
+  }
+  const contactPhone = phoneCheck.phone;
   const paymentMethod = req.body?.paymentMethod || "cash";
   const allowedPaymentMethods = new Set(["cash"]);
   if (!allowedPaymentMethods.has(String(paymentMethod).toLowerCase())) {
@@ -1167,6 +1434,79 @@ exports.collectorCompletePost = async (req, res) => {
   }
 };
 
+exports.collectorCancelTransaction = async (req, res) => {
+  const collectorId = req.user.id;
+  const postId = req.params.id;
+  const reason = String(req.body?.reason || "").trim();
+  if (!reason) {
+    return res
+      .status(400)
+      .json({ message: "Vui lòng nhập lý do hủy giao dịch" });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const postResult = await client.query(
+      `SELECT * FROM collection_posts WHERE id = $1::uuid FOR UPDATE`,
+      [postId],
+    );
+    const post = postResult.rows[0];
+    if (!post) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "Không tìm thấy đơn thu gom" });
+    }
+    if (post.collector_id !== collectorId) {
+      await client.query("ROLLBACK");
+      return res
+        .status(403)
+        .json({ message: "Bạn không có quyền hủy giao dịch này" });
+    }
+    const flow = normalizeCollectionStatus(
+      post.collection_status || post.status,
+    );
+    if (flow !== "COLLECTING") {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        message: "Chỉ hủy được giao dịch đang trong quá trình thu gom",
+      });
+    }
+
+    const updated = await collectionPostModel.updatePostStatus(client, {
+      postId,
+      status: "CANCELLED",
+      collectorId,
+      cancelReason: reason,
+    });
+    await client.query(
+      `
+        UPDATE collection_post_offers
+        SET status = 'cancelled', updated_at = NOW()
+        WHERE post_id = $1::uuid
+          AND collector_id = $2::uuid
+          AND status = 'accepted'
+      `,
+      [postId, collectorId],
+    );
+    await client.query("COMMIT");
+
+    await notificationModel.createNotification({
+      user_id: post.user_id,
+      type: "collector_transaction_cancelled",
+      title: "Người thu gom đã hủy giao dịch",
+      body: `Lý do: ${reason}`,
+      metadata: { action: "view_collection_post", postId },
+    });
+
+    return res.json({ success: true, data: updated });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    return res.status(500).json({ message: err.message });
+  } finally {
+    client.release();
+  }
+};
+
 exports.ownerConfirmCompleted = async (req, res) => {
   const ownerId = req.user.id;
   const postId = req.params.id;
@@ -1214,6 +1554,87 @@ exports.ownerConfirmCompleted = async (req, res) => {
   }
 };
 
+exports.shareCollectorLocation = async (req, res) => {
+  try {
+    const collectorId = req.user.id;
+    const postId = req.params.id;
+    const latitude = Number(req.body?.latitude);
+    const longitude = Number(req.body?.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      return res.status(400).json({ message: "Tọa độ không hợp lệ." });
+    }
+    const collector = await getCurrentUser(collectorId);
+    if ((collector.collector_status || "none") !== APPROVED_COLLECTOR) {
+      return res.status(403).json({ message: "Tài khoản chưa được duyệt thu gom" });
+    }
+    const updated = await collectionPostModel.updateCollectorLocation(postId, collectorId, {
+      latitude,
+      longitude,
+    });
+    if (!updated) {
+      return res.status(400).json({
+        message: "Chỉ chia sẻ vị trí khi bạn là người đang thu đơn này.",
+      });
+    }
+    if (updated.justArrived && updated.user_id) {
+      const place = String(updated.address || "chỗ hẹn").trim() || "chỗ hẹn";
+      try {
+        await notificationModel.createNotification({
+          user_id: updated.user_id,
+          type: "collector_arrived",
+          title: "Người thu gom đã đến",
+          body: `Người thu gom đã đến gần ${place}.`,
+          metadata: {
+            action: "view_collector_arrival",
+            postId,
+            collectorName: collector.full_name || "Người thu gom",
+            collectorPhone: collector.phone || "",
+            address: place,
+          },
+        });
+      } catch (notifyErr) {
+        console.error("ARRIVAL NOTIFY ERROR:", notifyErr);
+      }
+    }
+    return res.json({ success: true, data: updated });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+};
+
+exports.updateOwnerContact = async (req, res) => {
+  try {
+    const ownerId = req.user.id;
+    const postId = req.params.id;
+    const address = String(req.body?.address || "").trim();
+    const contactPhone = String(
+      req.body?.contactPhone || req.body?.contact_phone || "",
+    ).trim();
+    if (!address || !contactPhone) {
+      return res
+        .status(400)
+        .json({ message: "Hãy nhập địa chỉ và số điện thoại." });
+    }
+    const post = await collectionPostModel.findPostById(postId);
+    if (!post || post.user_id !== ownerId) {
+      return res.status(404).json({ message: "Không tìm thấy đơn thu gom" });
+    }
+    const flow = normalizeCollectionStatus(post.collection_status || post.status);
+    if (flow !== "COLLECTING") {
+      return res.status(400).json({
+        message: "Chỉ cập nhật địa chỉ và số điện thoại khi đơn đang được thu gom.",
+      });
+    }
+    const updated = await collectionPostModel.updateOwnerContact(postId, ownerId, {
+      address,
+      contactPhone,
+    });
+    return res.json({ success: true, data: updated });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+};
+
 exports.getOwnerTransactions = async (req, res) => {
   try {
     const ownerId = req.user.id;
@@ -1242,9 +1663,20 @@ exports.hideOwnerTransaction = async (req, res) => {
     const flow = normalizeCollectionStatus(
       post.collection_status || post.status,
     );
+    if (flow === "CANCELLED" || post.deleted_at) {
+      const removed = await collectionPostModel.deleteOwnerCancelledPost(postId, ownerId);
+      if (!removed) {
+        return res.status(404).json({ message: "Không thể xóa bài đã hủy" });
+      }
+      return res.json({
+        success: true,
+        message: "Đã xóa bài khỏi hệ thống",
+      });
+    }
+
     if (flow !== "COMPLETED") {
       return res.status(400).json({
-        message: "Chỉ có thể xóa đơn đã hoàn tất khỏi lịch sử",
+        message: "Chỉ xóa được đơn đã hoàn tất hoặc đã hủy khỏi danh sách",
       });
     }
 

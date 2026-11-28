@@ -32,7 +32,7 @@ export default function MapTypeToggle({ value, onChange, bottom = 16 }: Props) {
         color={satellite ? "#fff" : "#059669"}
       />
       <Text style={[styles.text, satellite && styles.textActive]}>
-        {satellite ? "Bản đồ" : "Vệ tinh"}
+        {satellite ? "Bản đồ 2D" : "Vệ tinh"}
       </Text>
     </Pressable>
   );

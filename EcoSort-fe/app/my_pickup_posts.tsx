@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   FlatList,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,15 +11,23 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect } from "expo-router/react-navigation";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import CollectionHeader from "@/components/collection/CollectionHeader";
 import FadeIn from "@/components/collection/FadeIn";
 import RowActionMenu from "@/components/ui/RowActionMenu";
+import { showAppDialog } from "@/components/ui/AppDialog";
+import { useProfileContext } from "@/contexts/profile-context";
+import { useCollectorShareStatus, useSharingPostIds } from "@/hooks/useShareCollectorLocations";
+import { startCollectorShare } from "@/services/collector_location_share";
 import { COLLECTION, COLLECTION_STATUS } from "@/styles/collection.theme";
 import {
+  deleteMyCollectionOffer,
+  getMyCollectionOffers,
   getOwnerTransactions,
+  getPostOffersForOwner,
   hideOwnerTransaction,
   ownerConfirmCompleted,
 } from "@/services/collection_post.service";
@@ -29,14 +37,26 @@ import {
   normalizeCollectionFlowStatus,
 } from "@/utils/collection-status";
 
-type FilterKey = "ALL" | CollectionFlowStatus;
+type FilterKey =
+  | "ALL"
+  | CollectionFlowStatus
+  | "PENDING"
+  | "REJECTED";
 
 const FILTER_TABS: { key: FilterKey; label: string }[] = [
   { key: "ALL",              label: "Tất cả" },
-  { key: "WAITING_COLLECTOR", label: "Chờ nhận" },
+  { key: "WAITING_COLLECTOR", label: "Đơn chờ nhận thu gom" },
   { key: "COLLECTING",       label: "Đang gom" },
   { key: "COMPLETED",        label: "Hoàn tất" },
   { key: "CANCELLED",        label: "Đã hủy" },
+];
+
+const COLLECTOR_FILTER_TABS: { key: FilterKey; label: string }[] = [
+  { key: "ALL", label: "Tất cả" },
+  { key: "PENDING", label: "Đang chờ xác nhận" },
+  { key: "COLLECTING", label: "Đang gom" },
+  { key: "COMPLETED", label: "Hoàn tất" },
+  { key: "REJECTED", label: "Đã hủy" },
 ];
 
 type OwnerTransaction = {
@@ -53,6 +73,11 @@ type OwnerTransaction = {
   collector_completed_at?: string | null;
   resident_confirmed_at?: string | null;
   updated_at?: string;
+  post_id?: string;
+  offer_status?: string;
+  owner_full_name?: string;
+  owner_phone?: string;
+  has_pending_offer?: boolean;
 };
 
 // ── Animated list item wrapper ──────────────────────────────────────────────
@@ -81,18 +106,70 @@ function AnimatedListItem({ index, children }: { index: number; children: React.
 }
 
 export default function MyPickupPostsScreen() {
-  const params = useLocalSearchParams<{ postId?: string | string[] }>();
+  const router = useRouter();
+  const { profile } = useProfileContext();
+  const isCollector =
+    profile?.role === "collector" && profile?.collectorStatus === "approved";
+  const params = useLocalSearchParams<{
+    postId?: string | string[];
+    tab?: string | string[];
+    offerId?: string | string[];
+  }>();
   const focusPostId = Array.isArray(params.postId)
     ? params.postId[0]
     : params.postId;
+  const requestedTab = Array.isArray(params.tab) ? params.tab[0] : params.tab;
 
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<OwnerTransaction[]>([]);
   const [confirmingId, setConfirmingId] = useState<string>("");
   const [filterKey, setFilterKey] = useState<FilterKey>("ALL");
+  const shareStatus = useCollectorShareStatus();
+  const sharingPostIds = useSharingPostIds();
+
+  useEffect(() => {
+    if (!requestedTab) return;
+    const key = requestedTab.toUpperCase();
+    const next: FilterKey | null = isCollector
+      ? key === "WAITING_COLLECTOR" || key === "PENDING"
+        ? "PENDING"
+        : key === "CANCELLED" || key === "REJECTED"
+          ? "REJECTED"
+          : key === "COLLECTING" || key === "COMPLETED" || key === "ALL"
+            ? (key as FilterKey)
+            : null
+      : key === "PENDING" || key === "WAITING_COLLECTOR"
+        ? "WAITING_COLLECTOR"
+        : key === "REJECTED" || key === "CANCELLED"
+          ? "CANCELLED"
+          : key === "COLLECTING" || key === "COMPLETED" || key === "ALL"
+            ? (key as FilterKey)
+            : null;
+    if (next) setFilterKey(next);
+  }, [requestedTab, isCollector]);
 
   const load = async () => {
     try {
+      if (isCollector) {
+        const res = await getMyCollectionOffers();
+        const rows = Array.isArray(res.data) ? res.data : [];
+        setItems(
+          rows.map((row: any) => ({
+            id: String(row.id),
+            post_id: row.post_id,
+            title: row.title,
+            offer_status: row.status,
+            collection_status: row.collection_status,
+            waste_type: row.waste_type,
+            quantity_value: row.quantity_value,
+            quantity_unit: row.quantity_unit,
+            address: row.address,
+            owner_full_name: row.owner_full_name,
+            owner_phone: row.owner_phone,
+          })),
+        );
+        return;
+      }
       const res = await getOwnerTransactions();
       setItems(Array.isArray(res.data) ? res.data : []);
     } finally {
@@ -100,9 +177,12 @@ export default function MyPickupPostsScreen() {
     }
   };
 
-  useEffect(() => {
-    load();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      setLoading(true);
+      load();
+    }, [isCollector]),
+  );
 
   const getPostStatus = (item: OwnerTransaction) =>
     normalizeCollectionFlowStatus(item.collection_status || item.status);
@@ -115,9 +195,27 @@ export default function MyPickupPostsScreen() {
   }, [focusPostId, items]);
 
   const displayedItems = useMemo(() => {
+    if (!isCollector) {
+      if (filterKey === "ALL") return sortedItems;
+      return sortedItems.filter((item) => getPostStatus(item) === filterKey);
+    }
     if (filterKey === "ALL") return sortedItems;
-    return sortedItems.filter((item) => getPostStatus(item) === filterKey);
-  }, [sortedItems, filterKey]);
+    return sortedItems.filter((item) => {
+      const offerStatus = item.offer_status;
+      const postStatus = getPostStatus(item);
+      if (filterKey === "PENDING") return offerStatus === "pending";
+      if (filterKey === "REJECTED") {
+        return offerStatus === "rejected" || offerStatus === "cancelled";
+      }
+      if (filterKey === "COLLECTING") {
+        return offerStatus === "accepted" && postStatus === "COLLECTING";
+      }
+      if (filterKey === "COMPLETED") {
+        return offerStatus === "accepted" && postStatus === "COMPLETED";
+      }
+      return false;
+    });
+  }, [sortedItems, filterKey, isCollector]);
 
   // Count items that are COMPLETED but not yet resident_confirmed
   const pendingConfirmCount = useMemo(
@@ -132,18 +230,129 @@ export default function MyPickupPostsScreen() {
   );
 
   const canConfirm = (item: OwnerTransaction) =>
+    !isCollector &&
     getPostStatus(item) === "COMPLETED" &&
     !!item.collector_completed_at &&
     !item.resident_confirmed_at;
+
+  const collectorStatusLabel = (item: OwnerTransaction) => {
+    if (item.offer_status === "pending") {
+      return "Bạn đang gửi yêu cầu nhận đơn này";
+    }
+    if (item.offer_status === "rejected" || item.offer_status === "cancelled") {
+      return "Đã hủy";
+    }
+    if (getPostStatus(item) === "COMPLETED") return "Hoàn tất";
+    if (item.offer_status === "accepted") return "Đang gom";
+    return "Đơn thu gom";
+  };
+
+  const isRejectedOffer = (item: OwnerTransaction) =>
+    item.offer_status === "rejected" || item.offer_status === "cancelled";
+
+  const openReviewOffer = async (item: OwnerTransaction) => {
+    try {
+      const res = await getPostOffersForOwner(item.id);
+      const rows = Array.isArray(res.data) ? res.data : [];
+      const pending = rows.find((row: { status?: string }) => row.status === "pending");
+      if (!pending?.id) {
+        showAppDialog(
+          "Chưa có người nhận",
+          "Chưa có người thu gom gửi yêu cầu cho đơn này.",
+        );
+        return;
+      }
+      router.push({
+        pathname: "/offer_review",
+        params: { offerId: String(pending.id) },
+      });
+    } catch (err: any) {
+      showAppDialog(
+        "Không mở được",
+        err?.response?.data?.message || "Không tải được thông tin người nhận.",
+      );
+    }
+  };
+
+  const openOrderStatus = (item: OwnerTransaction) => {
+    router.push({
+      pathname: "/collection_order_status",
+      params: {
+        postId: String(item.id),
+        collectorName: item.collector_full_name || "",
+        collectorPhone: item.collector_phone || "",
+      },
+    });
+  };
+
+  const openReceipt = (item: OwnerTransaction) => {
+    router.push({
+      pathname: "/collection_receipt",
+      params: { postId: String(item.id) },
+    });
+  };
+
+  const callCollector = (phone?: string) => {
+    const value = String(phone || "").trim();
+    if (!value) {
+      showAppDialog("Không có số", "Người thu gom chưa có số điện thoại.");
+      return;
+    }
+    Linking.openURL(`tel:${value}`);
+  };
+
+  const openOfferPost = (item: OwnerTransaction) => {
+    if (!item.post_id) return;
+    router.push({
+      pathname: "/collection_post_detail",
+      params: { id: String(item.post_id) },
+    });
+  };
+
+  const openTransaction = (item: OwnerTransaction) => {
+    if (!item.post_id) return;
+    router.push({
+      pathname: "/collection_transaction",
+      params: { postId: String(item.post_id) },
+    });
+  };
+
+  const openChatLater = (historyOnly = false) => {
+    showAppDialog(
+      historyOnly ? "Lịch sử chat" : "Liên hệ",
+      historyOnly
+        ? "Phiên thu gom đã kết thúc. Bạn chỉ xem lại được lịch sử chat, không nhắn thêm. Tính năng này sẽ làm sau."
+        : "Tính năng chat sẽ mở ở màn hình riêng giữa người dân và người thu gom. Phần này sẽ làm sau.",
+    );
+  };
+
+  const beginShare = async (item: OwnerTransaction) => {
+    const id = String(item.post_id || "");
+    if (!id) return;
+    const result = await startCollectorShare(id);
+    if (result === "denied") {
+      showAppDialog(
+        "Chưa chia sẻ được",
+        "Hãy cho phép EcoSort dùng vị trí để người dân thấy bạn đang đi.",
+      );
+      return;
+    }
+    if (result === "foreground") {
+      showAppDialog(
+        "Đang chia sẻ khi app mở",
+        "Để tiếp tục khi tắt màn hình hoặc thoát app, hãy chọn Cho phép mọi lúc cho vị trí của EcoSort.",
+      );
+    }
+  };
 
   const onConfirm = async (postId: string) => {
     try {
       setConfirmingId(postId);
       await ownerConfirmCompleted(postId);
-      Alert.alert("Thành công", "Bạn đã xác nhận hoàn tất giao dịch thu gom.");
+      showAppDialog("Thành công", "Bạn đã xác nhận hoàn tất giao dịch thu gom.");
       await load();
     } catch (err: any) {
-      Alert.alert(
+      showAppDialog(
         "Lỗi",
         err?.response?.data?.message || "Không thể xác nhận hoàn tất",
       );
@@ -156,7 +365,11 @@ export default function MyPickupPostsScreen() {
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <CollectionHeader
         title="Đơn thu gom của tôi"
-        subtitle="Theo dõi & xác nhận giao dịch"
+        subtitle={
+          isCollector
+            ? "Yêu cầu đã gửi tới người dân"
+            : "Theo dõi & xác nhận giao dịch"
+        }
         style={{ marginHorizontal: 0, borderRadius: 0 }}
         right={
           pendingConfirmCount > 0 ? (
@@ -167,6 +380,24 @@ export default function MyPickupPostsScreen() {
         }
       />
 
+      {isCollector && (shareStatus === "on" || shareStatus === "foreground") ? (
+        <View style={styles.shareBanner}>
+          <Ionicons name="navigate" size={16} color={COLLECTION.green} />
+          <Text style={styles.shareText}>
+            {shareStatus === "on"
+              ? "Đang chia sẻ vị trí, kể cả khi thoát app. Chỉ dừng khi bấm Đã giao dịch."
+              : "Đang chia sẻ khi app đang mở. Hãy cho phép vị trí mọi lúc để tiếp tục khi thoát app."}
+          </Text>
+        </View>
+      ) : null}
+      {isCollector && shareStatus === "error" ? (
+        <View style={styles.shareBanner}>
+          <Text style={styles.shareWarn}>
+            Chưa gửi được vị trí. Khởi động lại server rồi bấm Bắt đầu thu gom lại.
+          </Text>
+        </View>
+      ) : null}
+
       <FadeIn delay={60}>
         <ScrollView
           horizontal
@@ -174,7 +405,7 @@ export default function MyPickupPostsScreen() {
           style={styles.filterScroll}
           contentContainerStyle={styles.filterContent}
         >
-          {FILTER_TABS.map((tab) => {
+          {(isCollector ? COLLECTOR_FILTER_TABS : FILTER_TABS).map((tab) => {
             const isActive = filterKey === tab.key;
             return (
               <Pressable
@@ -207,13 +438,33 @@ export default function MyPickupPostsScreen() {
               <View style={styles.emptyIcon}>
                 <Ionicons name="file-tray-outline" size={28} color={COLLECTION.green} />
               </View>
-              <Text style={styles.emptyTitle}>Chưa có giao dịch</Text>
-              <Text style={styles.emptyText}>Bạn chưa có giao dịch thu gom nào.</Text>
+              <Text style={styles.emptyTitle}>
+                {isCollector ? "Chưa có đơn thu gom" : "Chưa có giao dịch"}
+              </Text>
+              <Text style={styles.emptyText}>
+                {isCollector
+                  ? filterKey === "REJECTED"
+                    ? "Chưa có đơn nào bị người dân từ chối."
+                    : filterKey === "PENDING"
+                      ? "Chưa có yêu cầu nào đang chờ người dân xác nhận."
+                      : "Bạn chưa gửi yêu cầu thu gom nào."
+                  : "Bạn chưa có giao dịch thu gom nào."}
+              </Text>
             </View>
           }
           renderItem={({ item, index }) => {
             const status = getPostStatus(item);
-            const st = COLLECTION_STATUS[status];
+            const badgeStatus = !isCollector
+              ? status
+              : item.offer_status === "pending"
+                ? "WAITING_COLLECTOR"
+                : isRejectedOffer(item)
+                  ? "CANCELLED"
+                  : status;
+            const st = COLLECTION_STATUS[badgeStatus] || COLLECTION_STATUS.WAITING_COLLECTOR;
+            const rejectedOffer = isCollector && isRejectedOffer(item);
+            const showOwnerPhone =
+              isCollector && item.offer_status === "accepted";
 
             return (
               <AnimatedListItem index={index}>
@@ -230,40 +481,71 @@ export default function MyPickupPostsScreen() {
                       <View style={[styles.statusBadge, { backgroundColor: st.bg }]}>
                         <View style={[styles.statusDot, { backgroundColor: st.dot }]} />
                         <Text style={[styles.statusText, { color: st.color }]}>
-                          {COLLECTION_FLOW_STATUS_LABELS[status]}
+                          {isCollector
+                            ? collectorStatusLabel(item)
+                            : COLLECTION_FLOW_STATUS_LABELS[status]}
                         </Text>
                       </View>
                     </View>
 
-                    {/* Row action menu (hide) */}
-                    <RowActionMenu
-                      deleteLabel="Ẩn đơn này"
-                      onDelete={async () => {
-                        try {
-                          await hideOwnerTransaction(item.id);
-                          await load();
-                        } catch (err: any) {
-                          Alert.alert(
-                            "Lỗi",
-                            err?.response?.data?.message || "Không thể ẩn đơn",
-                          );
-                        }
-                      }}
-                    />
+                    {isCollector && rejectedOffer ? (
+                      <RowActionMenu
+                        deleteLabel="Xóa đơn đã hủy"
+                        title="Xóa đơn đã hủy?"
+                        message="Đơn này sẽ được xóa khỏi danh sách Đã hủy."
+                        onDelete={async () => {
+                          try {
+                            await deleteMyCollectionOffer(item.id);
+                            await load();
+                          } catch (err: any) {
+                            showAppDialog(
+                              "Lỗi",
+                              err?.response?.data?.message || "Không thể xóa đơn",
+                            );
+                          }
+                        }}
+                      />
+                    ) : !isCollector && status === "CANCELLED" ? (
+                      <RowActionMenu
+                        deleteLabel="Xóa bài đã hủy"
+                        title="Xóa bài đã hủy?"
+                        message="Bài này sẽ được xóa khỏi danh sách Đã hủy."
+                        onDelete={async () => {
+                          try {
+                            await hideOwnerTransaction(item.id);
+                            await load();
+                          } catch (err: any) {
+                            showAppDialog(
+                              "Lỗi",
+                              err?.response?.data?.message || "Không thể xóa bài",
+                            );
+                          }
+                        }}
+                      />
+                    ) : null}
                   </View>
 
                   <View style={styles.divider} />
 
-                  {/* Info rows */}
                   <InfoRow
                     icon="person-outline"
-                    label="Người thu gom"
-                    value={item.collector_full_name || "—"}
+                    label={isCollector ? "Người dân" : "Người thu gom"}
+                    value={
+                      isCollector
+                        ? item.owner_full_name || "—"
+                        : item.collector_full_name || "—"
+                    }
                   />
                   <InfoRow
                     icon="call-outline"
                     label="Số điện thoại"
-                    value={item.collector_phone || "—"}
+                    value={
+                      isCollector
+                        ? showOwnerPhone
+                          ? item.owner_phone || "—"
+                          : "Hiện sau khi được chấp nhận"
+                        : item.collector_phone || "—"
+                    }
                   />
                   <InfoRow
                     icon="leaf-outline"
@@ -275,7 +557,6 @@ export default function MyPickupPostsScreen() {
                     }
                   />
 
-                  {/* Address */}
                   <View style={styles.addressRow}>
                     <Ionicons name="location-outline" size={15} color={COLLECTION.muted} />
                     <View style={styles.addressContent}>
@@ -284,8 +565,182 @@ export default function MyPickupPostsScreen() {
                     </View>
                   </View>
 
-                  {/* Pending notice */}
-                  {item.collector_completed_at ? (
+                  {!isCollector ? (
+                    <View style={styles.residentBox}>
+                      <View style={styles.iconRow}>
+                        <Pressable
+                          style={styles.roundIcon}
+                          onPress={() => callCollector(item.collector_phone)}
+                          accessibilityLabel="Gọi điện"
+                        >
+                          <Ionicons name="call-outline" size={18} color={COLLECTION.green} />
+                        </Pressable>
+                        <Pressable
+                          style={styles.roundIcon}
+                          onPress={() => openChatLater(status === "COMPLETED" || status === "CANCELLED")}
+                          accessibilityLabel="Chat"
+                        >
+                          <Ionicons
+                            name="chatbubble-ellipses-outline"
+                            size={18}
+                            color={COLLECTION.green}
+                          />
+                        </Pressable>
+                      </View>
+                      {status === "WAITING_COLLECTOR" && item.has_pending_offer ? (
+                        <Pressable
+                          style={({ pressed }) => [
+                            styles.reviewBtn,
+                            pressed && styles.reviewBtnPressed,
+                          ]}
+                          onPress={() => openReviewOffer(item)}
+                        >
+                          {({ pressed }) => (
+                            <>
+                              <Ionicons
+                                name="person-add-outline"
+                                size={16}
+                                color={pressed ? "#fff" : COLLECTION.green}
+                              />
+                              <Text
+                                style={[
+                                  styles.reviewBtnText,
+                                  pressed && styles.reviewBtnTextPressed,
+                                ]}
+                              >
+                                Xem thông tin người nhận thu gom
+                              </Text>
+                            </>
+                          )}
+                        </Pressable>
+                      ) : null}
+                      {status === "COLLECTING" ? (
+                        <>
+                          <Text style={styles.residentNote}>
+                            Người thu gom đang đến. Bạn có thể gọi, nhắn tin, hoặc cập nhật địa chỉ và số điện thoại.
+                          </Text>
+                          <Pressable
+                            style={styles.residentBtn}
+                            onPress={() => openOrderStatus(item)}
+                          >
+                            <Text style={styles.residentBtnText}>
+                              Xem tình trạng đơn thu gom
+                            </Text>
+                          </Pressable>
+                        </>
+                      ) : null}
+                      {status === "COMPLETED" ? (
+                        <Pressable
+                          style={styles.residentBtn}
+                          onPress={() => openReceipt(item)}
+                        >
+                          <Text style={styles.residentBtnText}>Xem biên lai giao dịch</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  ) : null}
+
+                  {isCollector && item.offer_status === "pending" ? (
+                    <View style={styles.pendingActions}>
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.viewLink,
+                          pressed && styles.btnPressed,
+                        ]}
+                        onPress={() => openOfferPost(item)}
+                      >
+                        <Ionicons name="eye-outline" size={16} color={COLLECTION.green} />
+                        <Text style={styles.viewLinkText}>Xem bài đăng</Text>
+                      </Pressable>
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.chatIconBtn,
+                          pressed && styles.btnPressed,
+                        ]}
+                        onPress={() => openChatLater(false)}
+                        accessibilityLabel="Liên hệ"
+                      >
+                        <Ionicons
+                          name="chatbubble-ellipses-outline"
+                          size={18}
+                          color={COLLECTION.green}
+                        />
+                      </Pressable>
+                    </View>
+                  ) : isCollector && status === "COLLECTING" ? (
+                    <View style={styles.pendingActions}>
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.viewLink,
+                          pressed && styles.btnPressed,
+                        ]}
+                        onPress={() => openTransaction(item)}
+                      >
+                        <Ionicons name="receipt-outline" size={16} color={COLLECTION.green} />
+                        <Text style={styles.viewLinkText}>Chi tiết giao dịch</Text>
+                      </Pressable>
+                      <View style={styles.trailingActions}>
+                        <Pressable
+                          style={({ pressed }) => [
+                            styles.chatIconBtn,
+                            pressed && styles.btnPressed,
+                          ]}
+                          onPress={() => openChatLater(false)}
+                          accessibilityLabel="Liên hệ"
+                        >
+                          <Ionicons
+                            name="chatbubble-ellipses-outline"
+                            size={18}
+                            color={COLLECTION.green}
+                          />
+                        </Pressable>
+                        {sharingPostIds.includes(String(item.post_id || "")) ? (
+                          <View style={styles.sharingPill}>
+                            <Text style={styles.sharingPillText}>Đang chia sẻ</Text>
+                          </View>
+                        ) : (
+                          <Pressable
+                            style={({ pressed }) => [
+                              styles.startBtn,
+                              pressed && styles.btnPressed,
+                            ]}
+                            onPress={() => beginShare(item)}
+                          >
+                            <Text style={styles.startBtnText}>Bắt đầu thu gom</Text>
+                          </Pressable>
+                        )}
+                      </View>
+                    </View>
+                  ) : isCollector ? (
+                    <View style={styles.pendingActions}>
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.viewLink,
+                          pressed && styles.btnPressed,
+                        ]}
+                        onPress={() => openOfferPost(item)}
+                      >
+                        <Ionicons name="eye-outline" size={16} color={COLLECTION.green} />
+                        <Text style={styles.viewLinkText}>Xem bài đăng</Text>
+                      </Pressable>
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.chatIconBtn,
+                          pressed && styles.btnPressed,
+                        ]}
+                        onPress={() => openChatLater(true)}
+                        accessibilityLabel="Xem lịch sử chat"
+                      >
+                        <Ionicons
+                          name="chatbubble-ellipses-outline"
+                          size={18}
+                          color={COLLECTION.muted}
+                        />
+                      </Pressable>
+                    </View>
+                  ) : null}
+
+                  {!isCollector && item.collector_completed_at ? (
                     <View style={styles.pendingBox}>
                       <Ionicons name="time-outline" size={15} color={COLLECTION.warning} />
                       <Text style={styles.pendingText}>
@@ -363,6 +818,20 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "800",
   },
+  shareBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: 16,
+    marginTop: 2,
+    marginBottom: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: COLLECTION.greenPale,
+  },
+  shareText: { flex: 1, color: COLLECTION.greenDark, fontSize: 13, fontWeight: "700" },
+  shareWarn: { flex: 1, color: "#92400E", fontSize: 13, fontWeight: "700" },
   // Filter tabs
   filterScroll: {
     maxHeight: 46,
@@ -548,6 +1017,92 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
   },
+  pendingActions: {
+    marginTop: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  residentBox: { marginTop: 12, gap: 10 },
+  residentNote: {
+    color: COLLECTION.muted,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  iconRow: { flexDirection: "row", gap: 8 },
+  roundIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: COLLECTION.greenPale,
+  },
+  residentBtn: {
+    minHeight: 42,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: COLLECTION.green,
+    paddingHorizontal: 12,
+  },
+  residentBtnText: { color: "#fff", fontWeight: "800" },
+  reviewBtn: {
+    minHeight: 42,
+    borderRadius: 12,
+    backgroundColor: COLLECTION.greenPale,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+  },
+  reviewBtnPressed: { backgroundColor: COLLECTION.green },
+  reviewBtnText: { color: COLLECTION.green, fontWeight: "800" },
+  reviewBtnTextPressed: { color: "#fff" },
+  viewLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 6,
+    paddingRight: 8,
+  },
+  viewLinkText: {
+    color: COLLECTION.greenDark,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  chatIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: COLLECTION.greenPale,
+  },
+  trailingActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  startBtn: {
+    height: 32,
+    borderRadius: 16,
+    paddingHorizontal: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: COLLECTION.green,
+  },
+  startBtnText: { color: "#fff", fontSize: 12, fontWeight: "800" },
+  sharingPill: {
+    height: 32,
+    borderRadius: 16,
+    paddingHorizontal: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: COLLECTION.greenPale,
+  },
+  sharingPillText: { color: COLLECTION.greenDark, fontSize: 12, fontWeight: "800" },
   confirmText: {
     color: "#FFFFFF",
     fontWeight: "700",

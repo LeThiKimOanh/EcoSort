@@ -86,7 +86,7 @@ export default function PointsMapView({
   selectedId,
   onSelect,
   fitSignal,
-  mapType = "standard",
+  mapType = "hybrid",
 }: PointsMapViewProps) {
   const mapRef = useRef<MapView>(null);
   const pulse = useRef(new Animated.Value(0)).current;

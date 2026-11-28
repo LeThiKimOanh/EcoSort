@@ -3,7 +3,6 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
-  Alert,
   View,
   ActivityIndicator,
   Text,
@@ -15,9 +14,14 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 
 import * as Location from "expo-location";
 
-import { createCollectionPost } from "../services/collection_post.service";
+import {
+  createCollectionPost,
+  getCollectionPostById,
+  updateMyCollectionPost,
+} from "../services/collection_post.service";
 
 import COLORS from "../constants/colors";
+import { showAppDialog } from "@/components/ui/AppDialog";
 
 /* COMPONENTS */
 import CreatePostHeader from "../components/post/CreatePostHeader";
@@ -61,6 +65,9 @@ export default function CreatePostScreen() {
     : null;
 
   const imageUri = params.imageUri as string;
+  const editPostId =
+    typeof params.postId === "string" ? params.postId : "";
+  const [savedTitle, setSavedTitle] = useState("");
 
   /* LOADING */
   const [loading, setLoading] = useState(false);
@@ -92,6 +99,40 @@ export default function CreatePostScreen() {
   const [contactPhone, setContactPhone] = useState("");
 
   const [description, setDescription] = useState(itemData?.action || "");
+
+  useEffect(() => {
+    if (!editPostId) return;
+    let active = true;
+    getCollectionPostById(editPostId)
+      .then((post: any) => {
+        if (!active || !post) return;
+        setSavedTitle(String(post.title || ""));
+        setCaption(post.caption || "");
+        setWasteType(post.waste_type || "other");
+        const qty = post.quantity_value ?? post.quantity;
+        setQuantity(qty != null && qty !== "" ? String(qty) : "");
+        setAddress(post.address || "");
+        setLatitude(post.latitude != null ? Number(post.latitude) : null);
+        setLongitude(post.longitude != null ? Number(post.longitude) : null);
+        setStartDate(post.start_date ? String(post.start_date).slice(0, 10) : "");
+        setEndDate(post.end_date ? String(post.end_date).slice(0, 10) : "");
+        setContactPhone(post.contact_phone || "");
+        setDescription(post.description || "");
+        const imgs =
+          Array.isArray(post.images) && post.images.length
+            ? post.images
+            : post.image_url
+              ? [post.image_url]
+              : [];
+        setImages(imgs);
+      })
+      .catch(() => {
+        if (active) showAppDialog("Lỗi", "Không tải được bài đăng để sửa.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [editPostId]);
 
   useEffect(() => {
     let active = true;
@@ -170,7 +211,7 @@ export default function CreatePostScreen() {
       const { status } = await Location.requestForegroundPermissionsAsync();
 
       if (status !== "granted") {
-        Alert.alert("Lỗi", "Không có quyền truy cập vị trí");
+        showAppDialog("Lỗi", "Không có quyền truy cập vị trí");
 
         return;
       }
@@ -218,13 +259,13 @@ ${place.city || ""}
   const handleSubmit = async () => {
     try {
       if (!address) {
-        Alert.alert("Thiếu thông tin", "Vui lòng nhập địa chỉ");
+        showAppDialog("Thiếu thông tin", "Vui lòng nhập địa chỉ");
 
         return;
       }
 
       if (!contactPhone) {
-        Alert.alert("Thiếu thông tin", "Vui lòng nhập số điện thoại");
+        showAppDialog("Thiếu thông tin", "Vui lòng nhập số điện thoại");
 
         return;
       }
@@ -252,6 +293,7 @@ ${place.city || ""}
         scanId: params.scanId ? Number(params.scanId) : null,
 
         title:
+          savedTitle.trim() ||
           title?.trim() ||
           (itemData?.name
             ? `Cần thu gom ${itemData.name.toUpperCase()}`
@@ -286,11 +328,16 @@ ${place.city || ""}
         ecoPoints: itemData?.matchPercentage || 0,
       };
 
-      console.log("CREATE POST PAYLOAD:", payload);
+      if (editPostId) {
+        await updateMyCollectionPost(editPostId, payload);
+        showAppDialog("Đã lưu", "Thông tin bài đăng đã được cập nhật.", [
+          { text: "OK", onPress: () => router.back() },
+        ]);
+        return;
+      }
 
       await createCollectionPost(payload);
-
-      Alert.alert(
+      showAppDialog(
         "Bài đăng đã được gửi!",
         "Bài viết của bạn đã được tiếp nhận và đang chờ admin xác nhận. Sau khi duyệt, bài sẽ xuất hiện trên bảng tin thu gom của ứng dụng.",
       );
@@ -299,7 +346,7 @@ ${place.city || ""}
     } catch (err: any) {
       console.log("CREATE POST ERROR:", err?.response?.data || err.message);
       const message = err?.response?.data?.message || "Không thể tạo bài đăng";
-      Alert.alert("Lỗi", message);
+      showAppDialog("Lỗi", message);
     } finally {
       setLoading(false);
     }
@@ -315,9 +362,9 @@ ${place.city || ""}
           options={{
             headerShown: true,
 
-            title: "Tạo bài đăng",
+            title: editPostId ? "Chỉnh sửa bài đăng" : "Tạo bài đăng",
 
-            headerTitle: "Tạo bài đăng",
+            headerTitle: editPostId ? "Chỉnh sửa bài đăng" : "Tạo bài đăng",
 
             headerBackTitle: "Quay lại",
 
@@ -344,7 +391,9 @@ ${place.city || ""}
               <Text style={styles.manualHeaderEmoji}>♻</Text>
             </View>
             <View style={styles.manualHeaderCopy}>
-              <Text style={styles.manualHeaderTitle}>Tạo bài đăng thu gom</Text>
+              <Text style={styles.manualHeaderTitle}>
+                {editPostId ? "Chỉnh sửa bài đăng" : "Tạo bài đăng thu gom"}
+              </Text>
               <Text style={styles.manualHeaderSubtitle}>
                 Chia sẻ vật liệu cần thu gom để kết nối với người thu gom gần
                 bạn.
@@ -450,7 +499,11 @@ ${place.city || ""}
 
       {/* BOTTOM BUTTON */}
       <View style={styles.bottomBar}>
-        <SubmitPostButton loading={loading} onSubmit={handleSubmit} />
+        <SubmitPostButton
+          loading={loading}
+          onSubmit={handleSubmit}
+          label={editPostId ? "Lưu bài đăng" : undefined}
+        />
       </View>
     </SafeAreaView>
   );

@@ -44,7 +44,7 @@ export default function CollectorMapScreen() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
   const [wasteFilter, setWasteFilter] = useState<string | null>(null);
-  const [mapKind, setMapKind] = useState<MapKind>("standard");
+  const [mapKind, setMapKind] = useState<MapKind>("hybrid");
 
   const isApprovedCollector =
     profile.role === "collector" && profile.collectorStatus === "approved";

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Pressable,
   SafeAreaView,
@@ -14,6 +13,7 @@ import {
 } from "react-native";
 
 import { Ionicons } from "@expo/vector-icons";
+import { showAppDialog } from "@/components/ui/AppDialog";
 
 import { useLocalSearchParams, useRouter } from "expo-router";
 
@@ -21,6 +21,7 @@ import {
   acceptCollectionOffer,
   cancelMyCollectionPost,
   getOfferDetailForOwner,
+  rejectCollectionOffer,
 } from "@/services/collection_post.service";
 import {
   collectionFlowStatusLabel,
@@ -67,6 +68,23 @@ type OfferDetail = {
   };
 };
 
+function contactPhoneMessage(value: string) {
+  const raw = value.trim();
+  if (!raw) return "Hãy nhập số điện thoại để người thu gom liên lạc.";
+  const compact = raw.replace(/[\s.-]/g, "");
+  let digits = compact;
+  if (digits.startsWith("+84")) digits = `0${digits.slice(3)}`;
+  else if (digits.startsWith("84")) digits = `0${digits.slice(2)}`;
+  if (!/^\d+$/.test(digits)) {
+    return "Số điện thoại không đúng. Chỉ nhập chữ số, bắt đầu bằng 0.";
+  }
+  if (digits.length < 10) return "Số điện thoại chưa đủ. Hãy nhập đủ 10 số.";
+  if (!/^0(3|5|7|8|9)\d{8}$/.test(digits)) {
+    return "Số điện thoại không đúng. Hãy nhập số di động 10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.";
+  }
+  return "";
+}
+
 export default function OfferReviewScreen() {
   const router = useRouter();
 
@@ -101,7 +119,7 @@ export default function OfferReviewScreen() {
 
       setContactPhone(data?.post?.contact_phone || "");
     } catch (err: any) {
-      Alert.alert(
+      showAppDialog(
         "Lỗi",
         err?.response?.data?.message || "Không tải được chi tiết yêu cầu",
       );
@@ -130,22 +148,31 @@ export default function OfferReviewScreen() {
     return `${v} ${u}`;
   }, [detail]);
 
+  const phoneError = useMemo(() => contactPhoneMessage(contactPhone), [contactPhone]);
+
   const handleAccept = async () => {
     try {
-      if (!offerId) return;
+      if (!offerId || phoneError) return;
 
       setSaving(true);
 
       await acceptCollectionOffer(offerId, {
-        contactPhone,
+        contactPhone: contactPhone.trim(),
         paymentMethod,
       });
 
-      Alert.alert("Thành công", "Bạn đã chấp nhận người thu gom.");
-
-      router.back();
+      showAppDialog("Đã nhận thu gom", "Đơn chuyển sang mục Đang gom.", [
+        {
+          text: "OK",
+          onPress: () =>
+            router.replace({
+              pathname: "/my_pickup_posts",
+              params: { tab: "COLLECTING" },
+            }),
+        },
+      ]);
     } catch (err: any) {
-      Alert.alert(
+      showAppDialog(
         "Lỗi",
         err?.response?.data?.message || "Không thể chấp nhận yêu cầu",
       );
@@ -154,10 +181,43 @@ export default function OfferReviewScreen() {
     }
   };
 
+  const handleReject = async () => {
+    if (!offerId) return;
+    showAppDialog(
+      "Từ chối yêu cầu",
+      "Bạn từ chối người thu gom này? Bài đăng vẫn giữ để người khác nhận.",
+      [
+        { text: "Không", style: "cancel" },
+        {
+          text: "Từ chối",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              setSaving(true);
+              await rejectCollectionOffer(offerId);
+              showAppDialog(
+                "Đã từ chối",
+                "Yêu cầu thu gom này đã bị từ chối.",
+              );
+              router.back();
+            } catch (err: any) {
+              showAppDialog(
+                "Lỗi",
+                err?.response?.data?.message || "Không thể từ chối yêu cầu",
+              );
+            } finally {
+              setSaving(false);
+            }
+          },
+        },
+      ],
+    );
+  };
+
   const handleCancelPost = async () => {
     if (!detail?.post?.id) return;
 
-    Alert.alert("Hủy đơn", "Bạn có chắc muốn hủy đơn thu gom này?", [
+    showAppDialog("Hủy đơn", "Bạn có chắc muốn hủy đơn thu gom này?", [
       {
         text: "Không",
         style: "cancel",
@@ -172,11 +232,11 @@ export default function OfferReviewScreen() {
 
             await cancelMyCollectionPost(detail.post.id);
 
-            Alert.alert("Đã hủy", "Đơn đã được hủy.");
+            showAppDialog("Đã hủy", "Đơn đã được hủy.");
 
             router.back();
           } catch (err: any) {
-            Alert.alert(
+            showAppDialog(
               "Lỗi",
               err?.response?.data?.message || "Không thể hủy đơn",
             );
@@ -329,8 +389,12 @@ export default function OfferReviewScreen() {
 
           <Text style={styles.label}>Số điện thoại liên hệ</Text>
 
-          <View style={styles.inputWrap}>
-            <Ionicons name="call-outline" size={17} color="#64748B" />
+          <View style={[styles.inputWrap, phoneError ? styles.inputWrapError : null]}>
+            <Ionicons
+              name="call-outline"
+              size={17}
+              color={phoneError ? "#B91C1C" : "#64748B"}
+            />
             <TextInput
               style={styles.input}
               value={contactPhone}
@@ -338,8 +402,10 @@ export default function OfferReviewScreen() {
               placeholder="Nhập số điện thoại liên hệ"
               keyboardType="phone-pad"
               placeholderTextColor="#94A3B8"
+              maxLength={15}
             />
           </View>
+          {phoneError ? <Text style={styles.phoneError}>{phoneError}</Text> : null}
 
           <View style={styles.paymentBox}>
             <View style={styles.paymentIcon}>
@@ -362,14 +428,27 @@ export default function OfferReviewScreen() {
             onPress={handleCancelPost}
             disabled={saving}
           >
-            <Ionicons name="close-circle-outline" size={18} color="#B91C1C" />
+            <Ionicons name="trash-outline" size={18} color="#B91C1C" />
             <Text style={styles.cancelText}>Hủy đơn</Text>
           </Pressable>
 
           <Pressable
-            style={[styles.btn, styles.acceptBtn, saving && styles.disabled]}
-            onPress={handleAccept}
+            style={[styles.btn, styles.cancelBtn, saving && styles.disabled]}
+            onPress={handleReject}
             disabled={saving}
+          >
+            <Ionicons name="close-circle-outline" size={18} color="#B91C1C" />
+            <Text style={styles.cancelText}>Từ chối</Text>
+          </Pressable>
+
+          <Pressable
+            style={[
+              styles.btn,
+              styles.acceptBtn,
+              (saving || !!phoneError) && styles.disabled,
+            ]}
+            onPress={handleAccept}
+            disabled={saving || !!phoneError}
           >
             {saving ? (
               <ActivityIndicator color="#fff" size="small" />
@@ -672,11 +751,22 @@ const styles = StyleSheet.create({
     borderColor: "#CBD5E1",
     borderRadius: 15,
     paddingHorizontal: 12,
-    marginBottom: 14,
+    marginBottom: 6,
     backgroundColor: "#FFFFFF",
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+  },
+  inputWrapError: {
+    borderColor: "#B91C1C",
+    backgroundColor: "#FEF2F2",
+  },
+  phoneError: {
+    color: "#B91C1C",
+    fontSize: 12,
+    fontWeight: "700",
+    lineHeight: 18,
+    marginBottom: 12,
   },
 
   input: {

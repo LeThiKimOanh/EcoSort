@@ -3,6 +3,7 @@ export type UserRole = "user" | "collector";
 export type CollectorStatus = "none" | "pending" | "approved" | "rejected";
 
 export interface ProfileData {
+  userId?: string;
   fullName: string;
   email: string;
   phone: string;

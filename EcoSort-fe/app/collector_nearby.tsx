@@ -40,6 +40,8 @@ type NearbyPost = {
   images?: string[];
   distance?: number | string;
   full_name?: string;
+  has_pending_offer?: boolean;
+  viewer_offer_status?: string | null;
 };
 
 type LoadState = "idle" | "locating" | "loading" | "ready" | "denied" | "error";
@@ -171,7 +173,17 @@ export default function CollectorNearbyScreen() {
       await createCollectionOffer(post.id);
       Alert.alert(
         "Đã gửi yêu cầu",
-        "Người dân sẽ xem và phản hồi offer của bạn.",
+        "Người dân sẽ xem và phản hồi yêu cầu của bạn.",
+        [
+          {
+            text: "OK",
+            onPress: () =>
+              router.replace({
+                pathname: "/my_pickup_posts",
+                params: { tab: "PENDING" },
+              }),
+          },
+        ],
       );
     } catch (err: unknown) {
       const msg =
@@ -282,6 +294,15 @@ export default function CollectorNearbyScreen() {
                   {item.full_name || "Người dân"}
                 </Text>
               </View>
+              {item.viewer_offer_status === "pending" || item.has_pending_offer ? (
+                <View style={styles.takenChip}>
+                  <Text style={styles.takenChipText}>
+                    {item.viewer_offer_status === "pending"
+                      ? "Bạn đang gửi yêu cầu nhận đơn này"
+                      : "Có người đang nhận đơn này"}
+                  </Text>
+                </View>
+              ) : (
               <TouchableOpacity
                 style={[styles.offerBtn, busy && styles.offerBtnBusy]}
                 onPress={() => handleOffer(item)}
@@ -297,6 +318,7 @@ export default function CollectorNearbyScreen() {
                   </>
                 )}
               </TouchableOpacity>
+              )}
             </View>
           </View>
         </Pressable>
@@ -627,6 +649,20 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 11,
     fontWeight: "800",
+  },
+  takenChip: {
+    flexShrink: 1,
+    maxWidth: "58%",
+    backgroundColor: "#FFF7ED",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  takenChipText: {
+    color: "#B45309",
+    fontSize: 11,
+    fontWeight: "800",
+    textAlign: "right",
   },
   sep: {
     height: 10,
