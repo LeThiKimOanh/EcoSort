@@ -1,6 +1,5 @@
 import { useCallback, useState } from "react";
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,6 +21,7 @@ import {
   REVOKE_LOCK_MESSAGE,
 } from "@/services/collector.service";
 import { COLLECTION } from "@/styles/collection.theme";
+import { showAppDialog } from "@/components/ui/AppDialog";
 
 type HubItem = {
   key: string;
@@ -77,7 +77,7 @@ export default function CollectionHubScreen() {
       try {
         const status = await getMyRevokeStatus();
         if (status.lock?.isLocked) {
-          Alert.alert(
+          showAppDialog(
             "Tạm khóa gửi yêu cầu",
             status.lock.message || REVOKE_LOCK_MESSAGE,
           );
@@ -138,15 +138,6 @@ export default function CollectionHubScreen() {
       iconColor: "#0E7490",
       bgColor: "#ECFEFF",
       onPress: () => router.push("/collector_nearby"),
-    },
-    {
-      key: "assigned",
-      title: "Đơn đang thu",
-      subtitle: "Nhận & hoàn tất",
-      icon: "bicycle-outline",
-      iconColor: "#7C3AED",
-      bgColor: "#F5F3FF",
-      onPress: () => router.push("/user_accept"),
     },
     {
       key: "revoke",
@@ -232,8 +223,23 @@ export default function CollectionHubScreen() {
             <Text style={styles.sectionHint}>Người bán phế liệu</Text>
           </View>
           <View style={styles.grid}>
-            {residentItems.map((item) => (
-              <FeatureTile key={item.key} item={item} />
+            {(isCollector
+              ? residentItems.map((item) =>
+                  item.key === "my-posts"
+                    ? {
+                        ...item,
+                        title: "Đơn thu gom của tôi",
+                        subtitle: "Yêu cầu đã gửi",
+                      }
+                    : item,
+                )
+              : residentItems
+            ).map((item) => (
+              <FeatureTile
+                key={item.key}
+                item={item}
+                wide={item.key === "scrap-prices"}
+              />
             ))}
           </View>
         </FadeIn>
@@ -276,7 +282,7 @@ export default function CollectionHubScreen() {
         ) : (
           <FadeIn delay={160}>
             <View style={styles.sectionHead}>
-              <Text style={styles.sectionTitle}>Người thu gom</Text>
+              <Text style={styles.sectionTitle}>Quản lí đơn thu gom</Text>
               <Text style={styles.sectionHint}>Công cụ nhận đơn</Text>
             </View>
             <View style={styles.grid}>
@@ -300,17 +306,23 @@ function MiniStat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function FeatureTile({ item }: { item: HubItem }) {
+function FeatureTile({ item, wide }: { item: HubItem; wide?: boolean }) {
   return (
     <Pressable
-      style={({ pressed }) => [styles.tile, pressed && { opacity: 0.88 }]}
+      style={({ pressed }) => [
+        styles.tile,
+        wide && styles.tileWide,
+        pressed && { opacity: 0.88 },
+      ]}
       onPress={item.onPress}
     >
-      <View style={[styles.tileIcon, { backgroundColor: item.bgColor }]}>
+      <View style={[styles.tileIcon, { backgroundColor: item.bgColor }, wide && styles.tileIconWide]}>
         <Ionicons name={item.icon} size={22} color={item.iconColor} />
       </View>
-      <Text style={styles.tileTitle}>{item.title}</Text>
-      <Text style={styles.tileSub}>{item.subtitle}</Text>
+      <View style={wide ? styles.tileWideCopy : undefined}>
+        <Text style={[styles.tileTitle, wide && styles.tileTitleWide]}>{item.title}</Text>
+        <Text style={[styles.tileSub, wide && styles.tileSubWide]}>{item.subtitle}</Text>
+      </View>
     </Pressable>
   );
 }
@@ -400,6 +412,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 12,
     marginBottom: 18,
+  },
+  tileWide: {
+    width: "100%",
+    minHeight: 92,
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  tileIconWide: {
+    marginBottom: 0,
+  },
+  tileWideCopy: {
+    alignItems: "center",
+  },
+  tileTitleWide: {
+    textAlign: "center",
+  },
+  tileSubWide: {
+    textAlign: "center",
   },
   tile: {
     width: "47%",

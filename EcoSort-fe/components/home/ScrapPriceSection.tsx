@@ -120,13 +120,11 @@ export default function ScrapPriceSection() {
     };
   }, []);
 
-  // Preserve the current backend convention: price values are expressed in
-  // thousands of VND (e.g. 5 -> 5.000đ).
   const formatPrice = (price: number | string | null) => {
     if (price == null || price === "") return null;
     const numericPrice = Number(price);
-    return Number.isFinite(numericPrice)
-      ? `${numericPrice.toLocaleString("vi-VN")}.000đ`
+    return Number.isFinite(numericPrice) && numericPrice > 0
+      ? `${Math.round(numericPrice).toLocaleString("vi-VN")}đ`
       : null;
   };
 

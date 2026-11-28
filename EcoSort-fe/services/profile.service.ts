@@ -3,7 +3,7 @@ import { ProfileData, UserRole } from "@/types/profile";
 import { resolveAvatarDisplayUrl } from "@/utils/avatar-display-url";
 
 type ApiProfile = {
-  id: number;
+  id: string | number;
   fullName: string;
   email: string;
   phone: string;
@@ -25,6 +25,7 @@ function pickAvatarRaw(data: ApiProfile): string | null | undefined {
 
 function mapApiToProfile(data: ApiProfile): ProfileData {
   return {
+    userId: data.id != null ? String(data.id) : undefined,
     fullName: data.fullName,
     email: data.email,
     phone: data.phone ?? "",

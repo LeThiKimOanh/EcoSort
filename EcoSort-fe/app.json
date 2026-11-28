@@ -41,6 +41,18 @@
         }
       ],
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "EcoSort cần vị trí để người dân thấy bạn đang đi thu gom.",
+          "locationAlwaysAndWhenInUsePermission": "EcoSort cần vị trí nền để người dân vẫn thấy bạn khi tắt màn hình hoặc thoát app.",
+          "locationAlwaysPermission": "EcoSort cần vị trí nền để người dân vẫn thấy bạn khi tắt màn hình hoặc thoát app.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      "expo-notifications",
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#2ED17B",

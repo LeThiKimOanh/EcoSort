@@ -1,7 +1,6 @@
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Modal,
   Pressable,
@@ -13,6 +12,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { showAppDialog } from "@/components/ui/AppDialog";
 import { useRouter } from "expo-router";
 import { useFocusEffect } from "expo-router/react-navigation";
 
@@ -25,6 +25,39 @@ import {
   type NotificationItem,
 } from "@/services/notification.service";
 import { useProfileContext } from "@/contexts/profile-context";
+
+function pickupTabForNotification(
+  type: string,
+  action: string,
+  metadata: Record<string, unknown> | null,
+) {
+  const status = typeof metadata?.status === "string" ? metadata.status : "";
+  if (type === "collector_offer_received" || action === "view_offer") {
+    return "WAITING_COLLECTOR";
+  }
+  if (type === "collector_offer_accepted") return "COLLECTING";
+  if (type === "collector_marked_completed") return "COMPLETED";
+  if (type === "resident_confirmed_completed") return "COMPLETED";
+  if (
+    type === "collector_offer_rejected" ||
+    type === "collector_post_cancelled" ||
+    type === "collector_transaction_cancelled"
+  ) {
+    return "CANCELLED";
+  }
+  if (type === "collector_offer_cancelled") return "WAITING_COLLECTOR";
+  if (type === "admin_transaction_updated") {
+    if (status === "COMPLETED") return "COMPLETED";
+    if (status === "CANCELLED") return "CANCELLED";
+    if (status === "COLLECTING") return "COLLECTING";
+    if (status === "WAITING_COLLECTOR") return "WAITING_COLLECTOR";
+    return "ALL";
+  }
+  if (action === "view_assigned_post") return "COLLECTING";
+  if (action === "view_owner_transactions") return "COMPLETED";
+  if (typeof metadata?.tab === "string" && metadata.tab) return metadata.tab;
+  return null;
+}
 
 export default function NotificationsScreen() {
   const router = useRouter();
@@ -64,29 +97,25 @@ export default function NotificationsScreen() {
       return;
     }
 
-    if (action === "view_offer" && metadata?.offerId) {
+    const orderTab = pickupTabForNotification(notifType, action, metadata);
+    if (notifType === "collector_arrived" || action === "view_collector_arrival") {
       router.push({
-        pathname: "/offer_review",
-        params: { offerId: String(metadata.offerId) },
-      });
-      return;
-    }
-
-    if (action === "view_assigned_post") {
-      router.push({
-        pathname: "/user_accept",
+        pathname: "/collection_order_status",
         params: {
           postId: metadata?.postId ? String(metadata.postId) : "",
+          collectorName: metadata?.collectorName ? String(metadata.collectorName) : "",
+          collectorPhone: metadata?.collectorPhone ? String(metadata.collectorPhone) : "",
         },
       });
       return;
     }
-
-    if (action === "view_owner_transactions") {
+    if (orderTab) {
       router.push({
         pathname: "/my_pickup_posts",
         params: {
+          tab: orderTab,
           postId: metadata?.postId ? String(metadata.postId) : "",
+          offerId: metadata?.offerId ? String(metadata.offerId) : "",
         },
       });
       return;
@@ -134,9 +163,7 @@ export default function NotificationsScreen() {
     const action = typeof metadata?.action === "string" ? metadata.action : "";
     const revokeTypes = ["collector_revoke_approved", "collector_revoke_rejected", "collector_revoked_by_admin"];
     return (
-      action === "view_offer" ||
-      action === "view_assigned_post" ||
-      action === "view_owner_transactions" ||
+      pickupTabForNotification(item.type, action, metadata) != null ||
       action === "view_collection_post" ||
       action === "view_revoke_detail" ||
       action === "view_revoke_decree" ||
@@ -223,7 +250,7 @@ export default function NotificationsScreen() {
       );
       await refreshUnreadCount();
     } catch {
-      Alert.alert("Lỗi", "Không thể cập nhật trạng thái đã đọc.");
+      showAppDialog("Lỗi", "Không thể cập nhật trạng thái đã đọc.");
     }
   };
 
@@ -235,7 +262,7 @@ export default function NotificationsScreen() {
 
   const onBulkDelete = () => {
     if (selectedIds.length === 0) return;
-    Alert.alert(
+    showAppDialog(
       "Xóa thông báo",
       `Bạn có chắc muốn xóa ${selectedIds.length} thông báo đã chọn?`,
       [
@@ -252,7 +279,7 @@ export default function NotificationsScreen() {
               exitSelectionMode();
               await refreshUnreadCount();
             } catch {
-              Alert.alert("Lỗi", "Không thể xóa thông báo.");
+              showAppDialog("Lỗi", "Không thể xóa thông báo.");
             }
           },
         },
@@ -274,13 +301,13 @@ export default function NotificationsScreen() {
       );
       await refreshUnreadCount();
     } catch {
-      Alert.alert("Lỗi", "Không thể đánh dấu đã đọc.");
+      showAppDialog("Lỗi", "Không thể đánh dấu đã đọc.");
     }
   };
 
   const deleteItemFromSheet = (item: NotificationItem) => {
     setItemSheet(null);
-    Alert.alert("Xóa thông báo", "Xóa thông báo này?", [
+    showAppDialog("Xóa thông báo", "Xóa thông báo này?", [
       { text: "Hủy", style: "cancel" },
       {
         text: "Xóa",
@@ -291,7 +318,7 @@ export default function NotificationsScreen() {
             setItems((prev) => prev.filter((n) => n.id !== item.id));
             await refreshUnreadCount();
           } catch {
-            Alert.alert("Lỗi", "Không thể xóa thông báo.");
+            showAppDialog("Lỗi", "Không thể xóa thông báo.");
           }
         },
       },

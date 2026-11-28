@@ -28,6 +28,21 @@ router.get(
   collectionPostController.getCollectorSummary,
 );
 router.get(
+  "/collector/offers",
+  authRequired,
+  collectionPostController.listMyOffers,
+);
+router.delete(
+  "/collector/offers/:offerId",
+  authRequired,
+  collectionPostController.deleteMyOffer,
+);
+router.post(
+  "/collector/offers/:offerId/cancel",
+  authRequired,
+  collectionPostController.cancelMyPendingOffer,
+);
+router.get(
   "/me/transactions",
   authRequired,
   collectionPostController.getOwnerTransactions,
@@ -59,11 +74,26 @@ router.post(
   authRequired,
   collectionPostController.acceptOffer,
 );
+router.post(
+  "/offers/:offerId/reject",
+  authRequired,
+  collectionPostController.rejectOffer,
+);
 
+router.post(
+  "/:id/collector-location",
+  authRequired,
+  collectionPostController.shareCollectorLocation,
+);
 router.post(
   "/:id/collector-complete",
   authRequired,
   collectionPostController.collectorCompletePost,
+);
+router.post(
+  "/:id/collector-cancel",
+  authRequired,
+  collectionPostController.collectorCancelTransaction,
 );
 
 router.post(
@@ -71,10 +101,27 @@ router.post(
   authRequired,
   collectionPostController.ownerConfirmCompleted,
 );
+router.patch(
+  "/:id/owner-contact",
+  authRequired,
+  collectionPostController.updateOwnerContact,
+);
 router.post("/:id/cancel", authRequired, collectionPostController.cancelMyPost);
 router.post("/:id/like", authRequired, collectionPostController.likePost);
 router.post("/:id/comment", authRequired, collectionPostController.commentPost);
+router.delete(
+  "/:id/comments/:commentId",
+  authRequired,
+  collectionPostController.deleteComment,
+);
 router.get("/:id/comments", collectionPostController.getComments);
+router.patch("/:id", authRequired, collectionPostController.updateMyPost);
+router.post(
+  "/:id/soft-delete",
+  authRequired,
+  collectionPostController.softDeleteMyPost,
+);
+router.post("/:id/restore", authRequired, collectionPostController.restoreMyPost);
 router.post("/:id/share", authRequired, collectionPostController.sharePost);
 router.get("/", authOptional, collectionPostController.getAllPosts);
 router.get("/:id", authOptional, collectionPostController.getPostById);

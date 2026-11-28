@@ -7,7 +7,7 @@ import {
   View,
 } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-export default function SubmitPostButton({ loading, onSubmit }: any) {
+export default function SubmitPostButton({ loading, onSubmit, label }: any) {
   return (
     <TouchableOpacity
       style={[s.button, loading && s.disabled]}
@@ -20,7 +20,7 @@ export default function SubmitPostButton({ loading, onSubmit }: any) {
       ) : (
         <View style={s.row}>
           <MaterialCommunityIcons name="send" size={19} color="#FFF" />
-          <Text style={s.text}>Đăng bài thu gom</Text>
+          <Text style={s.text}>{label || "Đăng bài thu gom"}</Text>
         </View>
       )}
     </TouchableOpacity>

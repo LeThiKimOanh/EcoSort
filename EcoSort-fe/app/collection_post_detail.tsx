@@ -8,7 +8,6 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  Alert,
   useWindowDimensions,
   ActivityIndicator,
   Linking,
@@ -27,6 +26,7 @@ import {
   CalendarDays,
   BadgeCheck,
   Phone,
+  Trash2,
 } from "lucide-react-native";
 
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -35,6 +35,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import UserAvatar from "@/components/UserAvatar";
 import CollectionPostLocationMap from "@/components/post/CollectionPostLocationMap";
 import { useProfileContext } from "@/contexts/profile-context";
+import { showAppDialog } from "@/components/ui/AppDialog";
 import { resolveAvatarDisplayUrl } from "@/utils/avatar-display-url";
 
 import COLORS from "../constants/colors";
@@ -45,6 +46,10 @@ import {
   getCollectionPostById,
   getCollectionPostComments,
   shareCollectionPost,
+  createCollectionOffer,
+  cancelMyCollectionOffer,
+  deleteCollectionPostComment,
+  restoreMyCollectionPost,
 } from "../services/collection_post.service";
 import { getWasteCategoriesAPI } from "@/services/waste.service";
 import {
@@ -140,6 +145,9 @@ export default function CollectionPostDetailScreen() {
   const postLoadError = isPostStateCurrent && postState.error;
 
   const [comment, setComment] = useState("");
+
+  const [sendingOffer, setSendingOffer] = useState(false);
+  const [cancellingOffer, setCancellingOffer] = useState(false);
 
   const [comments, setComments] = useState<any[]>([]);
 
@@ -390,16 +398,65 @@ export default function CollectionPostDetailScreen() {
   }, [post]);
 
   const handleLike = async () => {
-    if (liked) return;
+    const wasLiked = liked;
+    setLiked(!wasLiked);
+    setLikesCount((prev: number) => Math.max(0, prev + (wasLiked ? -1 : 1)));
     try {
       const res = await likeCollectionPost(post.id);
-      setLiked(true);
-      if (!res?.alreadyLiked) {
-        setLikesCount((prev: number) => prev + 1);
+      const nowLiked = Boolean(res?.liked);
+      setLiked(nowLiked);
+      if (nowLiked === wasLiked) {
+        setLikesCount((prev: number) =>
+          Math.max(0, prev + (wasLiked ? 1 : -1)),
+        );
       }
     } catch (err) {
+      setLiked(wasLiked);
+      setLikesCount((prev: number) => Math.max(0, prev + (wasLiked ? 1 : -1)));
       console.log(err);
     }
+  };
+
+  const handleDeleteComment = (commentId: string) => {
+    showAppDialog("Xóa bình luận?", undefined, [
+      { text: "Không", style: "cancel" },
+      {
+        text: "Xóa",
+        style: "destructive",
+        onPress: () => {
+          void (async () => {
+            try {
+              await deleteCollectionPostComment(String(post.id), commentId);
+              setComments((prev: any[]) =>
+                prev.filter((row) => String(row.id) !== commentId),
+              );
+              setCommentsCount((prev: number) => Math.max(0, prev - 1));
+            } catch (err: any) {
+              showAppDialog(
+                "Không xóa được",
+                err?.response?.data?.message || "Thử lại sau.",
+              );
+            }
+          })();
+        },
+      },
+    ]);
+  };
+
+  const handleRestorePost = () => {
+    void (async () => {
+      try {
+        await restoreMyCollectionPost(String(post.id));
+        showAppDialog("Đã đăng lại", "Bài đã trở lại bảng tin.", [
+          { text: "OK", onPress: () => router.back() },
+        ]);
+      } catch (err: any) {
+        showAppDialog(
+          "Không đăng lại được",
+          err?.response?.data?.message || "Thử lại sau.",
+        );
+      }
+    })();
   };
 
   const handleSendComment = async () => {
@@ -432,7 +489,7 @@ export default function CollectionPostDetailScreen() {
 
       setSharesCount((prev: number) => prev + 1);
 
-      Alert.alert("Chia sẻ", "Đã chia sẻ bài đăng");
+      showAppDialog("Chia sẻ", "Đã chia sẻ bài đăng");
     } catch (err) {
       console.log(err);
     }
@@ -446,7 +503,7 @@ export default function CollectionPostDetailScreen() {
   const maskPhone = (phone: string) => phone.replace(/\d/g, "*");
 
   const alertResidentOnly = () => {
-    Alert.alert(
+    showAppDialog(
       "Bạn phải đăng kí trở thành người thu gom mới có quyền thực hiện hành động này.",
     );
   };
@@ -457,7 +514,7 @@ export default function CollectionPostDetailScreen() {
       return;
     }
     if (!isApprovedCollector) {
-      Alert.alert(
+      showAppDialog(
         "Hồ sơ đang chờ duyệt",
         "Bạn cần được quản trị viên phê duyệt hồ sơ người thu gom trước khi liên hệ người đăng.",
       );
@@ -465,7 +522,7 @@ export default function CollectionPostDetailScreen() {
     }
     const phone = String(post?.contact_phone || "").trim();
     if (!phone) {
-      Alert.alert("Không có số điện thoại", "Người đăng chưa cung cấp SĐT liên hệ.");
+      showAppDialog("Không có số điện thoại", "Người đăng chưa cung cấp SĐT liên hệ.");
       return;
     }
     Linking.openURL(`tel:${phone}`);
@@ -473,7 +530,7 @@ export default function CollectionPostDetailScreen() {
 
   const handleAccept = () => {
     if (!isCollector) {
-      Alert.alert(
+      showAppDialog(
         "Bạn phải đăng kí trở thành người thu gom mới có quyền thực hiện hành động này.",
         undefined,
         [
@@ -490,7 +547,7 @@ export default function CollectionPostDetailScreen() {
       post?.status === "COMPLETED" ||
       post?.collection_status === "COMPLETED"
     ) {
-      Alert.alert(
+      showAppDialog(
         "Bài đăng đã hoàn tất",
         "Bài đăng này không còn nhận yêu cầu thu gom.",
       );
@@ -498,7 +555,7 @@ export default function CollectionPostDetailScreen() {
     }
 
     if (!isApprovedCollector) {
-      Alert.alert(
+      showAppDialog(
         "Hồ sơ đang chờ duyệt",
         "Bạn cần được quản trị viên phê duyệt hồ sơ người thu gom trước khi gửi yêu cầu nhận thu gom.",
         [
@@ -512,13 +569,86 @@ export default function CollectionPostDetailScreen() {
       return;
     }
 
-    router.push({
-      pathname: "/user_accept",
-      params: {
-        postId: String(post.id),
-        postData: JSON.stringify(post),
-      },
-    });
+    if (!post?.id || sendingOffer) return;
+    if (post?.viewer_offer_status === "pending") return;
+    if (post?.has_pending_offer) {
+      showAppDialog(
+        "Có người đang nhận đơn này",
+        "Bài đăng đang chờ người dân phản hồi một yêu cầu thu gom khác.",
+      );
+      return;
+    }
+
+    void (async () => {
+      try {
+        setSendingOffer(true);
+        await createCollectionOffer(String(post.id));
+        showAppDialog(
+          "Đã gửi yêu cầu",
+          "Yêu cầu thu gom đã được gửi tới người đăng bài. Họ sẽ xem và xác nhận.",
+          [
+            {
+              text: "OK",
+              onPress: () =>
+                router.replace({
+                  pathname: "/my_pickup_posts",
+                  params: { tab: "PENDING" },
+                }),
+            },
+          ],
+        );
+      } catch (err: any) {
+        showAppDialog(
+          "Không gửi được yêu cầu",
+          err?.response?.data?.message || "Không gửi được yêu cầu nhận thu gom.",
+        );
+      } finally {
+        setSendingOffer(false);
+      }
+    })();
+  };
+
+  const openChatLater = () => {
+    showAppDialog(
+      "Liên hệ",
+      "Tính năng chat sẽ mở ở màn hình riêng giữa người dân và người thu gom. Phần này sẽ làm sau.",
+    );
+  };
+
+  const cancelPendingOffer = () => {
+    const offerId = post?.viewer_offer_id;
+    if (!offerId || cancellingOffer) return;
+    showAppDialog(
+      "Hủy yêu cầu thu gom",
+      "Bài đăng sẽ trở lại trạng thái chờ người nhận, để người thu gom khác có thể gửi yêu cầu.",
+      [
+        { text: "Không", style: "cancel" },
+        {
+          text: "Hủy yêu cầu",
+          style: "destructive",
+          onPress: () => {
+            void (async () => {
+              try {
+                setCancellingOffer(true);
+                await cancelMyCollectionOffer(String(offerId));
+                showAppDialog(
+                  "Đã hủy yêu cầu",
+                  "Người dân đã được báo. Bài đăng mở lại cho người thu gom khác.",
+                );
+                router.back();
+              } catch (err: any) {
+                showAppDialog(
+                  "Không hủy được",
+                  err?.response?.data?.message || "Không hủy được yêu cầu thu gom.",
+                );
+              } finally {
+                setCancellingOffer(false);
+              }
+            })();
+          },
+        },
+      ],
+    );
   };
   const parseImages = (images: any) => {
     if (Array.isArray(images)) {
@@ -547,7 +677,7 @@ export default function CollectionPostDetailScreen() {
     const numericValue = Number(value);
 
     return Number.isFinite(numericValue)
-      ? `${(numericValue * 1000).toLocaleString("vi-VN")} đ`
+      ? `${Math.round(numericValue).toLocaleString("vi-VN")} đ`
       : null;
   };
   const formatDate = (value: string) => {
@@ -586,9 +716,14 @@ export default function CollectionPostDetailScreen() {
   const detailStatus = normalizeStatus(
     post?.collection_status || post?.status || post?.flow_status,
   );
+  const isMyPendingOffer = post?.viewer_offer_status === "pending";
   const detailStatusLabel =
     detailStatus === "WAITING_COLLECTOR"
-      ? "Chưa có người nhận"
+      ? isMyPendingOffer
+        ? "Bạn đang gửi yêu cầu nhận đơn này"
+        : isApprovedCollector && post?.has_pending_offer
+          ? "Có người đang nhận đơn này"
+          : "Chưa có người nhận"
       : detailStatus === "COLLECTING" || detailStatus === "IN_PROGRESS"
         ? "Đã có người nhận · Đang thu gom"
         : detailStatus === "COMPLETED"
@@ -596,6 +731,15 @@ export default function CollectionPostDetailScreen() {
           : detailStatus === "CANCELLED"
             ? "Đã hủy"
             : "Đang cập nhật";
+  const viewerOffer = String(post?.viewer_offer_status || "").toLowerCase();
+  const postDeleted = Boolean(post?.deleted_at);
+  const isOwner =
+    String(post?.user_id || "") === String(profile.userId || "");
+  const hidePickupActions =
+    postDeleted ||
+    detailStatus === "CANCELLED" ||
+    viewerOffer === "rejected" ||
+    viewerOffer === "cancelled";
   const displayWasteType =
     wasteTypeLabel[String(post?.waste_type || "").toLowerCase()] ||
     post?.waste_type;
@@ -663,7 +807,10 @@ export default function CollectionPostDetailScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          post?.viewer_offer_status === "pending" && { paddingBottom: 220 },
+        ]}
       >
         {/* IMAGES */}
         <View style={styles.galleryContainer}>
@@ -843,7 +990,7 @@ export default function CollectionPostDetailScreen() {
                     : "Không có"}
                 </Text>
               </View>
-              {!!post.contact_phone && (
+              {!!post.contact_phone && !hidePickupActions && (
                 <TouchableOpacity
                   style={styles.callChip}
                   onPress={openPhone}
@@ -1006,6 +1153,14 @@ export default function CollectionPostDetailScreen() {
 
                   <Text style={styles.commentContent}>{item.content}</Text>
                 </View>
+                {String(item.user_id || "") === String(profile.userId || "") ? (
+                  <TouchableOpacity
+                    accessibilityLabel="Xóa bình luận"
+                    onPress={() => handleDeleteComment(String(item.id))}
+                  >
+                    <Trash2 size={16} color="#B91C1C" />
+                  </TouchableOpacity>
+                ) : null}
               </View>
             );
           })}
@@ -1013,18 +1168,61 @@ export default function CollectionPostDetailScreen() {
       </ScrollView>
 
       {/* ACCEPT / CONTACT */}
-      <View style={styles.bottomBar}>
-        {!!post?.contact_phone && (
-          <TouchableOpacity style={styles.callButton} onPress={openPhone}>
-            <Phone size={18} color="#FFF" />
-            <Text style={styles.acceptText}>Gọi điện</Text>
+      {postDeleted && isOwner ? (
+        <View style={styles.pendingActionBar}>
+          <Text style={styles.deletedHint}>Bài đăng đã bị xóa</Text>
+          <TouchableOpacity style={styles.acceptButton} onPress={handleRestorePost}>
+            <Text style={styles.acceptText}>Đăng lại</Text>
           </TouchableOpacity>
-        )}
-        <TouchableOpacity style={styles.acceptButton} onPress={handleAccept}>
-          <Truck size={20} color="#FFF" />
-          <Text style={styles.acceptText}>Nhận thu gom ngay</Text>
-        </TouchableOpacity>
-      </View>
+        </View>
+      ) : hidePickupActions ? null : post?.viewer_offer_status === "pending" ? (
+        <View style={styles.pendingActionBar}>
+          <View style={styles.bottomBarRow}>
+            <TouchableOpacity style={styles.callButton} onPress={openPhone}>
+              <Phone size={18} color="#FFF" />
+              <Text style={styles.acceptText}>Gọi điện</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.acceptButton} onPress={openChatLater}>
+              <MessageCircle size={18} color="#FFF" />
+              <Text style={styles.acceptText}>Liên hệ</Text>
+            </TouchableOpacity>
+          </View>
+          <TouchableOpacity
+            style={[styles.cancelOfferButton, cancellingOffer && { opacity: 0.7 }]}
+            onPress={cancelPendingOffer}
+            disabled={cancellingOffer}
+          >
+            <Text style={styles.cancelOfferText}>
+              {cancellingOffer ? "Đang hủy..." : "Hủy yêu cầu thu gom"}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <View style={styles.bottomBar}>
+          {!!post?.contact_phone && (
+            <TouchableOpacity style={styles.callButton} onPress={openPhone}>
+              <Phone size={18} color="#FFF" />
+              <Text style={styles.acceptText}>Gọi điện</Text>
+            </TouchableOpacity>
+          )}
+          {isApprovedCollector && post?.has_pending_offer ? (
+            <View style={styles.lockedOfferNote}>
+              <Text style={styles.lockedOfferText}>Có người đang nhận đơn này</Text>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={[styles.acceptButton, sendingOffer && { opacity: 0.7 }]}
+              onPress={handleAccept}
+              disabled={sendingOffer}
+            >
+              <Truck size={20} color="#FFF" />
+              <Text style={styles.acceptText}>
+                {sendingOffer ? "Đang gửi..." : "Nhận thu gom ngay"}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -1537,6 +1735,62 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
     flexDirection: "row",
     gap: 10,
+  },
+
+  deletedHint: {
+    textAlign: "center",
+    color: "#B91C1C",
+    fontWeight: "700",
+    marginBottom: 8,
+  },
+  pendingActionBar: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: COLORS.background,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 24,
+    gap: 10,
+  },
+
+  bottomBarRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+
+  cancelOfferButton: {
+    minHeight: 46,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    backgroundColor: "#FFF5F5",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  cancelOfferText: {
+    color: "#B91C1C",
+    fontWeight: "800",
+    fontSize: 14,
+  },
+
+  lockedOfferNote: {
+    flex: 1.4,
+    borderRadius: 24,
+    backgroundColor: "#FFF7ED",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 14,
+  },
+
+  lockedOfferText: {
+    color: "#B45309",
+    fontWeight: "800",
+    fontSize: 13,
+    textAlign: "center",
   },
 
   callButton: {

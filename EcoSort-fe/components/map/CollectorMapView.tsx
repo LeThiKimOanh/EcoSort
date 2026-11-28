@@ -78,7 +78,7 @@ export default function CollectorMapView({
   selectedId,
   onSelect,
   fitSignal,
-  mapType = "standard",
+  mapType = "hybrid",
 }: CollectorMapViewProps) {
   const mapRef = useRef<MapView>(null);
   const pulse = useRef(new Animated.Value(0)).current;

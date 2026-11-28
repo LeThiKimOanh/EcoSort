@@ -60,6 +60,31 @@ export const commentCollectionPost = async (id: string, content: string) => {
   return res.data;
 };
 
+export const deleteCollectionPostComment = async (
+  postId: string,
+  commentId: string,
+) => {
+  const res = await api.delete(
+    `/collection-posts/${postId}/comments/${commentId}`,
+  );
+  return res.data;
+};
+
+export const updateMyCollectionPost = async (postId: string, data: any) => {
+  const res = await api.patch(`/collection-posts/${postId}`, data);
+  return res.data;
+};
+
+export const softDeleteMyCollectionPost = async (postId: string) => {
+  const res = await api.post(`/collection-posts/${postId}/soft-delete`);
+  return res.data;
+};
+
+export const restoreMyCollectionPost = async (postId: string) => {
+  const res = await api.post(`/collection-posts/${postId}/restore`);
+  return res.data;
+};
+
 export const getCollectionPostComments = async (id: string) => {
   const res = await api.get(`/collection-posts/${id}/comments`);
 
@@ -93,6 +118,28 @@ export const createCollectionOffer = async (
   const res = await api.post(`/collection-posts/${postId}/offers`, {
     message: message ?? "",
   });
+  return res.data;
+};
+
+export const getMyCollectionOffers = async () => {
+  const res = await api.get("/collection-posts/collector/offers");
+  return res.data;
+};
+
+export const deleteMyCollectionOffer = async (offerId: string) => {
+  const res = await api.delete(`/collection-posts/collector/offers/${offerId}`);
+  return res.data;
+};
+
+export const cancelMyCollectionOffer = async (offerId: string) => {
+  const res = await api.post(
+    `/collection-posts/collector/offers/${offerId}/cancel`,
+  );
+  return res.data;
+};
+
+export const rejectCollectionOffer = async (offerId: string) => {
+  const res = await api.post(`/collection-posts/offers/${offerId}/reject`);
   return res.data;
 };
 
@@ -149,6 +196,36 @@ export const getCollectorSummary = async () => {
 
 export const collectorCompletePost = async (postId: string) => {
   const res = await api.post(`/collection-posts/${postId}/collector-complete`);
+  return res.data;
+};
+
+export const collectorCancelTransaction = async (
+  postId: string,
+  reason: string,
+) => {
+  const res = await api.post(`/collection-posts/${postId}/collector-cancel`, {
+    reason,
+  });
+  return res.data;
+};
+
+export const shareCollectorLocation = async (
+  postId: string,
+  latitude: number,
+  longitude: number,
+) => {
+  const res = await api.post(`/collection-posts/${postId}/collector-location`, {
+    latitude,
+    longitude,
+  });
+  return res.data;
+};
+
+export const updateOwnerContact = async (
+  postId: string,
+  payload: { address: string; contactPhone: string },
+) => {
+  const res = await api.patch(`/collection-posts/${postId}/owner-contact`, payload);
   return res.data;
 };
 

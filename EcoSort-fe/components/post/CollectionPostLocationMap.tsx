@@ -7,8 +7,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useState } from "react";
 import MapView, { Marker } from "react-native-maps";
 import { MapPin, Navigation, Share2 } from "lucide-react-native";
+
+import MapTypeToggle, { type MapKind } from "@/components/map/MapTypeToggle";
 
 type CollectionPostLocationMapProps = {
   coordinate: {
@@ -26,6 +29,7 @@ export default function CollectionPostLocationMap({
   loading,
   error,
 }: CollectionPostLocationMapProps) {
+  const [mapKind, setMapKind] = useState<MapKind>("hybrid");
   const openDirections = async () => {
     const destination = coordinate
       ? `${coordinate.latitude},${coordinate.longitude}`
@@ -55,6 +59,7 @@ export default function CollectionPostLocationMap({
         {coordinate ? (
           <MapView
             style={StyleSheet.absoluteFill}
+            mapType={mapKind}
             initialRegion={{
               ...coordinate,
               latitudeDelta: 0.008,
@@ -85,6 +90,9 @@ export default function CollectionPostLocationMap({
           <MapPin size={14} color="#FFFFFF" />
           <Text style={styles.mapBadgeText}>ĐIỂM THU GOM</Text>
         </View>
+        {coordinate ? (
+          <MapTypeToggle value={mapKind} onChange={setMapKind} bottom={10} />
+        ) : null}
       </View>
 
       <View style={styles.footer}>

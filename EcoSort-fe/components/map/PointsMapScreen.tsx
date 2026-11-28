@@ -46,7 +46,7 @@ export default function PointsMapScreen() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
   const [wasteFilter, setWasteFilter] = useState<string | null>(null);
-  const [mapKind, setMapKind] = useState<MapKind>("standard");
+  const [mapKind, setMapKind] = useState<MapKind>("hybrid");
 
   const load = useCallback(
     async (radius: number, relocate: boolean) => {
