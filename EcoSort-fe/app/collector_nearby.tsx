@@ -363,7 +363,7 @@ export default function CollectorNearbyScreen() {
       />
 
       {loadState === "ready" && (
-        <FadeIn delay={50}>
+        <FadeIn>
         <View style={styles.summaryBar}>
           <View style={styles.summaryLeft}>
             <Ionicons name="radio-outline" size={16} color={COLLECTION.green} />

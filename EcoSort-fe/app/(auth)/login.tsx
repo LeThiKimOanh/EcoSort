@@ -22,12 +22,14 @@ import Animated, {
   useAnimatedStyle,
   withSpring,
 } from "react-native-reanimated";
+import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AuthNatureHero from "@/components/auth/AuthNatureHero";
 
 const { width: W } = Dimensions.get("window");
 
-const PRIMARY = "#2ED17B";
+const PRIMARY = "#4B783F";
 const SURFACE = "#F6F8FA";
 const BORDER = "#E2E8F0";
 const TEXT_MAIN = "#1A1D23";
@@ -35,31 +37,18 @@ const TEXT_MUTED = "#8A95A3";
 
 function EcoLogo() {
   return (
-    <View style={logo.wrap}>
-      <View
-        style={[logo.wing, { transform: [{ rotate: "45deg" }], left: 2 }]}
-      />
-      <View
-        style={[logo.wing, { transform: [{ rotate: "-45deg" }], right: 2 }]}
-      />
-    </View>
+    <Image
+      source={require("@/assets/images/logo-ecosort.jpg")}
+      style={logo.mark}
+      contentFit="contain"
+    />
   );
 }
 
 const logo = StyleSheet.create({
-  wrap: {
-    width: 36,
-    height: 36,
-    justifyContent: "center",
-    alignItems: "center",
-    flexDirection: "row",
-  },
-  wing: {
-    width: 14,
-    height: 24,
-    backgroundColor: PRIMARY,
-    borderRadius: 7,
-    position: "absolute",
+  mark: {
+    width: 64,
+    height: 64,
   },
 });
 
@@ -333,31 +322,20 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Bar */}
-        <View style={styles.topBar}>
-          <Pressable
-            onPress={() =>
-              router.canGoBack()
-                ? router.back()
-                : router.replace("/(onboarding)")
-            }
-            style={styles.backBtn}
-            hitSlop={10}
-          >
-            <Text style={styles.backArrow}>‹</Text>
-          </Pressable>
-          <EcoLogo />
-        </View>
+        <AuthNatureHero source={require("@/assets/videos/ecosort-intro.mp4")} />
 
-        {/* Heading */}
         <View style={styles.headingBlock}>
-          <Text style={styles.heading}>Đăng nhập vào{"\n"}EcoSoft</Text>
+          <View style={styles.headingRow}>
+            <Text style={styles.heading}>
+              Đăng nhập vào{"\n"}
+              <Text style={styles.headingBrand}>EcoSort</Text>
+            </Text>
+            <EcoLogo />
+          </View>
           <Text style={styles.subheading}>
-            Chào mừng trở lại! Cùng tiếp tục hành trình xanh nào.
+            Chào mừng đến với EcoSort! Cùng chúng tôi khám phá hành trình xanh nào.
           </Text>
         </View>
-
-        {/* Form */}
         <View style={styles.form}>
           <InputField
             label="Email"
@@ -437,36 +415,25 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1, paddingHorizontal: 24 },
 
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 36,
-  },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: BORDER,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  backArrow: {
-    fontSize: 26,
-    color: TEXT_MAIN,
-    lineHeight: 30,
-    marginTop: -2,
-    marginLeft: -2,
-  },
-
   headingBlock: { marginBottom: 36 },
+  headingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+    gap: 12,
+  },
   heading: {
+    flex: 1,
     fontSize: 30,
     fontWeight: "800",
     color: TEXT_MAIN,
     lineHeight: 38,
-    marginBottom: 10,
+    textAlign: "left",
+  },
+  headingBrand: {
+    color: "#4B783F",
+    fontWeight: "800",
   },
   subheading: { fontSize: 15, color: TEXT_MUTED, lineHeight: 22 },
 
@@ -491,8 +458,8 @@ const styles = StyleSheet.create({
   dividerRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 28,
-    marginBottom: 20,
+    marginTop: 16,
+    marginBottom: 12,
   },
   dividerLine: { flex: 1, height: 1, backgroundColor: BORDER },
   dividerText: { marginHorizontal: 14, color: TEXT_MUTED, fontSize: 13 },

@@ -14,11 +14,15 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { useFocusEffect } from "expo-router/react-navigation";
 
 import CollectionHeader from "@/components/collection/CollectionHeader";
 import FadeIn from "@/components/collection/FadeIn";
+import { showAppDialog } from "@/components/ui/AppDialog";
+import { getMyCollectionOffers } from "@/services/collection_post.service";
 import { COLLECTION } from "@/styles/collection.theme";
+import { normalizeCollectionFlowStatus } from "@/utils/collection-status";
 import {
   getMyRevokeStatus,
   REVOKE_LOCK_MESSAGE,
@@ -112,6 +116,40 @@ export default function CollectorRevokeRequestScreen() {
       return;
     }
 
+    try {
+      setSubmitting(true);
+      const res = await getMyCollectionOffers();
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      const stillCollecting = rows.some(
+        (row: { status?: string; collection_status?: string }) =>
+          String(row.status ?? "").toLowerCase() === "accepted" &&
+          normalizeCollectionFlowStatus(row.collection_status) === "COLLECTING",
+      );
+      if (stillCollecting) {
+        showAppDialog(
+          "Gửi yêu cầu thất bại",
+          "Thực tế trong đơn hàng vẫn còn đơn đang ở trạng thái Đang thu gom.",
+          [
+            { text: "Đóng", style: "cancel" },
+            {
+              text: "Kiểm tra",
+              onPress: () =>
+                router.push({
+                  pathname: "/my_pickup_posts",
+                  params: { tab: "COLLECTING" },
+                }),
+            },
+          ],
+        );
+        return;
+      }
+    } catch {
+      Alert.alert("Lỗi", "Không kiểm tra được các đơn thu gom. Vui lòng thử lại.");
+      return;
+    } finally {
+      setSubmitting(false);
+    }
+
     Alert.alert(
       "Xác nhận gửi yêu cầu",
       "Sau khi admin chấp thuận, tài khoản của bạn sẽ quay về người dùng thông thường. Bạn có chắc chắn?",
@@ -185,7 +223,7 @@ export default function CollectorRevokeRequestScreen() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            <FadeIn delay={50}>
+            <FadeIn>
             <View style={styles.warningBox}>
               <Ionicons name="warning-outline" size={20} color={COLLECTION.warning} />
               <Text style={styles.warningText}>
@@ -531,10 +569,11 @@ function SubmitForm({
           </Pressable>
         ) : null}
         <Pressable
-          style={[
+          style={({ pressed }) => [
             styles.submitBtn,
             submitting && styles.submitBtnDisabled,
             onCancelResubmit && { flex: 1 },
+            pressed && !submitting && styles.submitBtnPressed,
           ]}
           onPress={onSubmit}
           disabled={submitting}
@@ -646,17 +685,28 @@ const styles = StyleSheet.create({
   },
   checkLabel: { flex: 1, fontSize: 13, color: "#4B5563", lineHeight: 19 },
   submitBtn: {
+    flex: 1,
+    minHeight: 54,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: "#DC2626",
-    paddingVertical: 14,
-    borderRadius: 14,
-    marginTop: 4,
+    backgroundColor: "#B91C1C",
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    marginTop: 6,
+    shadowColor: "#B91C1C",
+    shadowOpacity: 0.32,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 5,
+  },
+  submitBtnPressed: {
+    backgroundColor: "#991B1B",
+    transform: [{ scale: 0.985 }],
   },
   submitBtnDisabled: { opacity: 0.65 },
-  submitBtnText: { color: "#fff", fontWeight: "800", fontSize: 15 },
+  submitBtnText: { color: "#fff", fontWeight: "800", fontSize: 16 },
   blockedText: {
     marginTop: 12,
     fontSize: 14,

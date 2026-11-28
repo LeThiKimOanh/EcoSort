@@ -25,7 +25,6 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
-  Bookmark,
   Recycle,
   ChevronRight,
   Trash2,
@@ -982,8 +981,14 @@ export default function CollectionPostsScreen() {
   const residentListHeader = (
     <View style={styles.feedHeader}>
       <View style={styles.residentHero}>
-        <Text style={styles.residentHeroTitle}>Bảng tin xanh</Text>
-        <Text style={styles.residentHeroSubtitle}>Cộng đồng EcoSort</Text>
+        <View style={styles.headingTextWrap}>
+          <Text style={styles.residentHeroTitle}>Bảng tin xanh</Text>
+          <Text style={styles.residentHeroSubtitle}>Cộng đồng EcoSort</Text>
+        </View>
+        <Image
+          source={require("@/assets/images/logo-ecosort.jpg")}
+          style={styles.headingLogo}
+        />
       </View>
 
       <View style={styles.composerCard}>
@@ -1131,17 +1136,10 @@ export default function CollectionPostsScreen() {
             Tìm kiếm và kết nối các bài đăng thu gom
           </Text>
         </View>
-        <TouchableOpacity
-          style={styles.bookmarkButton}
-          onPress={() =>
-            showAppDialog(
-              "Bài đã lưu",
-              "Tính năng bài đã lưu chưa được kết nối với API.",
-            )
-          }
-        >
-          <Bookmark size={21} color="#0F766E" />
-        </TouchableOpacity>
+        <Image
+          source={require("@/assets/images/logo-ecosort.jpg")}
+          style={styles.headingLogo}
+        />
       </View>
 
       <View style={styles.searchBox}>
@@ -1473,6 +1471,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#F5F9F6",
   },
   residentHero: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     marginBottom: 14,
   },
   residentHeroTitle: {
@@ -1687,15 +1688,10 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     color: "#64748B",
   },
-  bookmarkButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E2EAF1",
+  headingLogo: {
+    width: 46,
+    height: 46,
+    borderRadius: 12,
   },
   searchBox: {
     minHeight: 46,

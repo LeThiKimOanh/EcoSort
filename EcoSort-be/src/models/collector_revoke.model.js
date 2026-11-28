@@ -227,6 +227,7 @@ const listActiveCollectors = async ({ limit = 50, offset = 0, search = "" }) => 
     SELECT u.id, u.full_name, u.email, u.phone, u.district, u.address,
            u.role, u.collector_status, u.avatar_url, u.created_at,
            a.id AS app_id, a.vehicle_type, a.service_area,
+           a.service_lat, a.service_lng, a.service_diameter_km,
            a.accepted_category_ids, a.notes AS app_notes,
            a.created_at AS app_created_at,
            (SELECT COUNT(*)::int FROM collection_posts cp
@@ -252,6 +253,7 @@ const listActiveCollectors = async ({ limit = 50, offset = 0, search = "" }) => 
     SELECT u.id, u.full_name, u.email, u.phone, u.district, u.address,
            u.role, u.collector_status, u.avatar_url, u.created_at,
            a.id AS app_id, a.vehicle_type, a.service_area,
+           a.service_lat, a.service_lng, a.service_diameter_km,
            a.accepted_category_ids, a.notes AS app_notes,
            a.created_at AS app_created_at,
            (SELECT COUNT(*)::int FROM collection_posts cp

@@ -6,6 +6,26 @@ const revokeModel = require("../models/collector_revoke.model");
 
 const norm = (v) => (typeof v === "string" ? v.trim() : v);
 
+function readServiceGeo(body) {
+  const lat = Number(body.serviceLat);
+  const lng = Number(body.serviceLng);
+  const diameter = Number(body.serviceDiameterKm);
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+    throw new Error("Hãy chọn khu vực phục vụ trên bản đồ.");
+  }
+  if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+    throw new Error("Hãy chọn khu vực phục vụ trên bản đồ.");
+  }
+  if (!Number.isFinite(diameter) || diameter <= 0 || diameter > 30) {
+    throw new Error("Đường kính khu vực phục vụ không hợp lệ.");
+  }
+  return {
+    service_lat: Math.round(lat * 1e6) / 1e6,
+    service_lng: Math.round(lng * 1e6) / 1e6,
+    service_diameter_km: Math.round(diameter * 100) / 100,
+  };
+}
+
 async function submitCollectorRequest(userId, body) {
   const user = await userModel.findUserById(userId);
   if (!user) throw new Error("Không tìm thấy người dùng");
@@ -20,6 +40,7 @@ async function submitCollectorRequest(userId, body) {
   const vehicle_type = norm(body.vehicleType);
   const service_area = norm(body.serviceArea);
   const notes = norm(body.notes) || "";
+  const serviceGeo = readServiceGeo(body);
 
   let accepted_category_ids = body.acceptedCategoryIds;
   if (!Array.isArray(accepted_category_ids)) {
@@ -47,6 +68,9 @@ async function submitCollectorRequest(userId, body) {
       user_id: userId,
       vehicle_type,
       service_area,
+      service_lat: serviceGeo.service_lat,
+      service_lng: serviceGeo.service_lng,
+      service_diameter_km: serviceGeo.service_diameter_km,
       accepted_category_ids,
       notes,
     });
@@ -96,6 +120,9 @@ function mapRowToDto(row) {
     status: row.status,
     vehicleType: row.vehicle_type,
     serviceArea: row.service_area,
+    serviceLat: row.service_lat,
+    serviceLng: row.service_lng,
+    serviceDiameterKm: row.service_diameter_km,
     acceptedCategoryIds: row.accepted_category_ids,
     notes: row.notes,
     rejectionReason: row.rejection_reason,

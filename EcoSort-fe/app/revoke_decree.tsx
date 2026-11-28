@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -63,8 +64,10 @@ export default function RevokeDecreeScreen() {
         <View style={styles.documentContainer}>
           {/* Logo/Quốc huy */}
           <View style={styles.crest}>
-            <Ionicons name="leaf-outline" size={40} color="#059669" />
-            <Text style={styles.crestText}>ECOSORT</Text>
+            <Image
+              source={require("@/assets/images/logo-ecosort.jpg")}
+              style={styles.crestLogo}
+            />
             <Text style={styles.crestSub}>Nền tảng phân loại & thu gom rác thải</Text>
           </View>
 
@@ -220,7 +223,12 @@ const styles = StyleSheet.create({
     backgroundColor: "#F0FDF4",
     borderBottomWidth: 2, borderBottomColor: "#BBF7D0",
   },
-  crestText: { fontSize: 22, fontWeight: "900", color: "#047857", marginTop: 6, letterSpacing: 3 },
+  crestLogo: {
+    width: 84,
+    height: 84,
+    borderRadius: 18,
+    marginBottom: 8,
+  },
   crestSub: { fontSize: 11, color: "#6B7280", marginTop: 2 },
   docTitleBlock: { padding: 20, alignItems: "center", backgroundColor: "#FAFAFA" },
   docTitle: {

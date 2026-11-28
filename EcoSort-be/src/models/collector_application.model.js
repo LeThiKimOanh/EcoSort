@@ -2,18 +2,31 @@ const pool = require("../config/db");
 
 const create = async (
   clientOrPool,
-  { user_id, vehicle_type, service_area, accepted_category_ids, notes },
+  {
+    user_id,
+    vehicle_type,
+    service_area,
+    service_lat,
+    service_lng,
+    service_diameter_km,
+    accepted_category_ids,
+    notes,
+  },
 ) => {
   const db = clientOrPool || pool;
   const result = await db.query(
     `INSERT INTO collector_applications
-       (user_id, vehicle_type, service_area, accepted_category_ids, notes, status)
-     VALUES ($1, $2, $3, $4::jsonb, $5, 'pending')
+       (user_id, vehicle_type, service_area, service_lat, service_lng,
+        service_diameter_km, accepted_category_ids, notes, status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, 'pending')
      RETURNING *`,
     [
       user_id,
       vehicle_type || null,
       service_area || null,
+      service_lat,
+      service_lng,
+      service_diameter_km,
       JSON.stringify(accepted_category_ids || []),
       notes || null,
     ],

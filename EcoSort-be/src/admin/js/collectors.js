@@ -154,7 +154,7 @@ function renderCollectorDrawer(c, openRevokeForm) {
   const content = document.getElementById("drawerContent");
   const appInfo = c.vehicle_type ? `
     <div class="info-cell"><div class="lbl">Phương tiện</div><div class="val">${esc(c.vehicle_type)}</div></div>
-    <div class="info-cell"><div class="lbl">Khu vực phục vụ</div><div class="val">${esc(c.service_area || "—")}</div></div>
+    <div class="info-cell"><div class="lbl">Khu vực phục vụ</div><div class="val">${esc(c.service_area || "—")}${serviceAreaButton(c)}</div></div>
     <div class="info-cell"><div class="lbl">Đơn đã nhận</div><div class="val">${esc(String(c.total_collected || 0))}</div></div>
     <div class="info-cell"><div class="lbl">Đơn hoàn tất</div><div class="val">${esc(String(c.total_completed || 0))}</div></div>
     <div class="info-cell"><div class="lbl">Ngày đăng ký</div><div class="val">${fmt(c.app_created_at)}</div></div>
@@ -191,7 +191,7 @@ function renderCollectorDrawer(c, openRevokeForm) {
       <div class="violation-list" id="violationChips">${violationChips}</div>
 
       <label style="margin-top:10px;">Lý do thu hồi tư cách *<br>
-        <span style="font-weight:400;color:#92400E;font-size:11px">Tối thiểu 20 ký tự. Lý do sẽ gửi đến collector.</span>
+        <span style="font-weight:400;color:#92400E;font-size:11px">Chọn lý do gợi ý để điền sẵn, hoặc tự nhập. Tối thiểu 20 ký tự. Lý do sẽ gửi đến collector.</span>
       </label>
       <textarea id="revokeReasonInput" rows="5" placeholder="VD: Trong 30 ngày qua, tài khoản của bạn đã nhận nhiều phản ánh tiêu cực về việc từ chối đơn không lý do và không đến đúng hẹn, gây ảnh hưởng đến trải nghiệm người dùng…"></textarea>
 
@@ -206,7 +206,10 @@ function renderCollectorDrawer(c, openRevokeForm) {
 
   // Violation chips toggle
   content.querySelectorAll(".vio-chip").forEach((chip) => {
-    chip.addEventListener("click", () => chip.classList.toggle("selected"));
+    chip.addEventListener("click", () => {
+      chip.classList.toggle("selected");
+      syncRevokeReasonFromChips();
+    });
   });
   document.getElementById("btnToggleRevokeForm").addEventListener("click", () => {
     const form = document.getElementById("revokeFormBlock");
@@ -218,6 +221,45 @@ function renderCollectorDrawer(c, openRevokeForm) {
   document.getElementById("btnConfirmRevoke").addEventListener("click", () =>
     confirmDirectRevoke(c.id),
   );
+  document.getElementById("btnViewServiceArea")?.addEventListener("click", () =>
+    openStoredServiceArea(c),
+  );
+}
+
+function syncRevokeReasonFromChips() {
+  const textarea = document.getElementById("revokeReasonInput");
+  if (!textarea) return;
+  const known = new Set(VIOLATION_OPTIONS);
+  const selected = [];
+  document.querySelectorAll("#violationChips .vio-chip.selected").forEach((chip) => {
+    if (chip.dataset.vio) selected.push(chip.dataset.vio);
+  });
+  const extras = textarea.value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => {
+      const text = line.replace(/^[•\-]\s*/, "");
+      return text && !known.has(text);
+    });
+  textarea.value = [...selected.map((reason) => `• ${reason}`), ...extras].join("\n");
+}
+
+function serviceAreaButton(row) {
+  const lat = Number(row.service_lat);
+  const lng = Number(row.service_lng);
+  const diameter = Number(row.service_diameter_km);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || !(diameter > 0)) return "";
+  return `<div><button type="button" class="btn-sm btn-blue-sm" id="btnViewServiceArea" style="margin-top:8px">Xem phạm vi trên bản đồ</button></div>`;
+}
+
+function openStoredServiceArea(row) {
+  if (typeof window.ecosortOpenServiceArea !== "function") return;
+  window.ecosortOpenServiceArea({
+    latitude: row.service_lat,
+    longitude: row.service_lng,
+    diameterKm: row.service_diameter_km,
+    description: row.service_area || "",
+  });
 }
 
 async function confirmDirectRevoke(userId) {

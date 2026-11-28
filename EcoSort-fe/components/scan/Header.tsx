@@ -1,12 +1,13 @@
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { Image, View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 const Header = () => (
   <View style={styles.headerContainer}>
-    <View style={styles.brandMark}>
-      <Ionicons name="leaf" size={19} color="#FFFFFF" />
-    </View>
+    <Image
+      source={require("@/assets/images/logo-ecosort.jpg")}
+      style={styles.brandMark}
+    />
     <View style={styles.titleWrap}>
       <Text style={styles.brandName}>EcoSort</Text>
       <Text style={styles.headerTitle}>Quét rác · Phân loại thông minh</Text>
@@ -27,12 +28,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   brandMark: {
-    width: 38,
-    height: 38,
-    borderRadius: 14,
-    backgroundColor: "#087653",
-    alignItems: "center",
-    justifyContent: "center",
+    width: 40,
+    height: 40,
+    borderRadius: 12,
   },
   titleWrap: { flex: 1 },
   brandName: {

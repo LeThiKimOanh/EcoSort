@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
 import {
+  Image,
   Modal,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Switch,
@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "expo-router/js-tabs";
 import { useFocusEffect } from "expo-router/react-navigation";
 import { useRouter } from "expo-router";
@@ -24,6 +25,7 @@ import UserAvatar from "@/components/UserAvatar";
 import { useProfileContext } from "@/contexts/profile-context";
 import { removeToken } from "@/utils/storage";
 import { getMyStats } from "@/services/profile.service";
+import { COLLECTION } from "@/styles/collection.theme";
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -161,22 +163,24 @@ export default function ProfileScreen() {
     return "Tài khoản người dân";
   }, [profile.collectorStatus]);
 
-  const goBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-    router.replace("/(tabs)");
-  };
-
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <View style={styles.header}>
-        <Pressable onPress={goBack} style={styles.backButton}>
-          <Ionicons name="chevron-back" size={20} color="#111827" />
+        <Image
+          source={require("@/assets/images/logo-ecosort.jpg")}
+          style={styles.brandMark}
+        />
+        <View style={styles.headerCopy}>
+          <Text style={styles.headerKicker}>EcoSort</Text>
+          <Text style={styles.headerTitle}>Cá nhân</Text>
+        </View>
+        <Pressable
+          onPress={() => router.push("/(tabs)/profile/edit")}
+          style={styles.backButton}
+          accessibilityLabel="Chỉnh sửa hồ sơ"
+        >
+          <Ionicons name="create-outline" size={18} color={COLLECTION.green} />
         </Pressable>
-        <Text style={styles.headerTitle}>Profile</Text>
-        <View style={styles.headerSpace} />
       </View>
 
       <ScrollView
@@ -257,7 +261,8 @@ export default function ProfileScreen() {
         </View>
 
         <Text style={styles.sectionLabel}>Tài khoản</Text>
-        {menuItems.map((item) => {
+        <View style={styles.menuCard}>
+        {menuItems.map((item, index) => {
           const isLogout = item.action === "logout";
           const isToggle = item.action === "toggle";
           const isNotification = item.key === "notification";
@@ -268,6 +273,7 @@ export default function ProfileScreen() {
               key={item.key}
               style={[
                 styles.menuRow,
+                index < menuItems.length - 1 && styles.menuRowDivider,
                 isLogout && styles.menuRowLogout,
                 notifyHighlight && styles.menuRowNotify,
               ]}
@@ -350,6 +356,7 @@ export default function ProfileScreen() {
             </Pressable>
           );
         })}
+        </View>
       </ScrollView>
 
       {isLoading && (
@@ -403,47 +410,55 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F3F4F6",
-    paddingHorizontal: 20,
-    paddingTop: 8,
+    backgroundColor: COLLECTION.bg,
   },
   scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 6,
     paddingBottom: 24,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 12,
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 12,
+  },
+  brandMark: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+  },
+  headerCopy: { flex: 1 },
+  headerKicker: {
+    color: COLLECTION.greenMid,
+    fontSize: 12,
+    fontWeight: "800",
   },
   backButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#D1D5DB",
+    width: 40,
+    height: 40,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FFF",
+    backgroundColor: COLLECTION.greenPale,
   },
   headerTitle: {
-    fontSize: 24,
-    fontWeight: "700",
-    color: "#111827",
-  },
-  headerSpace: {
-    width: 36,
-    height: 36,
+    fontSize: 20,
+    fontWeight: "800",
+    color: COLLECTION.greenDark,
   },
   profileCard: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 12,
+    marginBottom: 14,
     backgroundColor: "#FFF",
-    borderRadius: 16,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
-    padding: 12,
+    borderColor: COLLECTION.border,
+    padding: 16,
+    ...COLLECTION.shadow,
   },
   profileTextWrap: {
     flex: 1,
@@ -484,18 +499,20 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontSize: 16,
-    fontWeight: "600",
-    color: "#202938",
-    marginTop: 2,
-    marginBottom: 8,
+    fontWeight: "800",
+    color: COLLECTION.greenDark,
+    marginTop: 6,
+    marginBottom: 10,
+    marginLeft: 2,
   },
   statsCard: {
     backgroundColor: "#FFF",
-    borderRadius: 16,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
-    padding: 12,
-    marginBottom: 12,
+    borderColor: COLLECTION.border,
+    padding: 16,
+    marginBottom: 14,
+    ...COLLECTION.shadow,
   },
   cardTitleRow: {
     flexDirection: "row",
@@ -510,11 +527,15 @@ const styles = StyleSheet.create({
   },
   statsRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    gap: 8,
   },
   statItem: {
     flex: 1,
     alignItems: "center",
+    backgroundColor: COLLECTION.greenPale,
+    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
   },
   statValue: {
     fontSize: 18,
@@ -529,11 +550,12 @@ const styles = StyleSheet.create({
   },
   activitiesCard: {
     backgroundColor: "#FFF",
-    borderRadius: 16,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
-    padding: 12,
-    marginBottom: 12,
+    borderColor: COLLECTION.border,
+    padding: 16,
+    marginBottom: 16,
+    ...COLLECTION.shadow,
   },
   activityRow: {
     flexDirection: "row",
@@ -565,17 +587,25 @@ const styles = StyleSheet.create({
     color: "#6B7280",
     lineHeight: 18,
   },
-  menuRow: {
+  menuCard: {
+    backgroundColor: "#FFF",
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: "#D1D5DB",
-    borderRadius: 14,
-    paddingVertical: 9,
-    paddingHorizontal: 12,
+    borderColor: COLLECTION.border,
+    overflow: "hidden",
+    ...COLLECTION.shadow,
+  },
+  menuRow: {
+    paddingVertical: 14,
+    paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#F9FAFB",
-    marginBottom: 10,
+    backgroundColor: "#FFF",
+  },
+  menuRowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: COLLECTION.borderLight,
   },
   menuRowLogout: {
     borderColor: "#F9BAC8",

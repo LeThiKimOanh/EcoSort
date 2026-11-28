@@ -27,9 +27,20 @@ export default function RootLayout() {
         <NotificationSoundWatcher />
         <CollectorArrivalAlert />
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-          <Stack>
-            <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
-            <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+          <Stack
+            screenOptions={{
+              animation: "fade",
+              animationDuration: 300,
+            }}
+          >
+            <Stack.Screen
+              name="(onboarding)"
+              options={{ headerShown: false, animation: "fade", animationDuration: 300 }}
+            />
+            <Stack.Screen
+              name="(auth)"
+              options={{ headerShown: false, animation: "fade", animationDuration: 300 }}
+            />
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="notifications" options={{ headerShown: false }} />
             <Stack.Screen name="collector-register" options={{ headerShown: false }} />

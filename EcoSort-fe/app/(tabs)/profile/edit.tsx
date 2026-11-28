@@ -3,7 +3,6 @@ import {
   Alert,
   Modal,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,10 +10,12 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 
 import { useSuccessToast } from "@/components/ui/SuccessToast";
 import { useProfileContext } from "@/contexts/profile-context";
+import { COLLECTION } from "@/styles/collection.theme";
 import {
   requestEmailChange,
   requestPhoneChange,
@@ -270,7 +271,7 @@ export default function EditProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <View style={styles.header}>
         <Pressable onPress={goBack} style={styles.backButton}>
           <Ionicons name="chevron-back" size={20} color="#111827" />
@@ -389,15 +390,15 @@ export default function EditProfileScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F3F4F6",
-    paddingHorizontal: 20,
-    paddingTop: 8,
+    backgroundColor: COLLECTION.bg,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 16,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    marginBottom: 8,
   },
   backButton: {
     width: 36,
@@ -419,14 +420,17 @@ const styles = StyleSheet.create({
     height: 36,
   },
   scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
     paddingBottom: 120,
   },
   formCard: {
-    borderRadius: 16,
+    borderRadius: 22,
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: "#E5E7EB",
-    padding: 14,
+    borderColor: COLLECTION.border,
+    padding: 16,
+    ...COLLECTION.shadow,
   },
   hint: {
     fontSize: 12,

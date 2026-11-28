@@ -18,44 +18,16 @@ import Animated, {
   useAnimatedStyle,
   withSpring,
 } from "react-native-reanimated";
+import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AuthNatureHero from "@/components/auth/AuthNatureHero";
 
-const PRIMARY = "#2ED17B";
+const PRIMARY = "#4B783F";
 const SURFACE = "#F6F8FA";
 const BORDER = "#E2E8F0";
 const TEXT_MAIN = "#1A1D23";
 const TEXT_MUTED = "#8A95A3";
-
-function EcoLogo() {
-  return (
-    <View style={logo.wrap}>
-      <View
-        style={[logo.wing, { transform: [{ rotate: "45deg" }], left: 2 }]}
-      />
-      <View
-        style={[logo.wing, { transform: [{ rotate: "-45deg" }], right: 2 }]}
-      />
-    </View>
-  );
-}
-
-const logo = StyleSheet.create({
-  wrap: {
-    width: 36,
-    height: 36,
-    justifyContent: "center",
-    alignItems: "center",
-    flexDirection: "row",
-  },
-  wing: {
-    width: 14,
-    height: 24,
-    backgroundColor: PRIMARY,
-    borderRadius: 7,
-    position: "absolute",
-  },
-});
 
 function InputField({
   label,
@@ -365,28 +337,27 @@ export default function RegisterScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Bar */}
-        <View style={styles.topBar}>
-          <Pressable
-            onPress={() => router.replace("/(auth)/login")}
-            style={styles.backBtn}
-            hitSlop={10}
-          >
-            <Text style={styles.backArrow}>‹</Text>
-          </Pressable>
-          <EcoLogo />
-        </View>
+        <Pressable
+          onPress={() => router.replace("/(auth)/login")}
+          hitSlop={12}
+          style={styles.backBtn}
+        >
+          <Text style={styles.backArrow}>‹</Text>
+        </Pressable>
 
-        {/* Heading */}
-        <View style={styles.headingBlock}>
-          <Text style={styles.heading}>Tham gia cùng{"\n"}EcoSoft</Text>
-          <Text style={styles.subheading}>
-            Đăng ký ngay và bắt đầu hành trình xanh cùng chúng tôi.
-          </Text>
-        </View>
-
-        {/* Form */}
-        <View style={styles.form}>
+        <AuthNatureHero
+          source={require("@/assets/videos/forest-breeze.mp4")}
+          title={"Tham gia cùng\nEcoSort"}
+          subtitle="Đăng ký ngay và bắt đầu hành trình xanh cùng chúng tôi."
+          corner={
+            <Image
+              source={require("@/assets/images/logo-ecosort-white.png")}
+              style={styles.videoLogo}
+              contentFit="contain"
+            />
+          }
+        />
+        <View>
           <InputField
             label="Họ và tên"
             placeholder="Nguyễn Văn A"
@@ -462,27 +433,20 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1, paddingHorizontal: 24 },
 
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 36,
-  },
   backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: BORDER,
-    justifyContent: "center",
-    alignItems: "center",
+    alignSelf: "flex-start",
+    marginBottom: 8,
   },
   backArrow: {
-    fontSize: 26,
-    color: TEXT_MAIN,
-    lineHeight: 30,
-    marginTop: -2,
-    marginLeft: -2,
+    fontSize: 34,
+    lineHeight: 36,
+    color: "#4B783F",
+    fontWeight: "500",
+  },
+
+  videoLogo: {
+    width: 54,
+    height: 54,
   },
 
   headingBlock: { marginBottom: 32 },
@@ -494,8 +458,6 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   subheading: { fontSize: 15, color: TEXT_MUTED, lineHeight: 22 },
-
-  form: { flex: 1 },
 
   primaryBtn: {
     height: 54,
@@ -515,7 +477,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    marginTop: 36,
+    marginTop: 18,
   },
   footerText: { fontSize: 15, color: TEXT_MUTED },
 });

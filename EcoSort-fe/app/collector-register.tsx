@@ -4,6 +4,7 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,25 +16,34 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
-import api from "@/constants/api";
 import { useProfileContext } from "@/contexts/profile-context";
 import {
   getMyCollectorApplication,
   submitCollectorRequest,
 } from "@/services/collector.service";
+import {
+  getScrapMaterialPrices,
+  type ScrapMaterialPrice,
+} from "@/services/scrap_material.service";
 import { getToken } from "@/utils/storage";
-
-type WasteCategory = { id: number; name: string };
+import ServiceAreaMapPicker from "@/components/map/ServiceAreaMapPicker";
+import { COLLECTION } from "@/styles/collection.theme";
 
 export default function CollectorRegisterScreen() {
   const router = useRouter();
   const { profile, refreshProfile } = useProfileContext();
   const [authChecked, setAuthChecked] = useState(false);
-  const [categories, setCategories] = useState<WasteCategory[]>([]);
+  const [materials, setMaterials] = useState<ScrapMaterialPrice[]>([]);
   const [loadingCats, setLoadingCats] = useState(true);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [vehicle, setVehicle] = useState("");
   const [serviceArea, setServiceArea] = useState("");
+  const [serviceGeo, setServiceGeo] = useState<{
+    latitude: number;
+    longitude: number;
+    diameterKm: number;
+  } | null>(null);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [lastAppNote, setLastAppNote] = useState<string | null>(null);
@@ -63,16 +73,10 @@ export default function CollectorRegisterScreen() {
     let alive = true;
     (async () => {
       try {
-        const res = await api.get<{ data?: WasteCategory[]; success?: boolean }>(
-          "/waste/categories",
-        );
-        const raw = res.data?.data;
-        const list = Array.isArray(raw)
-          ? raw.map((c: { id: number; name: string }) => ({ id: c.id, name: c.name }))
-          : [];
-        if (alive) setCategories(list);
+        const list = await getScrapMaterialPrices();
+        if (alive) setMaterials(Array.isArray(list) ? list : []);
       } catch {
-        if (alive) setCategories([]);
+        if (alive) setMaterials([]);
       } finally {
         if (alive) setLoadingCats(false);
       }
@@ -99,11 +103,32 @@ export default function CollectorRegisterScreen() {
     return undefined;
   }, [collectorStatus]);
 
+  const materialGroups = useMemo(() => {
+    const groups = new Map<string, ScrapMaterialPrice[]>();
+    for (const item of materials) {
+      const key = item.category_name?.trim() || "Khác";
+      const bucket = groups.get(key) ?? [];
+      bucket.push(item);
+      groups.set(key, bucket);
+    }
+    return [...groups.entries()];
+  }, [materials]);
+
+  const selectedMaterials = materials.filter((item) =>
+    selectedIds.includes(item.id),
+  );
+
   const toggleCategory = useCallback((id: number) => {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
   }, []);
+
+  const toggleAllMaterials = useCallback(() => {
+    setSelectedIds((prev) =>
+      prev.length === materials.length ? [] : materials.map((item) => item.id),
+    );
+  }, [materials]);
 
   const banner = useMemo(() => {
     if (collectorStatus === "approved") {
@@ -136,12 +161,15 @@ export default function CollectorRegisterScreen() {
       Alert.alert("Thiếu thông tin", "Nhập phương tiện / cách di chuyển khi thu gom.");
       return;
     }
-    if (area.length < 5) {
-      Alert.alert("Thiếu thông tin", "Nhập khu vực bạn có thể phục vụ (ít nhất 5 ký tự).");
+    if (area.length < 5 || !serviceGeo) {
+      Alert.alert(
+        "Thiếu khu vực",
+        "Hãy chọn khu vực phục vụ trên bản đồ.",
+      );
       return;
     }
     if (!selectedIds.length) {
-      Alert.alert("Chọn loại rác", "Chọn ít nhất một nhóm rác bạn có thể thu gom.");
+      Alert.alert("Chọn loại rác", "Chọn ít nhất một loại rác bạn có thể thu gom.");
       return;
     }
 
@@ -150,6 +178,9 @@ export default function CollectorRegisterScreen() {
       await submitCollectorRequest({
         vehicleType: v,
         serviceArea: area,
+        serviceLat: serviceGeo.latitude,
+        serviceLng: serviceGeo.longitude,
+        serviceDiameterKm: serviceGeo.diameterKm,
         acceptedCategoryIds: selectedIds,
         notes: notes.trim(),
       });
@@ -206,9 +237,43 @@ export default function CollectorRegisterScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.intro}>
-            Gửi đơn để trở thành người thu gom rác tái chế. Admin duyệt sau khi xem xét.
-          </Text>
+          <View style={styles.hero}>
+            <Image
+              source={require("@/assets/images/logo-ecosort.jpg")}
+              style={styles.heroLogo}
+            />
+            <Text style={styles.heroTitle}>
+              Trở thành người thu gom{" "}
+              <Ionicons name="bicycle" size={16} color={COLLECTION.green} />
+            </Text>
+            <Text style={styles.heroText}>
+              Nhận đơn gần nhà, thu phế liệu tận nơi và tăng thu nhập xanh cùng cộng đồng EcoSort.
+            </Text>
+          </View>
+
+          <View style={styles.perkRow}>
+            <View style={styles.perk}>
+              <View style={[styles.perkIcon, { backgroundColor: "#E4F2E8" }]}>
+                <Ionicons name="map-outline" size={18} color={COLLECTION.green} />
+              </View>
+              <Text style={styles.perkTitle}>Đơn quanh bạn</Text>
+              <Text style={styles.perkText}>Xem yêu cầu trên bản đồ</Text>
+            </View>
+            <View style={styles.perk}>
+              <View style={[styles.perkIcon, { backgroundColor: "#FFF7ED" }]}>
+                <Ionicons name="cash-outline" size={18} color="#B45309" />
+              </View>
+              <Text style={styles.perkTitle}>Thu nhập rõ</Text>
+              <Text style={styles.perkText}>Giá phế liệu tham khảo</Text>
+            </View>
+            <View style={styles.perk}>
+              <View style={[styles.perkIcon, { backgroundColor: "#EFF6FF" }]}>
+                <Ionicons name="people-outline" size={18} color="#1D4ED8" />
+              </View>
+              <Text style={styles.perkTitle}>Kết nối</Text>
+              <Text style={styles.perkText}>Người dân xác nhận đơn</Text>
+            </View>
+          </View>
 
           {banner ? (
             <View style={[styles.banner, { backgroundColor: banner.tone }]}>
@@ -244,40 +309,91 @@ export default function CollectorRegisterScreen() {
               />
 
               <Text style={styles.label}>Khu vực phục vụ</Text>
+              <ServiceAreaMapPicker
+                onPicked={(pick) => {
+                  setServiceArea(pick.description);
+                  setServiceGeo({
+                    latitude: pick.latitude,
+                    longitude: pick.longitude,
+                    diameterKm: pick.diameterKm,
+                  });
+                }}
+              />
               <TextInput
                 value={serviceArea}
                 onChangeText={setServiceArea}
-                placeholder="VD: các phường quanh Ngũ Hành Sơn, trong bán kính 5km..."
+                placeholder="Mô tả khu vực sẽ hiện sau khi bạn chọn trên bản đồ"
                 placeholderTextColor="#94A3B8"
                 style={[styles.input, styles.inputMulti]}
                 multiline
               />
 
-              <Text style={styles.label}>Loại rác có thể thu gom (chọn một hoặc nhiều)</Text>
-              {loadingCats ? (
-                <ActivityIndicator style={{ marginVertical: 16 }} />
-              ) : categories.length === 0 ? (
-                <Text style={styles.hintMuted}>
-                  Không tải được danh mục — kiểm tra backend và bảng waste_categories.
-                </Text>
-              ) : (
-                <View style={styles.chipsWrap}>
-                  {categories.map((c) => {
-                    const selected = selectedIds.includes(c.id);
-                    return (
-                      <Pressable
-                        key={c.id}
-                        onPress={() => toggleCategory(c.id)}
-                        style={[styles.chip, selected && styles.chipSelected]}
-                      >
-                        <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                          {c.name}
+              <Text style={styles.label}>Loại rác có thể thu gom</Text>
+              <View style={styles.pickerCard}>
+                <Pressable
+                  style={styles.pickerHead}
+                  onPress={() => setPickerOpen((open) => !open)}
+                >
+                  <View style={styles.pickerCopy}>
+                    <Text style={styles.pickerTitle}>
+                      Chọn loại rác bạn có thể thu gom
+                    </Text>
+                    <Text style={styles.pickerSummary} numberOfLines={2}>
+                      {selectedMaterials.length
+                        ? `Đã chọn ${selectedMaterials.length}: ${selectedMaterials
+                            .map((item) => item.name)
+                            .join(", ")}`
+                        : "Bấm để chọn một hoặc nhiều loại"}
+                    </Text>
+                  </View>
+                  <Ionicons
+                    name={pickerOpen ? "chevron-up" : "chevron-down"}
+                    size={18}
+                    color="#64748B"
+                  />
+                </Pressable>
+                {pickerOpen ? (
+                  loadingCats ? (
+                    <ActivityIndicator style={{ marginVertical: 16 }} />
+                  ) : materials.length === 0 ? (
+                    <Text style={styles.pickerEmpty}>
+                      Chưa có loại rác nào trong phạm vi mua bán.
+                    </Text>
+                  ) : (
+                    <View style={styles.pickerBody}>
+                      <Pressable onPress={toggleAllMaterials}>
+                        <Text style={styles.pickerAll}>
+                          {selectedIds.length === materials.length
+                            ? "Bỏ chọn tất cả"
+                            : "Chọn tất cả"}
                         </Text>
                       </Pressable>
-                    );
-                  })}
-                </View>
-              )}
+                      {materialGroups.map(([group, items]) => (
+                        <View key={group}>
+                          <Text style={styles.pickerGroup}>{group}</Text>
+                          {items.map((item) => {
+                            const selected = selectedIds.includes(item.id);
+                            return (
+                              <Pressable
+                                key={item.id}
+                                style={styles.checkRow}
+                                onPress={() => toggleCategory(item.id)}
+                              >
+                                <Ionicons
+                                  name={selected ? "checkbox" : "square-outline"}
+                                  size={22}
+                                  color={selected ? "#0A704F" : "#94A3B8"}
+                                />
+                                <Text style={styles.checkText}>{item.name}</Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                      ))}
+                    </View>
+                  )
+                ) : null}
+              </View>
 
               <Text style={styles.label}>Ghi chú (tuỳ chọn)</Text>
               <TextInput
@@ -307,7 +423,7 @@ export default function CollectorRegisterScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: COLLECTION.bg,
   },
   centered: {
     justifyContent: "center",
@@ -320,7 +436,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
     paddingBottom: 8,
   },
   backCircle: {
@@ -341,6 +457,69 @@ const styles = StyleSheet.create({
   scroll: {
     paddingHorizontal: 20,
     paddingBottom: 40,
+  },
+  hero: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: COLLECTION.border,
+    padding: 18,
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  heroLogo: {
+    width: 88,
+    height: 88,
+    borderRadius: 20,
+    marginBottom: 12,
+  },
+  heroTitle: {
+    fontSize: 20,
+    fontWeight: "800",
+    color: COLLECTION.greenDark,
+    textAlign: "center",
+  },
+  heroText: {
+    marginTop: 6,
+    fontSize: 13,
+    lineHeight: 20,
+    color: COLLECTION.muted,
+    textAlign: "center",
+  },
+  perkRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 8,
+  },
+  perk: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLLECTION.border,
+    padding: 10,
+    alignItems: "center",
+  },
+  perkIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  perkTitle: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: COLLECTION.greenDark,
+    textAlign: "center",
+  },
+  perkText: {
+    marginTop: 3,
+    fontSize: 11,
+    lineHeight: 15,
+    color: COLLECTION.muted,
+    textAlign: "center",
   },
   intro: {
     fontSize: 14,
@@ -410,30 +589,69 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginBottom: 8,
   },
-  chipsWrap: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
+  pickerCard: {
     backgroundColor: "#FFF",
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: "#E2E8F0",
+    overflow: "hidden",
   },
-  chipSelected: {
-    backgroundColor: "#E8F8EF",
-    borderColor: "#0A704F",
+  pickerHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
-  chipText: {
+  pickerCopy: {
+    flex: 1,
+  },
+  pickerTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#0F172A",
+  },
+  pickerSummary: {
+    marginTop: 3,
+    fontSize: 12,
+    lineHeight: 17,
+    color: "#64748B",
+  },
+  pickerBody: {
+    borderTopWidth: 1,
+    borderTopColor: "#E2E8F0",
+    paddingHorizontal: 14,
+    paddingBottom: 8,
+  },
+  pickerAll: {
+    marginTop: 10,
     fontSize: 13,
-    color: "#475569",
-  },
-  chipTextSelected: {
-    fontWeight: "600",
+    fontWeight: "700",
     color: "#0A704F",
+  },
+  pickerGroup: {
+    marginTop: 12,
+    marginBottom: 2,
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#64748B",
+  },
+  pickerEmpty: {
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+    fontSize: 13,
+    color: "#94A3B8",
+  },
+  checkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 8,
+  },
+  checkText: {
+    flex: 1,
+    fontSize: 15,
+    color: "#0F172A",
   },
   cta: {
     marginTop: 28,
