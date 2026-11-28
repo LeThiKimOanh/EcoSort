@@ -1,5 +1,5 @@
 import React, { useCallback } from "react";
-import { Text, TouchableOpacity, View, ImageBackground } from "react-native";
+import { Image, Text, TouchableOpacity, View, ImageBackground } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import UserAvatar from "@/components/UserAvatar";
@@ -44,9 +44,10 @@ export default function HeaderGreeting({ user }: Props) {
       <View style={styles.headerDecorCircle} />
       <View style={styles.headerTopRow}>
         <View style={styles.logoContainer}>
-          <View style={styles.logoMark}>
-            <Ionicons name="leaf" size={19} color="#FFFFFF" />
-          </View>
+          <Image
+            source={require("@/assets/images/logo-ecosort.jpg")}
+            style={styles.logoMark}
+          />
           <View>
             <Text style={styles.logoText}>EcoSort</Text>
             <Text style={styles.logoCaption}>

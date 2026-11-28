@@ -3,18 +3,20 @@ import {
   ActivityIndicator,
   Alert,
   Pressable,
-  SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { SafeAreaView } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 
 import UserAvatar from "@/components/UserAvatar";
 import { useSuccessToast } from "@/components/ui/SuccessToast";
 import { useProfileContext } from "@/contexts/profile-context";
+import { COLLECTION } from "@/styles/collection.theme";
 
 export default function ProfileDetailsScreen() {
   const router = useRouter();
@@ -69,15 +71,19 @@ export default function ProfileDetailsScreen() {
   const avatarUri = profile.avatarUrl?.trim() || "";
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <View style={styles.header}>
         <Pressable onPress={goBack} style={styles.backButton}>
-          <Ionicons name="chevron-back" size={20} color="#111827" />
+          <Ionicons name="chevron-back" size={20} color={COLLECTION.greenDark} />
         </Pressable>
-        <Text style={styles.title}>Profile</Text>
+        <Text style={styles.title}>Hồ sơ</Text>
         <View style={styles.placeholder} />
       </View>
 
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scroll}
+      >
       <View style={styles.card}>
         <Pressable
           onPress={pickAvatar}
@@ -165,6 +171,7 @@ export default function ProfileDetailsScreen() {
           <Text style={styles.editButtonText}>Chỉnh sửa hồ sơ</Text>
         </Pressable>
       </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -172,15 +179,20 @@ export default function ProfileDetailsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: COLLECTION.bg,
+  },
+  scroll: {
     paddingHorizontal: 20,
-    paddingTop: 8,
+    paddingBottom: 32,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 24,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 8,
+    marginBottom: 8,
   },
   backButton: {
     width: 36,
@@ -203,13 +215,14 @@ const styles = StyleSheet.create({
   },
   card: {
     borderWidth: 1,
-    borderColor: "#E5E7EB",
-    borderRadius: 16,
+    borderColor: COLLECTION.border,
+    borderRadius: 24,
     backgroundColor: "#FFFFFF",
-    marginTop: 28,
-    paddingHorizontal: 14,
-    paddingBottom: 16,
-    paddingTop: 34,
+    marginTop: 36,
+    paddingHorizontal: 18,
+    paddingBottom: 18,
+    paddingTop: 40,
+    ...COLLECTION.shadow,
   },
   avatarWrap: {
     alignSelf: "center",
@@ -326,7 +339,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
     height: 46,
     borderRadius: 999,
-    backgroundColor: "#1F2937",
+    backgroundColor: COLLECTION.green,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",

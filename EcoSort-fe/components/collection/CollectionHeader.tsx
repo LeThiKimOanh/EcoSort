@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useRef } from "react";
 import {
   Animated,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -63,9 +64,10 @@ export default function CollectionHeader({
         <Ionicons name="chevron-back" size={18} color={COLLECTION.greenDark} />
       </Pressable>
 
-      <View style={styles.brandMark}>
-        <Ionicons name="bicycle" size={18} color="#FFFFFF" />
-      </View>
+      <Image
+        source={require("@/assets/images/logo-ecosort.jpg")}
+        style={styles.brandMark}
+      />
 
       <View style={styles.titleWrap}>
         <Text style={styles.eyebrow}>{eyebrow}</Text>
@@ -106,12 +108,9 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.75, transform: [{ scale: 0.97 }] },
   brandMark: {
-    width: 36,
-    height: 36,
-    borderRadius: 13,
-    backgroundColor: COLLECTION.green,
-    alignItems: "center",
-    justifyContent: "center",
+    width: 40,
+    height: 40,
+    borderRadius: 12,
   },
   titleWrap: { flex: 1, minWidth: 0 },
   eyebrow: {

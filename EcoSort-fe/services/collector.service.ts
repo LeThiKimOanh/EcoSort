@@ -46,6 +46,9 @@ export type CollectorApplicationDto = {
 export async function submitCollectorRequest(payload: {
   vehicleType: string;
   serviceArea: string;
+  serviceLat: number;
+  serviceLng: number;
+  serviceDiameterKm: number;
   acceptedCategoryIds: number[];
   notes?: string;
 }): Promise<ProfileData> {
@@ -54,6 +57,9 @@ export async function submitCollectorRequest(payload: {
     {
       vehicleType: payload.vehicleType,
       serviceArea: payload.serviceArea,
+      serviceLat: payload.serviceLat,
+      serviceLng: payload.serviceLng,
+      serviceDiameterKm: payload.serviceDiameterKm,
       acceptedCategoryIds: payload.acceptedCategoryIds,
       notes: payload.notes ?? "",
     },

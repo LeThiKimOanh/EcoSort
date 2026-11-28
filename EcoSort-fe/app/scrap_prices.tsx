@@ -361,7 +361,7 @@ export default function ScrapPricesScreen() {
         }
       />
 
-      <FadeIn delay={50}>
+      <FadeIn>
       <View style={styles.searchContainer}>
         <View style={styles.searchWrap}>
           <Ionicons name="search-outline" size={17} color={COLLECTION.muted} />

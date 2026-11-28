@@ -9,11 +9,32 @@ function escapeHtml(text) {
   return div.innerHTML;
 }
 
+let scrapNameById = new Map();
+
+async function ensureScrapNames() {
+  try {
+    const data = await API.SCRAP_MATERIALS.LIST("all");
+    const items = Array.isArray(data?.data) ? data.data : [];
+    scrapNameById = new Map(
+      items.map((item) => [Number(item.id), String(item.name || "").trim()]),
+    );
+  } catch {
+    scrapNameById = new Map();
+  }
+}
+
 function formatCategories(ids) {
   if (ids == null) return "-";
-  if (Array.isArray(ids)) return escapeHtml(ids.join(", "));
-  if (typeof ids === "object") return escapeHtml(JSON.stringify(ids));
-  return escapeHtml(String(ids));
+  if (!Array.isArray(ids)) {
+    if (typeof ids === "object") return escapeHtml(JSON.stringify(ids));
+    return escapeHtml(String(ids));
+  }
+  if (!ids.length) return "-";
+  return escapeHtml(
+    ids
+      .map((id) => scrapNameById.get(Number(id)) || `#${id}`)
+      .join(", "),
+  );
 }
 
 function formatDate(iso) {
@@ -59,6 +80,7 @@ async function loadList() {
   tbody.innerHTML = `<tr><td colspan="7" class="text-center">Đang tải...</td></tr>`;
 
   try {
+    await ensureScrapNames();
     const data = await API.ADMIN_COLLECTOR.LIST();
     const items = Array.isArray(data.items) ? data.items : [];
 
@@ -76,11 +98,21 @@ async function loadList() {
         const emailPhone = `
           <div>${escapeHtml(row.email || "-")}</div>
           <div class="muted" style="font-size:11px">${escapeHtml(row.phone || "-")}</div>`;
+        const lat = Number(row.serviceLat);
+        const lng = Number(row.serviceLng);
+        const diameter = Number(row.serviceDiameterKm);
+        const hasArea =
+          Number.isFinite(lat) && Number.isFinite(lng) && diameter > 0;
         const area = `
           <strong>${escapeHtml(row.vehicleType || "-")}</strong>
           <div class="muted" style="font-size:12px;margin-top:4px;line-height:1.4">${escapeHtml(
             row.serviceArea || "",
           )}</div>
+          ${
+            hasArea
+              ? `<button type="button" class="btn-map btn-area" data-id="${escapeHtml(String(row.id))}">Xem phạm vi trên bản đồ</button>`
+              : `<div class="muted" style="margin-top:6px">Đơn này chưa lưu vị trí bản đồ.</div>`
+          }
           <div class="muted" style="font-size:11px;margin-top:4px">${escapeHtml(row.district || "")} · ${escapeHtml(
             row.address || "",
           )}</div>`;
@@ -105,6 +137,19 @@ async function loadList() {
       })
       .join("");
 
+    const picks = new Map(items.map((row) => [String(row.id), row]));
+    tbody.querySelectorAll(".btn-area").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const row = picks.get(btn.getAttribute("data-id"));
+        if (!row || typeof window.ecosortOpenServiceArea !== "function") return;
+        window.ecosortOpenServiceArea({
+          latitude: row.serviceLat,
+          longitude: row.serviceLng,
+          diameterKm: row.serviceDiameterKm,
+          description: row.serviceArea || "",
+        });
+      });
+    });
     tbody.querySelectorAll(".btn-approve").forEach((btn) => {
       btn.addEventListener("click", () => approveOne(Number(btn.getAttribute("data-id"))));
     });

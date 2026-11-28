@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import {
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -178,9 +179,10 @@ export default function CollectionHubScreen() {
     <SafeAreaView style={styles.container} edges={["top"]}>
       {/* Compact brand header — like Quét rác */}
       <View style={styles.topBar}>
-        <View style={styles.brandMark}>
-          <Ionicons name="leaf" size={18} color="#FFF" />
-        </View>
+        <Image
+          source={require("@/assets/images/logo-ecosort.jpg")}
+          style={styles.brandMark}
+        />
         <View style={styles.topText}>
           <Text style={styles.brandName}>EcoSort</Text>
           <Text style={styles.topTitle}>Thu gom · Kết nối xanh</Text>
@@ -199,7 +201,7 @@ export default function CollectionHubScreen() {
         </FadeIn>
 
         {isCollector && summary ? (
-          <FadeIn delay={60}>
+          <FadeIn>
             <View style={styles.statsRow}>
               <MiniStat
                 label="Đã nhận"
@@ -217,35 +219,30 @@ export default function CollectionHubScreen() {
           </FadeIn>
         ) : null}
 
-        <FadeIn delay={100}>
+        <FadeIn>
           <View style={styles.sectionHead}>
             <Text style={styles.sectionTitle}>Dành cho bạn</Text>
             <Text style={styles.sectionHint}>Người bán phế liệu</Text>
           </View>
-          <View style={styles.grid}>
-            {(isCollector
-              ? residentItems.map((item) =>
-                  item.key === "my-posts"
-                    ? {
-                        ...item,
-                        title: "Đơn thu gom của tôi",
-                        subtitle: "Yêu cầu đã gửi",
-                      }
-                    : item,
-                )
-              : residentItems
-            ).map((item) => (
-              <FeatureTile
-                key={item.key}
-                item={item}
-                wide={item.key === "scrap-prices"}
-              />
-            ))}
-          </View>
+          <FeatureGrid
+            items={
+              isCollector
+                ? residentItems.map((item) =>
+                    item.key === "my-posts"
+                      ? {
+                          ...item,
+                          title: "Quản lí đơn thu gom",
+                          subtitle: "Yêu cầu đã gửi",
+                        }
+                      : item,
+                  )
+                : residentItems
+            }
+          />
         </FadeIn>
 
         {!isCollector ? (
-          <FadeIn delay={160}>
+          <FadeIn>
             <Pressable
               style={({ pressed }) => [
                 styles.cta,
@@ -280,16 +277,12 @@ export default function CollectionHubScreen() {
             </Pressable>
           </FadeIn>
         ) : (
-          <FadeIn delay={160}>
+          <FadeIn>
             <View style={styles.sectionHead}>
-              <Text style={styles.sectionTitle}>Quản lí đơn thu gom</Text>
+              <Text style={styles.sectionTitle}>Người thu gom</Text>
               <Text style={styles.sectionHint}>Công cụ nhận đơn</Text>
             </View>
-            <View style={styles.grid}>
-              {collectorItems.map((item) => (
-                <FeatureTile key={item.key} item={item} />
-              ))}
-            </View>
+            <FeatureGrid items={collectorItems} />
           </FadeIn>
         )}
       </ScrollView>
@@ -302,6 +295,21 @@ function MiniStat({ label, value }: { label: string; value: string }) {
     <View style={styles.miniStat}>
       <Text style={styles.miniValue}>{value}</Text>
       <Text style={styles.miniLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function FeatureGrid({ items }: { items: HubItem[] }) {
+  const lastWide = items.length % 2 === 1;
+  return (
+    <View style={styles.grid}>
+      {items.map((item, index) => (
+        <FeatureTile
+          key={item.key}
+          item={item}
+          wide={lastWide && index === items.length - 1}
+        />
+      ))}
     </View>
   );
 }
@@ -338,12 +346,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   brandMark: {
-    width: 38,
-    height: 38,
-    borderRadius: 14,
-    backgroundColor: COLLECTION.green,
-    alignItems: "center",
-    justifyContent: "center",
+    width: 40,
+    height: 40,
+    borderRadius: 12,
   },
   topText: { flex: 1 },
   brandName: {

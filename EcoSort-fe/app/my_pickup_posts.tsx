@@ -398,7 +398,7 @@ export default function MyPickupPostsScreen() {
         </View>
       ) : null}
 
-      <FadeIn delay={60}>
+      <FadeIn>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}

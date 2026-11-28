@@ -9,19 +9,19 @@ type Props = {
 
 export default function FadeIn({ children, delay = 0, style }: Props) {
   const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(16)).current;
+  const translateY = useRef(new Animated.Value(8)).current;
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(opacity, {
         toValue: 1,
-        duration: 360,
+        duration: 300,
         delay,
         useNativeDriver: true,
       }),
       Animated.timing(translateY, {
         toValue: 0,
-        duration: 360,
+        duration: 300,
         delay,
         useNativeDriver: true,
       }),

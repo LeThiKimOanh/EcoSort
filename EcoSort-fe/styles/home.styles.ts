@@ -47,12 +47,9 @@ const styles = StyleSheet.create({
   },
   logoContainer: { flexDirection: "row", alignItems: "center", gap: 10 },
   logoMark: {
-    width: 36,
-    height: 36,
-    borderRadius: 13,
-    backgroundColor: colors.green,
-    alignItems: "center",
-    justifyContent: "center",
+    width: 40,
+    height: 40,
+    borderRadius: 12,
   },
   logoText: {
     color: colors.greenDark,

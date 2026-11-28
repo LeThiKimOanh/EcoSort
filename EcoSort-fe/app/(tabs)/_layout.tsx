@@ -1,7 +1,7 @@
 import { Tabs } from "expo-router";
 import { Ionicons, Feather } from "@expo/vector-icons";
 import { ReactNode } from "react";
-import { Text, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Easing, Text, StyleSheet, useWindowDimensions, View } from "react-native";
 
 const TAB_COUNT = 5;
 
@@ -36,8 +36,33 @@ export default function TabLayout() {
 
   return (
     <Tabs
+      detachInactiveScreens={false}
       screenOptions={{
         headerShown: false,
+        animation: "shift",
+        transitionSpec: {
+          animation: "timing",
+          config: {
+            duration: 340,
+            easing: Easing.bezier(0.16, 1, 0.3, 1),
+          },
+        },
+        sceneStyleInterpolator: ({ current }) => ({
+          sceneStyle: {
+            opacity: current.progress.interpolate({
+              inputRange: [-1, 0, 1],
+              outputRange: [0.72, 1, 0.72],
+            }),
+            transform: [
+              {
+                translateX: current.progress.interpolate({
+                  inputRange: [-1, 0, 1],
+                  outputRange: [-8, 0, 8],
+                }),
+              },
+            ],
+          },
+        }),
         tabBarStyle: styles.tabBar,
         tabBarShowLabel: false,
         tabBarItemStyle: styles.tabBarItem,
