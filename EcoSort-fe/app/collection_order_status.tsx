@@ -18,6 +18,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import CollectionLiveMap from "@/components/post/CollectionLiveMap";
+import { ensureChatConversation } from "@/services/chat.service";
 import { COLLECTION } from "@/styles/collection.theme";
 import {
   getCollectionPostById,
@@ -73,6 +74,7 @@ export default function CollectionOrderStatusScreen() {
   const [phone, setPhone] = useState("");
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [chatOpening, setChatOpening] = useState(false);
 
   useEffect(() => {
     if (!postId) {
@@ -139,11 +141,31 @@ export default function CollectionOrderStatusScreen() {
     Linking.openURL(`tel:${value}`);
   };
 
-  const openChat = () => {
-    showAppDialog(
-      "Liên hệ",
-      "Tính năng chat sẽ mở ở màn hình riêng giữa bạn và người thu gom. Phần này sẽ làm sau.",
-    );
+  const openChat = async () => {
+    if (!postId || chatOpening) {
+      if (!postId) showAppDialog("Không mở được chat", "Thiếu mã đơn thu gom.");
+      return;
+    }
+
+    try {
+      setChatOpening(true);
+      const conversation = await ensureChatConversation(postId);
+      router.push({
+        pathname: "/chat",
+        params: {
+          conversationId: conversation.conversation_id,
+          participantName: conversation.participant_name || collectorName || "",
+          postTitle: conversation.post_title || post?.title || "Đơn thu gom",
+        },
+      });
+    } catch (err: any) {
+      showAppDialog(
+        "Không mở được chat",
+        err?.response?.data?.message || "Không tải được phòng chat của đơn này.",
+      );
+    } finally {
+      setChatOpening(false);
+    }
   };
 
   const pickup = mapPoint(post?.latitude, post?.longitude);
@@ -235,13 +257,19 @@ export default function CollectionOrderStatusScreen() {
                   <Ionicons name="call-outline" size={16} color={COLLECTION.green} />
                   <Text style={styles.actionText}>Gọi điện</Text>
                 </Pressable>
-                <Pressable style={styles.actionChip} onPress={openChat}>
+                <Pressable
+                  style={[styles.actionChip, chatOpening && styles.actionChipDisabled]}
+                  onPress={() => void openChat()}
+                  disabled={chatOpening}
+                >
                   <Ionicons
                     name="chatbubble-ellipses-outline"
                     size={16}
                     color={COLLECTION.green}
                   />
-                  <Text style={styles.actionText}>Chat</Text>
+                  <Text style={styles.actionText}>
+                    {chatOpening ? "Đang mở..." : "Chat"}
+                  </Text>
                 </Pressable>
               </View>
             </View>
@@ -452,6 +480,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: COLLECTION.greenPale,
   },
+  actionChipDisabled: { opacity: 0.6 },
   actionText: { color: COLLECTION.green, fontWeight: "800" },
   routeBtn: {
     minHeight: 46,

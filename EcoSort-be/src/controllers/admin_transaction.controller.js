@@ -1,6 +1,8 @@
 const pool = require("../config/db");
 const collectionPostModel = require("../models/collectionPost.model");
 const notificationModel = require("../models/notification.model");
+const chatModel = require("../models/chat.model");
+const { emitConversationsClosed } = require("../socket/chat.socket");
 
 const ALLOWED_STATUSES = new Set([
   "WAITING_COLLECTOR",
@@ -111,8 +113,16 @@ const updateTransactionStatus = async (req, res) => {
     if (status === "CANCELLED") {
       await collectionPostModel.cancelPendingOffersForPost(client, postId);
     }
+    const closedConversationIds = ["COMPLETED", "CANCELLED"].includes(status)
+      ? await chatModel.closeConversationsForPost(client, postId)
+      : [];
 
     await client.query("COMMIT");
+    emitConversationsClosed(
+      req.app.get("io"),
+      closedConversationIds,
+      status.toLowerCase(),
+    );
 
     await notificationModel.createNotification({
       user_id: updated.user_id,

@@ -1,6 +1,13 @@
 import api from "../constants/api";
 
-export const uploadImage = async (imageUri: string) => {
+export type UploadedImageAsset = {
+  imageUrl: string;
+  publicId: string;
+};
+
+export const uploadImageAsset = async (
+  imageUri: string,
+): Promise<UploadedImageAsset> => {
   const formData = new FormData();
 
   formData.append("image", {
@@ -9,11 +16,19 @@ export const uploadImage = async (imageUri: string) => {
     type: "image/jpeg",
   } as any);
 
-  const res = await api.post("/upload/image", formData, {
+  const res = await api.post<{
+    imageUrl: string;
+    publicId: string;
+  }>("/upload/image", formData, {
     headers: {
       "Content-Type": "multipart/form-data",
     },
   });
 
-  return res.data.imageUrl;
+  return res.data;
+};
+
+export const uploadImage = async (imageUri: string) => {
+  const asset = await uploadImageAsset(imageUri);
+  return asset.imageUrl;
 };

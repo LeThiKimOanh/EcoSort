@@ -677,7 +677,7 @@ export default function CollectionPostDetailScreen() {
     const numericValue = Number(value);
 
     return Number.isFinite(numericValue)
-      ? `${Math.round(numericValue).toLocaleString("vi-VN")} đ`
+      ? `${Math.round(numericValue * 1000).toLocaleString("vi-VN")} VND`
       : null;
   };
   const formatDate = (value: string) => {

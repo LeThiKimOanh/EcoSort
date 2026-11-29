@@ -3,6 +3,7 @@ const db = require("../config/db");
 const { adminJwtRequired } = require("../middleware/admin.middleware");
 const adminCollectorController = require("../controllers/admin_collector.controller");
 const adminTransactionController = require("../controllers/admin_transaction.controller");
+const adminChatController = require("../controllers/adminChat.controller");
 const revokeController = require("../controllers/collector_revoke.controller");
 const scrapMaterialController = require("../controllers/scrapMaterial.controller");
 const upload = require("../middleware/upload");
@@ -33,6 +34,17 @@ router.patch(
   "/collection-transactions/:id/status",
   adminJwtRequired,
   adminTransactionController.updateTransactionStatus,
+);
+router.get("/chats", adminJwtRequired, adminChatController.listChats);
+router.get(
+  "/chats/:conversationId/messages",
+  adminJwtRequired,
+  adminChatController.listMessages,
+);
+router.get(
+  "/chats/:conversationId",
+  adminJwtRequired,
+  adminChatController.getChatDetail,
 );
 
 // Quản lý yêu cầu hủy tư cách (collector tự gửi)

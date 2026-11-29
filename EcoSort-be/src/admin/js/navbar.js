@@ -7,7 +7,7 @@ function topbarAvatarPlaceholder() {
   );
 }
 
-const NAVBAR_CACHE_KEY = "ecosort-admin-navbar-v5";
+const NAVBAR_CACHE_KEY = "ecosort-admin-navbar-v6";
 
 function renderNavbar(html) {
   const template = document.createElement("template");
@@ -153,6 +153,7 @@ function setActiveNavLink() {
     "collectors.html",
     "admin-profile.html",
     "collection-posts.html",
+    "chat-management.html",
     "collection-points.html",
   ];
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -28,23 +28,23 @@ import { resolveAvatarDisplayUrl } from "@/utils/avatar-display-url";
 // ─── Từ điển dịch sang tiếng Việt ───────────────────────────────────────────
 const VIETNAMESE_NAMES: Record<string, string> = {
   "glass bottle": "Chai thủy tinh",
-  "battery": "Pin / Ắc quy",
+  battery: "Pin / Ắc quy",
   "electronic waste": "Rác thải điện tử (E-waste)",
   "aluminum foil": "Màng nhôm / Giấy bạc",
   "drink can": "Lon nhôm / Lon nước ngọt",
   "metal cap": "Nắp chai kim loại",
   "food waste": "Rác thực phẩm hữu cơ",
-  "cigarette": "Đầu lọc thuốc lá",
-  "cardboard": "Bìa carton cứng",
-  "carton": "Vỏ hộp carton / Hộp sữa",
-  "paper": "Giấy vụn / Sách báo cũ",
+  cigarette: "Đầu lọc thuốc lá",
+  cardboard: "Bìa carton cứng",
+  carton: "Vỏ hộp carton / Hộp sữa",
+  paper: "Giấy vụn / Sách báo cũ",
   "paper cup": "Cốc giấy / Ly giấy",
   "plastic bottle": "Chai nhựa (PET / HDPE)",
   "plastic bag": "Túi nilon / Túi nhựa",
   "plastic cup": "Cốc nhựa dùng 1 lần",
   "plastic wrapper": "Màng bọc / Bao bì nhựa",
-  "straw": "Ống hút nhựa",
-  "diaper": "Tã bỉm dùng 1 lần",
+  straw: "Ống hút nhựa",
+  diaper: "Tã bỉm dùng 1 lần",
   "mixed trash": "Rác thải hỗn hợp",
 };
 
@@ -144,8 +144,10 @@ function getCategoryMeta(cat?: string | null): CategoryMeta {
 function formatVND(val: number | string | null | undefined): string | null {
   if (val === null || val === undefined || val === "") return null;
   const n = Number(val);
-  if (isNaN(n) || n <= 0) return null;
-  return n.toLocaleString("vi-VN");
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 3 }).format(
+    n * 1000,
+  );
 }
 
 // ─── Animated Card Component ─────────────────────────────────────────────────
@@ -154,8 +156,8 @@ interface CardProps {
   index: number;
 }
 
-const ScrapCard = React.memo(({ item, index }: CardProps) => {
-  const anim = useRef(new Animated.Value(0)).current;
+const ScrapCard = React.memo(function ScrapCard({ item, index }: CardProps) {
+  const [anim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     Animated.timing(anim, {
@@ -177,10 +179,11 @@ const ScrapCard = React.memo(({ item, index }: CardProps) => {
   let priceText = "Liên hệ";
   let hasPrice = false;
   if (minVnd && maxVnd) {
-    priceText = minVnd === maxVnd ? `${minVnd} đ` : `${minVnd} – ${maxVnd} đ`;
+    priceText =
+      minVnd === maxVnd ? `${minVnd} VND` : `${minVnd} – ${maxVnd} VND`;
     hasPrice = true;
   } else if (minVnd || maxVnd) {
-    priceText = `${minVnd || maxVnd} đ`;
+    priceText = `${minVnd || maxVnd} VND`;
     hasPrice = true;
   }
 
@@ -238,7 +241,11 @@ const ScrapCard = React.memo(({ item, index }: CardProps) => {
               </View>
             ) : (
               <View style={styles.nonRecyclablePill}>
-                <Ionicons name="alert-circle-outline" size={11} color="#B91C1C" />
+                <Ionicons
+                  name="alert-circle-outline"
+                  size={11}
+                  color="#B91C1C"
+                />
                 <Text style={styles.nonRecyclableText}>Xử lý riêng</Text>
               </View>
             )}
@@ -253,14 +260,27 @@ const ScrapCard = React.memo(({ item, index }: CardProps) => {
         <View style={styles.priceLabelWrap}>
           <Text style={styles.priceLabel}>GIÁ THU MUA DỰ KIẾN</Text>
           <Text style={styles.unitText}>
-            Đơn vị tính: <Text style={styles.unitBold}>{item.unit || "kg"}</Text>
+            Đơn vị tính:{" "}
+            <Text style={styles.unitBold}>{item.unit || "kg"}</Text>
           </Text>
         </View>
-        <View style={[styles.priceBox, hasPrice ? styles.priceBoxActive : styles.priceBoxContact]}>
-          <Text style={[styles.priceValue, hasPrice ? styles.priceValueActive : styles.priceValueContact]}>
+        <View
+          style={[
+            styles.priceBox,
+            hasPrice ? styles.priceBoxActive : styles.priceBoxContact,
+          ]}
+        >
+          <Text
+            style={[
+              styles.priceValue,
+              hasPrice ? styles.priceValueActive : styles.priceValueContact,
+            ]}
+          >
             {priceText}
           </Text>
-          {hasPrice && <Text style={styles.priceUnit}>/{item.unit || "kg"}</Text>}
+          {hasPrice && (
+            <Text style={styles.priceUnit}>/{item.unit || "kg"}</Text>
+          )}
         </View>
       </View>
     </Animated.View>
@@ -292,8 +312,23 @@ export default function ScrapPricesScreen() {
   }, []);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    let active = true;
+
+    getScrapMaterialPrices()
+      .then((result) => {
+        if (active) setData(result || []);
+      })
+      .catch(() => {
+        if (active) setError(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Unique categories translated
   const categories = useMemo(() => {
@@ -362,25 +397,33 @@ export default function ScrapPricesScreen() {
       />
 
       <FadeIn>
-      <View style={styles.searchContainer}>
-        <View style={styles.searchWrap}>
-          <Ionicons name="search-outline" size={17} color={COLLECTION.muted} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Tìm theo tên phế liệu (nhôm, giấy, chai...)"
-            placeholderTextColor={COLLECTION.soft}
-            value={search}
-            onChangeText={setSearch}
-            returnKeyType="search"
-            autoCorrect={false}
-          />
-          {search.length > 0 && (
-            <Pressable onPress={() => setSearch("")} hitSlop={8}>
-              <Ionicons name="close-circle" size={18} color={COLLECTION.soft} />
-            </Pressable>
-          )}
+        <View style={styles.searchContainer}>
+          <View style={styles.searchWrap}>
+            <Ionicons
+              name="search-outline"
+              size={17}
+              color={COLLECTION.muted}
+            />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Tìm theo tên phế liệu (nhôm, giấy, chai...)"
+              placeholderTextColor={COLLECTION.soft}
+              value={search}
+              onChangeText={setSearch}
+              returnKeyType="search"
+              autoCorrect={false}
+            />
+            {search.length > 0 && (
+              <Pressable onPress={() => setSearch("")} hitSlop={8}>
+                <Ionicons
+                  name="close-circle"
+                  size={18}
+                  color={COLLECTION.soft}
+                />
+              </Pressable>
+            )}
+          </View>
         </View>
-      </View>
       </FadeIn>
 
       {categories.length > 0 && (
@@ -393,7 +436,10 @@ export default function ScrapPricesScreen() {
           >
             {/* Chip Tất cả */}
             <Pressable
-              style={[styles.chip, selectedCategory === null && styles.chipActive]}
+              style={[
+                styles.chip,
+                selectedCategory === null && styles.chipActive,
+              ]}
               onPress={() => setSelectedCategory(null)}
             >
               <Text
@@ -413,11 +459,11 @@ export default function ScrapPricesScreen() {
                 <Pressable
                   key={cat.key}
                   style={[styles.chip, active && styles.chipActive]}
-                  onPress={() =>
-                    setSelectedCategory(active ? null : cat.key)
-                  }
+                  onPress={() => setSelectedCategory(active ? null : cat.key)}
                 >
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                  <Text
+                    style={[styles.chipText, active && styles.chipTextActive]}
+                  >
                     {cat.label}
                   </Text>
                 </Pressable>
@@ -450,11 +496,15 @@ export default function ScrapPricesScreen() {
       ) : filtered.length === 0 ? (
         <View style={styles.center}>
           <View style={styles.emptyIconWrap}>
-            <Ionicons name="search-outline" size={32} color={COLLECTION.green} />
+            <Ionicons
+              name="search-outline"
+              size={32}
+              color={COLLECTION.green}
+            />
           </View>
           <Text style={styles.emptyTitle}>Không tìm thấy phế liệu</Text>
           <Text style={styles.emptySubtitle}>
-            Không có loại phế liệu nào khớp với từ khóa "{search}".
+            Không có loại phế liệu nào khớp với tìm kiếm của bạn.
           </Text>
           <Pressable
             style={styles.clearSearchBtn}
@@ -504,8 +554,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: COLLECTION.greenPale,
-    borderWidth: 1,
-    borderColor: COLLECTION.border,
     borderWidth: 1,
     borderColor: COLLECTION.border,
   },

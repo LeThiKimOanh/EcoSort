@@ -396,6 +396,16 @@ const API = {
         method: "DELETE",
       }),
   },
+  ADMIN_CHATS: {
+    LIST: (params = "") =>
+      adminRequest(`/chats${params ? `?${params}` : ""}`),
+    DETAIL: (id, cacheKey = Date.now()) =>
+      adminRequest(`/chats/${encodeURIComponent(id)}?_=${cacheKey}`),
+    MESSAGES: (id, params = "") =>
+      adminRequest(
+        `/chats/${encodeURIComponent(id)}/messages${params ? `?${params}` : ""}`,
+      ),
+  },
   SCRAP_MATERIALS: {
     CATEGORIES: () => adminRequest("/scrap-materials/categories"),
     LIST: (scope = "all") =>
