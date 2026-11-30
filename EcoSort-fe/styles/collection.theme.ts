@@ -1,7 +1,7 @@
 /** Eco / scan-inspired palette for Thu gom */
 export const COLLECTION = {
-  green: "#087653",
-  greenDark: "#173C2D",
+  green: "#075e35",
+  greenDark: "#1d633a",
   greenMid: "#28734D",
   greenSoft: "#58806A",
   greenPale: "#E4F2E8",

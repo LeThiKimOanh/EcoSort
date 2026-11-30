@@ -46,6 +46,7 @@ export default function RootLayout() {
             <Stack.Screen name="collector-register" options={{ headerShown: false }} />
             <Stack.Screen name="offer_review" options={{ headerShown: false }} />
             <Stack.Screen name="my_pickup_posts" options={{ headerShown: false }} />
+            <Stack.Screen name="chat" options={{ headerShown: false }} />
             <Stack.Screen name="scan_result_history" options={{ headerShown: false }} />
             <Stack.Screen name="collector_nearby" options={{ headerShown: false }} />
             <Stack.Screen name="collector_map" options={{ headerShown: false }} />

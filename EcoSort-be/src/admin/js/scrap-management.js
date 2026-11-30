@@ -358,7 +358,9 @@ function formatPrice(value) {
   if (value === null || value === undefined || value === "") return "—";
   const number = Number(value);
   return Number.isFinite(number)
-    ? `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(number)}đ`
+    ? `${new Intl.NumberFormat("vi-VN", {
+        maximumFractionDigits: 3,
+      }).format(number * 1000)} VND`
     : "—";
 }
 function categoryColorStyle(categoryId) {

@@ -415,7 +415,9 @@ export default function CollectionPostsScreen() {
       const list = Array.isArray(res.data) ? res.data : [];
       setPosts(list);
       setLikedPosts(
-        list.filter((post: CollectionPost) => post.is_liked).map((post) => post.id),
+        list
+          .filter((post: CollectionPost) => post.is_liked)
+          .map((post: CollectionPost) => post.id),
       );
     } catch (err) {
       console.log("Không thể tải bài đăng thu gom:", err);
@@ -649,7 +651,8 @@ export default function CollectionPostsScreen() {
     const flow = normalizeCollectionFlowStatus(
       item.collection_status || item.status,
     );
-    const cannotDelete = flow === "COLLECTING" || Boolean(item.has_pending_offer);
+    const cannotDelete =
+      flow === "COLLECTING" || Boolean(item.has_pending_offer);
     showAppDialog(item.title || "Bài đăng của bạn", undefined, [
       {
         text: "Chỉnh sửa bài đăng",
@@ -683,7 +686,9 @@ export default function CollectionPostsScreen() {
                   void (async () => {
                     try {
                       await softDeleteMyCollectionPost(item.id);
-                      setPosts((prev) => prev.filter((post) => post.id !== item.id));
+                      setPosts((prev) =>
+                        prev.filter((post) => post.id !== item.id),
+                      );
                       showAppDialog(
                         "Đã xóa khỏi bảng tin",
                         "Bạn có thể xem lại trong Lịch sử bài đăng.",
@@ -758,7 +763,7 @@ export default function CollectionPostsScreen() {
     if (!mins.length && !maxs.length) return null;
 
     const format = (value: number) =>
-      `${Math.round(value).toLocaleString("vi-VN")} đ`;
+      `${Math.round(value * 1000).toLocaleString("vi-VN")} VND`;
 
     const min = mins.length ? Math.min(...mins) : null;
     const max = maxs.length ? Math.max(...maxs) : null;
@@ -833,14 +838,14 @@ export default function CollectionPostsScreen() {
         {isApprovedCollector &&
           status === "WAITING_COLLECTOR" &&
           !hasPendingOffer && (
-          <TouchableOpacity
-            style={styles.smallAcceptButton}
-            onPress={() => openPostDetail(item)}
-          >
-            <Truck size={15} color="#FFFFFF" />
-            <Text style={styles.smallAcceptText}>Nhận thu gom</Text>
-          </TouchableOpacity>
-        )}
+            <TouchableOpacity
+              style={styles.smallAcceptButton}
+              onPress={() => openPostDetail(item)}
+            >
+              <Truck size={15} color="#FFFFFF" />
+              <Text style={styles.smallAcceptText}>Nhận thu gom</Text>
+            </TouchableOpacity>
+          )}
       </View>
     );
 
@@ -955,9 +960,7 @@ export default function CollectionPostsScreen() {
     );
 
     return (
-      <View
-        style={[styles.postCard, highlighted && styles.postCardHighlight]}
-      >
+      <View style={[styles.postCard, highlighted && styles.postCardHighlight]}>
         {postHeader}
         <TouchableOpacity
           activeOpacity={0.92}
@@ -1362,7 +1365,10 @@ export default function CollectionPostsScreen() {
                       "Người dùng";
                     return (
                       <View
-                        key={String(commentItem.id ?? commentUserName + commentItem.content)}
+                        key={String(
+                          commentItem.id ??
+                            commentUserName + commentItem.content,
+                        )}
                         style={styles.commentItem}
                       >
                         <UserAvatar

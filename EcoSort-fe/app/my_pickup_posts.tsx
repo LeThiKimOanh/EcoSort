@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -31,6 +31,7 @@ import {
   hideCollectorHistoryItem,
   hideOwnerTransaction,
 } from "@/services/collection_post.service";
+import { ensureChatConversation } from "@/services/chat.service";
 import {
   COLLECTION_FLOW_STATUS_LABELS,
   CollectionFlowStatus,
@@ -42,6 +43,12 @@ type FilterKey =
   | CollectionFlowStatus
   | "PENDING"
   | "REJECTED";
+
+type FilterSelection = {
+  requestedTab: string | undefined;
+  isCollector: boolean;
+  key: FilterKey;
+};
 
 const FILTER_TABS: { key: FilterKey; label: string }[] = [
   { key: "ALL",              label: "Tất cả" },
@@ -80,17 +87,45 @@ type OwnerTransaction = {
   has_pending_offer?: boolean;
 };
 
+function resolveRequestedFilter(
+  requestedTab: string | undefined,
+  isCollector: boolean,
+): FilterKey | null {
+  if (!requestedTab) return null;
+
+  const key = requestedTab.toUpperCase();
+  if (isCollector) {
+    if (key === "WAITING_COLLECTOR" || key === "PENDING") return "PENDING";
+    if (key === "CANCELLED" || key === "REJECTED") return "REJECTED";
+    if (key === "COLLECTING" || key === "COMPLETED" || key === "ALL") {
+      return key;
+    }
+    return null;
+  }
+
+  if (key === "PENDING" || key === "WAITING_COLLECTOR") {
+    return "WAITING_COLLECTOR";
+  }
+  if (key === "REJECTED" || key === "CANCELLED") return "CANCELLED";
+  if (key === "COLLECTING" || key === "COMPLETED" || key === "ALL") {
+    return key;
+  }
+  return null;
+}
+
 // ── Animated list item wrapper ──────────────────────────────────────────────
 function AnimatedListItem({ index, children }: { index: number; children: React.ReactNode }) {
-  const anim = useRef(new Animated.Value(0)).current;
+  const anim = useMemo(() => new Animated.Value(0), []);
   useEffect(() => {
-    Animated.timing(anim, {
+    const animation = Animated.timing(anim, {
       toValue: 1,
       duration: 350,
       delay: Math.min(index * 80, 600),
       useNativeDriver: true,
-    }).start();
-  }, []);
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [anim, index]);
   return (
     <Animated.View
       style={{
@@ -122,32 +157,20 @@ export default function MyPickupPostsScreen() {
 
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<OwnerTransaction[]>([]);
-  const [filterKey, setFilterKey] = useState<FilterKey>("ALL");
+  const [filterSelection, setFilterSelection] = useState<FilterSelection>(() => ({
+    requestedTab,
+    isCollector,
+    key: resolveRequestedFilter(requestedTab, isCollector) ?? "ALL",
+  }));
+  const filterKey =
+    filterSelection.requestedTab === requestedTab &&
+    filterSelection.isCollector === isCollector
+      ? filterSelection.key
+      : resolveRequestedFilter(requestedTab, isCollector) ?? "ALL";
   const shareStatus = useCollectorShareStatus();
   const sharingPostIds = useSharingPostIds();
 
-  useEffect(() => {
-    if (!requestedTab) return;
-    const key = requestedTab.toUpperCase();
-    const next: FilterKey | null = isCollector
-      ? key === "WAITING_COLLECTOR" || key === "PENDING"
-        ? "PENDING"
-        : key === "CANCELLED" || key === "REJECTED"
-          ? "REJECTED"
-          : key === "COLLECTING" || key === "COMPLETED" || key === "ALL"
-            ? (key as FilterKey)
-            : null
-      : key === "PENDING" || key === "WAITING_COLLECTOR"
-        ? "WAITING_COLLECTOR"
-        : key === "REJECTED" || key === "CANCELLED"
-          ? "CANCELLED"
-          : key === "COLLECTING" || key === "COMPLETED" || key === "ALL"
-            ? (key as FilterKey)
-            : null;
-    if (next) setFilterKey(next);
-  }, [requestedTab, isCollector]);
-
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       if (isCollector) {
         const res = await getMyCollectionOffers();
@@ -171,16 +194,21 @@ export default function MyPickupPostsScreen() {
       }
       const res = await getOwnerTransactions();
       setItems(Array.isArray(res.data) ? res.data : []);
+    } catch (err: any) {
+      showAppDialog(
+        "Lỗi",
+        err?.response?.data?.message || "Không tải được danh sách đơn thu gom.",
+      );
     } finally {
       setLoading(false);
     }
-  };
+  }, [isCollector]);
 
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
-      load();
-    }, [isCollector]),
+      void load();
+    }, [load]),
   );
 
   const getPostStatus = (item: OwnerTransaction) =>
@@ -298,20 +326,28 @@ export default function MyPickupPostsScreen() {
     });
   };
 
-  const openChatHistory = (item: OwnerTransaction) => {
-    router.push({
-      pathname: "/chat_history",
-      params: { postId: String(item.post_id || item.id) },
-    });
-  };
-
-  const openChatLater = (historyOnly = false) => {
-    showAppDialog(
-      historyOnly ? "Lịch sử chat" : "Liên hệ",
-      historyOnly
-        ? "Phiên thu gom đã kết thúc. Bạn chỉ xem lại được lịch sử chat, không nhắn thêm. Tính năng này sẽ làm sau."
-        : "Tính năng chat sẽ mở ở màn hình riêng giữa người dân và người thu gom. Phần này sẽ làm sau.",
-    );
+  const openChat = async (item: OwnerTransaction) => {
+    try {
+      const targetPostId = isCollector ? item.post_id : item.id;
+      if (!targetPostId) {
+        showAppDialog("Không mở được chat", "Thiếu mã đơn thu gom.");
+        return;
+      }
+      const conversation = await ensureChatConversation(targetPostId);
+      router.push({
+        pathname: "/chat",
+        params: {
+          conversationId: conversation.conversation_id,
+          participantName: conversation.participant_name || "",
+          postTitle: conversation.post_title || item.title || "",
+        },
+      });
+    } catch (err: any) {
+      showAppDialog(
+        "Không mở được chat",
+        err?.response?.data?.message || "Không tải được phòng chat của đơn này.",
+      );
+    }
   };
 
   const beginShare = async (item: OwnerTransaction) => {
@@ -376,7 +412,9 @@ export default function MyPickupPostsScreen() {
               <Pressable
                 key={tab.key}
                 style={[styles.filterChip, isActive && styles.filterChipActive]}
-                onPress={() => setFilterKey(tab.key)}
+                onPress={() =>
+                  setFilterSelection({ requestedTab, isCollector, key: tab.key })
+                }
               >
                 <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
                   {tab.label}
@@ -566,11 +604,13 @@ export default function MyPickupPostsScreen() {
                         >
                           <Ionicons name="call-outline" size={18} color={COLLECTION.green} />
                         </Pressable>
-                        {status === "COMPLETED" ? null : (
+                        {status === "COLLECTING" || status === "CANCELLED" ? (
                           <Pressable
                             style={styles.roundIcon}
-                            onPress={() => openChatLater(status === "CANCELLED")}
-                            accessibilityLabel="Chat"
+                            onPress={() => void openChat(item)}
+                            accessibilityLabel={
+                              status === "COLLECTING" ? "Liên hệ" : "Xem lịch sử chat"
+                            }
                           >
                             <Ionicons
                               name="chatbubble-ellipses-outline"
@@ -578,7 +618,7 @@ export default function MyPickupPostsScreen() {
                               color={COLLECTION.green}
                             />
                           </Pressable>
-                        )}
+                        ) : null}
                       </View>
                       {status === "WAITING_COLLECTOR" && item.has_pending_offer ? (
                         <Pressable
@@ -630,7 +670,7 @@ export default function MyPickupPostsScreen() {
                           >
                             <Text style={styles.residentBtnText}>Xem biên lai giao dịch</Text>
                           </Pressable>
-                          <ChatHistoryButton onPress={() => openChatHistory(item)} />
+                          <ChatHistoryButton onPress={() => void openChat(item)} />
                         </View>
                       ) : null}
                     </View>
@@ -647,20 +687,6 @@ export default function MyPickupPostsScreen() {
                       >
                         <Ionicons name="eye-outline" size={16} color={COLLECTION.green} />
                         <Text style={styles.viewLinkText}>Xem bài đăng</Text>
-                      </Pressable>
-                      <Pressable
-                        style={({ pressed }) => [
-                          styles.chatIconBtn,
-                          pressed && styles.btnPressed,
-                        ]}
-                        onPress={() => openChatLater(false)}
-                        accessibilityLabel="Liên hệ"
-                      >
-                        <Ionicons
-                          name="chatbubble-ellipses-outline"
-                          size={18}
-                          color={COLLECTION.green}
-                        />
                       </Pressable>
                     </View>
                   ) : isCollector && status === "COLLECTING" ? (
@@ -681,7 +707,7 @@ export default function MyPickupPostsScreen() {
                             styles.chatIconBtn,
                             pressed && styles.btnPressed,
                           ]}
-                          onPress={() => openChatLater(false)}
+                          onPress={() => void openChat(item)}
                           accessibilityLabel="Liên hệ"
                         >
                           <Ionicons
@@ -719,9 +745,9 @@ export default function MyPickupPostsScreen() {
                         <Ionicons name="receipt-outline" size={16} color={COLLECTION.green} />
                         <Text style={styles.viewLinkText}>Xem biên lai</Text>
                       </Pressable>
-                      <ChatHistoryButton onPress={() => openChatHistory(item)} />
+                      <ChatHistoryButton onPress={() => void openChat(item)} />
                     </View>
-                  ) : isCollector ? (
+                  ) : isCollector && item.offer_status === "accepted" ? (
                     <View style={styles.pendingActions}>
                       <Pressable
                         style={({ pressed }) => [
@@ -738,7 +764,7 @@ export default function MyPickupPostsScreen() {
                           styles.chatIconBtn,
                           pressed && styles.btnPressed,
                         ]}
-                        onPress={() => openChatLater(true)}
+                        onPress={() => void openChat(item)}
                         accessibilityLabel="Xem lịch sử chat"
                       >
                         <Ionicons

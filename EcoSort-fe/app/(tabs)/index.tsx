@@ -39,6 +39,8 @@ type WasteCategory = {
   items?: {
     id: string | number;
     name: string;
+    name_vi?: string | null;
+    display_name?: string | null;
     image_url?: string | null;
   }[];
 };
@@ -216,7 +218,11 @@ export default function HomeScreen() {
           }
         />
 
-        <NearbyTrash bins={visiblePosts} locationMessage={locationMessage} />
+        <NearbyTrash
+          bins={visiblePosts}
+          locationMessage={locationMessage}
+          categories={categories}
+        />
 
         {/* Các khu vực chưa có dữ liệu thật vẫn chỉ hiển thị placeholder */}
         <UserStats stats={homeData?.stats} />

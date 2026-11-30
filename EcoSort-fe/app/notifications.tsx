@@ -79,6 +79,21 @@ export default function NotificationsScreen() {
         : null;
     const action = typeof metadata?.action === "string" ? metadata.action : "";
 
+    if (action === "view_chat") {
+      router.push({
+        pathname: "/chat",
+        params: {
+          conversationId:
+            typeof metadata?.conversationId === "string"
+              ? metadata.conversationId
+              : "",
+          postTitle:
+            typeof metadata?.postTitle === "string" ? metadata.postTitle : "",
+        },
+      });
+      return;
+    }
+
     // Thông báo từ hệ thống revoke không có action field, nhận diện qua type
     const notifType = item.type as string;
     if (!action && (notifType === "collector_revoke_approved" || notifType === "collector_revoke_rejected" || notifType === "collector_revoked_by_admin")) {
@@ -165,6 +180,7 @@ export default function NotificationsScreen() {
     const revokeTypes = ["collector_revoke_approved", "collector_revoke_rejected", "collector_revoked_by_admin"];
     return (
       pickupTabForNotification(item.type, action, metadata) != null ||
+      action === "view_chat" ||
       action === "view_collection_post" ||
       action === "view_revoke_detail" ||
       action === "view_revoke_decree" ||

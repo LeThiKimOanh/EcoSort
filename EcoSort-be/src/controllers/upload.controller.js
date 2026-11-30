@@ -31,8 +31,8 @@ exports.uploadImage = async (req, res) => {
 
     res.json({
       success: true,
-
       imageUrl: result.secure_url,
+      publicId: result.public_id,
     });
   } catch (err) {
     console.log(err);

@@ -2,6 +2,11 @@ const collectionPostModel = require("../models/collectionPost.model");
 const transactionModel = require("../models/collection_transaction.model");
 const notificationModel = require("../models/notification.model");
 const userModel = require("../models/user.model");
+const chatModel = require("../models/chat.model");
+const {
+  emitConversationCreated,
+  emitConversationsClosed,
+} = require("../socket/chat.socket");
 const pool = require("../config/db");
 
 const normalizeImages = (images, imageUrl) => {
@@ -1129,6 +1134,23 @@ exports.acceptOffer = async (req, res) => {
         .json({ message: "Bài đăng không còn khả dụng để chấp nhận" });
     }
 
+    const previousConversationResult = await client.query(
+      `
+        SELECT id, status
+        FROM chat_conversations
+        WHERE offer_id = $1::uuid
+        FOR UPDATE
+      `,
+      [offerId],
+    );
+    if (previousConversationResult.rows[0]?.status === "closed") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        message:
+          "Yêu cầu này đã có phòng chat kết thúc và không thể mở lại giao dịch",
+      });
+    }
+
     await collectionPostModel.updateOfferStatus(client, offerId, "accepted");
     await collectionPostModel.rejectOtherOffersForPost(client, {
       postId: row.post_id,
@@ -1277,7 +1299,37 @@ exports.acceptOffer = async (req, res) => {
       });
     }
 
+    await client.query(
+      `
+        INSERT INTO chat_conversations (offer_id)
+        VALUES ($1::uuid)
+        ON CONFLICT (offer_id) DO NOTHING
+      `,
+      [offerId],
+    );
+    const conversationResult = await client.query(
+      `
+        SELECT id, offer_id, status, created_at
+        FROM chat_conversations
+        WHERE offer_id = $1::uuid
+      `,
+      [offerId],
+    );
+    const conversation = conversationResult.rows[0];
+    if (!conversation || conversation.status !== "active") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        message: "Không thể tạo phòng chat cho yêu cầu này",
+      });
+    }
+
     await client.query("COMMIT");
+    emitConversationCreated(
+      req.app.get("io"),
+      conversation,
+      ownerId,
+      row.collector_id,
+    );
 
     await notificationModel.createNotification({
       user_id: row.collector_id,
@@ -1287,7 +1339,11 @@ exports.acceptOffer = async (req, res) => {
       metadata: { action: "view_assigned_post", postId: row.post_id, offerId },
     });
 
-    return res.json({ success: true, data: postUpdated.rows[0] });
+    return res.json({
+      success: true,
+      data: postUpdated.rows[0],
+      conversation,
+    });
   } catch (err) {
     await client.query("ROLLBACK");
     if (err.code === "22P02") {
@@ -1350,8 +1406,17 @@ exports.cancelMyPost = async (req, res) => {
       cancelReason,
     });
     await collectionPostModel.cancelPendingOffersForPost(client, postId);
+    const closedConversationIds = await chatModel.closeConversationsForPost(
+      client,
+      postId,
+    );
 
     await client.query("COMMIT");
+    emitConversationsClosed(
+      req.app.get("io"),
+      closedConversationIds,
+      "cancelled",
+    );
 
     if (post.collector_id) {
       await notificationModel.createNotification({
@@ -1552,7 +1617,16 @@ exports.collectorCompletePost = async (req, res) => {
           message: "Đơn phải đang thu gom thì mới hoàn tất được.",
         });
       }
+      const closedConversationIds = await chatModel.closeConversationsForPost(
+        client,
+        postId,
+      );
       await client.query("COMMIT");
+      emitConversationsClosed(
+        req.app.get("io"),
+        closedConversationIds,
+        "completed",
+      );
 
       await notificationModel.createNotification({
         user_id: updated.user_id,
@@ -1676,7 +1750,16 @@ exports.collectorCancelTransaction = async (req, res) => {
       `,
       [postId, collectorId],
     );
+    const closedConversationIds = await chatModel.closeConversationsForPost(
+      client,
+      postId,
+    );
     await client.query("COMMIT");
+    emitConversationsClosed(
+      req.app.get("io"),
+      closedConversationIds,
+      "cancelled",
+    );
 
     await notificationModel.createNotification({
       user_id: post.user_id,
@@ -1712,7 +1795,16 @@ exports.ownerConfirmCompleted = async (req, res) => {
           "Không thể xác nhận. Đơn cần ở trạng thái COLLECTING và đã được người thu gom báo hoàn tất",
       });
     }
+    const closedConversationIds = await chatModel.closeConversationsForPost(
+      client,
+      postId,
+    );
     await client.query("COMMIT");
+    emitConversationsClosed(
+      req.app.get("io"),
+      closedConversationIds,
+      "completed",
+    );
 
     if (updated.collector_id) {
       await notificationModel.createNotification({

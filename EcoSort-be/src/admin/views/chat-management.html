@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quản lý phòng chat</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../css/style.css" />
+    <link rel="stylesheet" href="../css/chat-management.css" />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+    />
+  </head>
+  <body>
+    <div class="app-container">
+      <div class="dashboard-wrapper">
+        <div id="navbarContainer"></div>
+        <main class="main-content">
+          <div id="topbarContainer"></div>
+
+          <section class="chat-admin-page">
+            <header class="chat-page-header">
+              <div>
+                <h1>Quản lý phòng chat</h1>
+                <p>
+                  Theo dõi hội thoại và giao dịch liên quan. Trang chỉ có quyền
+                  xem, không thể gửi hoặc xóa tin nhắn hay mở lại phòng.
+                </p>
+              </div>
+              <button class="chat-button chat-button-secondary" id="reloadChats" type="button">
+                <i class="fa-solid fa-rotate"></i>
+                Tải lại
+              </button>
+            </header>
+
+            <section class="chat-list-card" aria-label="Danh sách phòng chat">
+              <form class="chat-filters" id="chatFilters">
+                <label class="chat-search">
+                  <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                  <input
+                    id="chatSearch"
+                    type="search"
+                    maxlength="120"
+                    placeholder="Tìm tên người dùng hoặc mã đơn..."
+                    aria-label="Tìm tên người dùng hoặc mã đơn"
+                  />
+                </label>
+                <label class="chat-status-filter">
+                  <span class="sr-only">Lọc trạng thái phòng chat</span>
+                  <select id="chatStatus">
+                    <option value="">Tất cả trạng thái</option>
+                    <option value="active">Đang hoạt động</option>
+                    <option value="closed">Đã đóng</option>
+                  </select>
+                </label>
+                <button class="chat-button chat-button-primary" type="submit">
+                  <i class="fa-solid fa-filter"></i>
+                  Lọc
+                </button>
+              </form>
+
+              <div class="chat-list-summary">
+                <span id="chatResultCount">Đang tải...</span>
+                <span id="chatLoadError" class="chat-error" role="alert" hidden></span>
+              </div>
+
+              <div class="chat-table-scroll">
+                <table class="chat-table">
+                  <thead>
+                    <tr>
+                      <th>Mã phòng chat</th>
+                      <th>Người dân</th>
+                      <th>Người thu gom</th>
+                      <th>Mã đơn</th>
+                      <th>Tin nhắn cuối</th>
+                      <th>Thời gian</th>
+                      <th>Trạng thái</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="chatTableBody">
+                    <tr>
+                      <td colspan="8" class="chat-empty">Đang tải dữ liệu...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <footer class="chat-pagination">
+                <span id="chatPageLabel"></span>
+                <div>
+                  <button class="chat-button chat-button-secondary" id="previousPage" type="button">
+                    Trước
+                  </button>
+                  <button class="chat-button chat-button-secondary" id="nextPage" type="button">
+                    Sau
+                  </button>
+                </div>
+              </footer>
+            </section>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <div class="chat-modal" id="chatModal" hidden>
+      <button class="chat-modal-backdrop" type="button" data-close-chat aria-label="Đóng"></button>
+      <section
+        class="chat-modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="chatModalTitle"
+      >
+        <header class="chat-modal-header">
+          <div>
+            <p class="chat-eyebrow">HỘI THOẠI · CHỈ XEM</p>
+            <h2 id="chatModalTitle">Chi tiết phòng chat</h2>
+          </div>
+          <button class="chat-icon-button" id="closeChatModal" type="button" aria-label="Đóng hội thoại">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </header>
+        <div class="chat-modal-content">
+          <div id="chatDetailContent"></div>
+          <section class="chat-history-section">
+            <div class="chat-history-header">
+              <div>
+                <h3>Lịch sử tin nhắn</h3>
+                <p>Tin nhắn và ảnh được lưu nguyên vẹn sau khi giao dịch kết thúc.</p>
+              </div>
+              <button class="chat-button chat-button-secondary" id="loadOlderMessages" type="button" hidden>
+                Tải tin cũ hơn
+              </button>
+            </div>
+            <p class="chat-history-error" id="chatHistoryError" role="alert" hidden></p>
+            <div class="chat-messages" id="chatMessages" aria-live="polite">
+              <p class="chat-empty">Đang tải hội thoại...</p>
+            </div>
+          </section>
+        </div>
+      </section>
+    </div>
+
+    <script src="../js/api.js"></script>
+    <script src="../js/admin-guard.js"></script>
+    <script src="../js/admin-profile.js"></script>
+    <script src="../js/navbar.js"></script>
+    <script src="../js/chat-management.js"></script>
+  </body>
+</html>

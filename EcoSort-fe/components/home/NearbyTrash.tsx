@@ -15,9 +15,58 @@ import styles from "@/styles/home.styles";
 type Props = {
   bins?: any[];
   locationMessage?: string | null;
+  categories?: {
+    items?: {
+      name?: string | null;
+      name_vi?: string | null;
+      display_name?: string | null;
+    }[];
+  }[];
 };
 
-export default function NearbyTrash({ bins = [], locationMessage }: Props) {
+const normalizeText = (value: unknown) =>
+  String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("vi")
+    .trim();
+
+function getMaterialNameVi(item: any, categories: Props["categories"] = []) {
+  const providedName = [
+    item?.waste_item?.name_vi,
+    item?.item?.name_vi,
+    item?.waste_item_name_vi,
+    item?.item_name_vi,
+  ].find((name) => typeof name === "string" && name.trim());
+  if (providedName) return providedName.trim();
+
+  const wasteType = String(item?.waste_type || "").trim();
+  const itemNameFromTitle = String(item?.title || "")
+    .replace(/^cần thu gom\s*/i, "")
+    .trim();
+  const material = categories
+    ?.flatMap((category) => category.items || [])
+    .find(
+      (wasteItem) =>
+        [wasteItem.name, wasteItem.name_vi, wasteItem.display_name].some(
+          (name) =>
+            normalizeText(name) === normalizeText(wasteType) ||
+            normalizeText(name) === normalizeText(itemNameFromTitle),
+        ),
+    );
+
+  return (
+    material?.name_vi?.trim() ||
+    material?.display_name?.trim() ||
+    wasteType
+  );
+}
+
+export default function NearbyTrash({
+  bins = [],
+  locationMessage,
+  categories = [],
+}: Props) {
   const router = useRouter();
   const { profile } = useProfileContext();
 
@@ -89,6 +138,7 @@ export default function NearbyTrash({ bins = [], locationMessage }: Props) {
           >
             {bins.slice(0, 4).map((item) => {
               const image = item.images?.[0] || item.image_url;
+              const materialName = getMaterialNameVi(item, categories);
 
               return (
                 <View key={String(item.id)} style={localStyles.card}>
@@ -113,13 +163,13 @@ export default function NearbyTrash({ bins = [], locationMessage }: Props) {
                         </View>
                       )}
 
-                      {item.waste_type ? (
+                      {materialName ? (
                         <View style={localStyles.typeBadge}>
                           <Text
                             style={localStyles.typeBadgeText}
                             numberOfLines={1}
                           >
-                            {item.waste_type}
+                            {materialName}
                           </Text>
                         </View>
                       ) : null}
