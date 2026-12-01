@@ -194,8 +194,26 @@ export const getCollectorSummary = async () => {
   return res.data;
 };
 
-export const collectorCompletePost = async (postId: string) => {
-  const res = await api.post(`/collection-posts/${postId}/collector-complete`);
+export const collectorCompletePost = async (
+  postId: string,
+  payload: {
+    lines: { materialId: number; unit: string; weight: number; price: number }[];
+    imageUri: string;
+  },
+) => {
+  const form = new FormData();
+  form.append("lines", JSON.stringify(payload.lines));
+  form.append("image", {
+    uri: payload.imageUri,
+    name: "can-phieu.jpg",
+    type: "image/jpeg",
+  } as unknown as Blob);
+  const res = await api.post(`/collection-posts/${postId}/collector-complete`, form);
+  return res.data;
+};
+
+export const getCollectionReceipt = async (postId: string) => {
+  const res = await api.get(`/collection-posts/${postId}/receipt`);
   return res.data;
 };
 
@@ -236,6 +254,11 @@ export const getOwnerTransactions = async () => {
 
 export const ownerConfirmCompleted = async (postId: string) => {
   const res = await api.post(`/collection-posts/${postId}/confirm-complete`);
+  return res.data;
+};
+
+export const deleteMyHistoryPost = async (postId: string) => {
+  const res = await api.delete(`/collection-posts/me/history/${postId}`);
   return res.data;
 };
 

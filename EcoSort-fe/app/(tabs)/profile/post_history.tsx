@@ -18,8 +18,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
 import {
+  deleteMyHistoryPost,
   getMyCollectionPosts,
-  hideOwnerTransaction,
 } from "../../../services/collection_post.service";
 import {
   collectionFlowStatusLabel,
@@ -159,7 +159,10 @@ export default function PostHistoryScreen() {
     const fetchPosts = async () => {
       try {
         const res = await getMyCollectionPosts();
-        if (active) setPosts(res.data || []);
+        const rows = Array.isArray(res.data) ? res.data : [];
+        if (active) {
+          setPosts(rows.filter((row: any) => !(row.deleted_at && row.owner_hidden_at)));
+        }
       } catch (err) {
         console.error("LOAD MY POSTS ERROR:", err);
       }
@@ -267,16 +270,16 @@ export default function PostHistoryScreen() {
                 text={new Date(item.created_at).toLocaleDateString("vi-VN")}
               />
             </View>
-            {item.deleted_at ||
-            normalizeCollectionFlowStatus(
-              item.collection_status || item.status,
-            ) === "CANCELLED" ? (
+            {normalizeCollectionFlowStatus(item.collection_status || item.status) ===
+              "COMPLETED" ||
+            normalizeCollectionFlowStatus(item.collection_status || item.status) ===
+              "CANCELLED" ? (
               <TouchableOpacity
                 style={styles.purgeBtn}
                 onPress={() => {
                   showAppDialog(
-                    "Xóa hẳn bài này?",
-                    "Bài sẽ mất khỏi lịch sử và bạn không xem lại được nữa.",
+                    "Xóa bài này?",
+                    "Bài sẽ mất khỏi lịch sử và cả bảng tin.",
                     [
                       { text: "Không", style: "cancel" },
                       {
@@ -285,8 +288,8 @@ export default function PostHistoryScreen() {
                         onPress: () => {
                           void (async () => {
                             try {
-                              await hideOwnerTransaction(String(item.id));
-                              void loadPosts();
+                              await deleteMyHistoryPost(String(item.id));
+                              setPosts((prev) => prev.filter((row) => row.id !== item.id));
                             } catch (err: any) {
                               showAppDialog(
                                 "Không xóa được",
@@ -300,14 +303,14 @@ export default function PostHistoryScreen() {
                   );
                 }}
               >
-                <Text style={styles.purgeText}>Xóa hẳn</Text>
+                <Text style={styles.purgeText}>Xóa bài</Text>
               </TouchableOpacity>
             ) : null}
             <TouchableOpacity
               onPress={() =>
                 router.push({
                   pathname: "/collection_post_detail",
-                  params: { id: String(item.id) },
+                  params: { id: String(item.id), fromHistory: "1" },
                 })
               }
             >

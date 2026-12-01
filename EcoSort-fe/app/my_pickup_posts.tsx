@@ -28,8 +28,8 @@ import {
   getMyCollectionOffers,
   getOwnerTransactions,
   getPostOffersForOwner,
+  hideCollectorHistoryItem,
   hideOwnerTransaction,
-  ownerConfirmCompleted,
 } from "@/services/collection_post.service";
 import { ensureChatConversation } from "@/services/chat.service";
 import {
@@ -157,7 +157,6 @@ export default function MyPickupPostsScreen() {
 
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<OwnerTransaction[]>([]);
-  const [confirmingId, setConfirmingId] = useState<string>("");
   const [filterSelection, setFilterSelection] = useState<FilterSelection>(() => ({
     requestedTab,
     isCollector,
@@ -245,24 +244,6 @@ export default function MyPickupPostsScreen() {
     });
   }, [sortedItems, filterKey, isCollector]);
 
-  // Count items that are COMPLETED but not yet resident_confirmed
-  const pendingConfirmCount = useMemo(
-    () =>
-      items.filter(
-        (it) =>
-          getPostStatus(it) === "COMPLETED" &&
-          !!it.collector_completed_at &&
-          !it.resident_confirmed_at,
-      ).length,
-    [items],
-  );
-
-  const canConfirm = (item: OwnerTransaction) =>
-    !isCollector &&
-    getPostStatus(item) === "COMPLETED" &&
-    !!item.collector_completed_at &&
-    !item.resident_confirmed_at;
-
   const collectorStatusLabel = (item: OwnerTransaction) => {
     if (item.offer_status === "pending") {
       return "Bạn đang gửi yêu cầu nhận đơn này";
@@ -316,7 +297,7 @@ export default function MyPickupPostsScreen() {
   const openReceipt = (item: OwnerTransaction) => {
     router.push({
       pathname: "/collection_receipt",
-      params: { postId: String(item.id) },
+      params: { postId: String(item.post_id || item.id) },
     });
   };
 
@@ -388,22 +369,6 @@ export default function MyPickupPostsScreen() {
     }
   };
 
-  const onConfirm = async (postId: string) => {
-    try {
-      setConfirmingId(postId);
-      await ownerConfirmCompleted(postId);
-      showAppDialog("Thành công", "Bạn đã xác nhận hoàn tất giao dịch thu gom.");
-      await load();
-    } catch (err: any) {
-      showAppDialog(
-        "Lỗi",
-        err?.response?.data?.message || "Không thể xác nhận hoàn tất",
-      );
-    } finally {
-      setConfirmingId("");
-    }
-  };
-
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <CollectionHeader
@@ -411,16 +376,9 @@ export default function MyPickupPostsScreen() {
         subtitle={
           isCollector
             ? "Yêu cầu đã gửi tới người dân"
-            : "Theo dõi & xác nhận giao dịch"
+            : "Theo dõi đơn và xem biên lai"
         }
         style={{ marginHorizontal: 0, borderRadius: 0 }}
-        right={
-          pendingConfirmCount > 0 ? (
-            <View style={styles.pendingBadge}>
-              <Text style={styles.pendingBadgeText}>{pendingConfirmCount}</Text>
-            </View>
-          ) : undefined
-        }
       />
 
       {isCollector && (shareStatus === "on" || shareStatus === "foreground") ? (
@@ -567,6 +525,32 @@ export default function MyPickupPostsScreen() {
                           }
                         }}
                       />
+                    ) : status === "COMPLETED" ? (
+                      <RowActionMenu
+                        deleteLabel="Ẩn khỏi danh sách"
+                        confirmText="OK"
+                        cancelText="Quay lại"
+                        confirmStyle="default"
+                        title="Ẩn khỏi danh sách?"
+                        dialogTitle="Bạn có chắc muốn ẩn Đơn thu gom Đã hoàn tất này không?"
+                        message="Đơn đã ẩn sẽ không thể khôi phục. Nếu muốn xem lại biên lai và thông tin của đơn thu gom bạn có thể liên hệ tổng đài Admin hỗ trợ để tra cứu. Xin cảm ơn!"
+                        onDelete={async () => {
+                          try {
+                            if (isCollector) {
+                              if (!item.post_id) return;
+                              await hideCollectorHistoryItem(String(item.post_id));
+                            } else {
+                              await hideOwnerTransaction(item.id);
+                            }
+                            await load();
+                          } catch (err: any) {
+                            showAppDialog(
+                              "Không ẩn được",
+                              err?.response?.data?.message || "Không ẩn được đơn này.",
+                            );
+                          }
+                        }}
+                      />
                     ) : null}
                   </View>
 
@@ -620,9 +604,7 @@ export default function MyPickupPostsScreen() {
                         >
                           <Ionicons name="call-outline" size={18} color={COLLECTION.green} />
                         </Pressable>
-                        {status === "COLLECTING" ||
-                        status === "COMPLETED" ||
-                        status === "CANCELLED" ? (
+                        {status === "COLLECTING" || status === "CANCELLED" ? (
                           <Pressable
                             style={styles.roundIcon}
                             onPress={() => void openChat(item)}
@@ -681,12 +663,15 @@ export default function MyPickupPostsScreen() {
                         </>
                       ) : null}
                       {status === "COMPLETED" ? (
-                        <Pressable
-                          style={styles.residentBtn}
-                          onPress={() => openReceipt(item)}
-                        >
-                          <Text style={styles.residentBtnText}>Xem biên lai giao dịch</Text>
-                        </Pressable>
+                        <View style={styles.completedRow}>
+                          <Pressable
+                            style={[styles.residentBtn, styles.completedReceipt]}
+                            onPress={() => openReceipt(item)}
+                          >
+                            <Text style={styles.residentBtnText}>Xem biên lai giao dịch</Text>
+                          </Pressable>
+                          <ChatHistoryButton onPress={() => void openChat(item)} />
+                        </View>
                       ) : null}
                     </View>
                   ) : null}
@@ -748,6 +733,20 @@ export default function MyPickupPostsScreen() {
                         )}
                       </View>
                     </View>
+                  ) : isCollector && status === "COMPLETED" ? (
+                    <View style={styles.completedRow}>
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.viewLink,
+                          pressed && styles.btnPressed,
+                        ]}
+                        onPress={() => openReceipt(item)}
+                      >
+                        <Ionicons name="receipt-outline" size={16} color={COLLECTION.green} />
+                        <Text style={styles.viewLinkText}>Xem biên lai</Text>
+                      </Pressable>
+                      <ChatHistoryButton onPress={() => void openChat(item)} />
+                    </View>
                   ) : isCollector && item.offer_status === "accepted" ? (
                     <View style={styles.pendingActions}>
                       <Pressable
@@ -777,37 +776,6 @@ export default function MyPickupPostsScreen() {
                     </View>
                   ) : null}
 
-                  {!isCollector && item.collector_completed_at ? (
-                    <View style={styles.pendingBox}>
-                      <Ionicons name="time-outline" size={15} color={COLLECTION.warning} />
-                      <Text style={styles.pendingText}>
-                        Người thu gom báo hoàn tất lúc{" "}
-                        {new Date(item.collector_completed_at).toLocaleString("vi-VN")}
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  {/* Confirm button */}
-                  {canConfirm(item) ? (
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.confirmBtn,
-                        confirmingId === item.id && styles.btnDisabled,
-                        pressed && styles.btnPressed,
-                      ]}
-                      onPress={() => onConfirm(item.id)}
-                      disabled={confirmingId === item.id}
-                    >
-                      {confirmingId === item.id ? (
-                        <ActivityIndicator color="#fff" size="small" />
-                      ) : (
-                        <Ionicons name="checkmark-circle-outline" size={18} color="#fff" />
-                      )}
-                      <Text style={styles.confirmText}>
-                        {confirmingId === item.id ? "Đang xác nhận..." : "Xác nhận hoàn tất"}
-                      </Text>
-                    </Pressable>
-                  ) : null}
                 </View>
               </AnimatedListItem>
             );
@@ -815,6 +783,19 @@ export default function MyPickupPostsScreen() {
         />
       )}
     </SafeAreaView>
+  );
+}
+
+function ChatHistoryButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      style={styles.chatHistoryBtn}
+      onPress={onPress}
+      accessibilityLabel="Lịch sử chat"
+    >
+      <Ionicons name="chatbubble-ellipses-outline" size={22} color={COLLECTION.green} />
+      <Text style={styles.chatHistoryLabel}>Lịch sử chat</Text>
+    </Pressable>
   );
 }
 
@@ -1053,6 +1034,25 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     flexDirection: "row",
     gap: 8,
+  },
+  completedRow: {
+    marginTop: 12,
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  completedReceipt: { flex: 1 },
+  chatHistoryBtn: {
+    alignItems: "center",
+    justifyContent: "center",
+    minWidth: 68,
+    gap: 2,
+  },
+  chatHistoryLabel: {
+    color: COLLECTION.muted,
+    fontSize: 10,
+    fontWeight: "700",
   },
   pendingActions: {
     marginTop: 12,

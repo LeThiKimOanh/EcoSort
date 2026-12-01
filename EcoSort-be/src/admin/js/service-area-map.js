@@ -128,18 +128,11 @@
     }, 1200);
     const circle = window.L.circle([lat, lng], {
       radius: radiusM,
-      color: "#4B783F",
+      color: "#DC2626",
       weight: 3,
       dashArray: "8 6",
-      fillColor: "#4B783F",
-      fillOpacity: 0.2,
-    }).addTo(map);
-    window.L.circleMarker([lat, lng], {
-      radius: 7,
-      color: "#ffffff",
-      weight: 2,
-      fillColor: "#173C2D",
-      fillOpacity: 1,
+      fillColor: "#F87171",
+      fillOpacity: 0.28,
     }).addTo(map);
     const frameArea = () => {
       if (!map) return;

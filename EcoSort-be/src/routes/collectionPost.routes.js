@@ -3,6 +3,7 @@ const express = require("express");
 const router = express.Router();
 
 const collectionPostController = require("../controllers/collectionPost.controller");
+const upload = require("../middleware/upload");
 
 const { authRequired, authOptional } = require("../middleware/auth.middleware");
 const { adminJwtRequired } = require("../middleware/admin.middleware");
@@ -53,6 +54,11 @@ router.delete(
   collectionPostController.hideOwnerTransaction,
 );
 router.delete(
+  "/me/history/:id",
+  authRequired,
+  collectionPostController.purgeFromPostHistory,
+);
+router.delete(
   "/collector/history/:id",
   authRequired,
   collectionPostController.hideCollectorHistoryItem,
@@ -88,7 +94,13 @@ router.post(
 router.post(
   "/:id/collector-complete",
   authRequired,
+  upload.single("image"),
   collectionPostController.collectorCompletePost,
+);
+router.get(
+  "/:id/receipt",
+  authRequired,
+  collectionPostController.getCollectionReceipt,
 );
 router.post(
   "/:id/collector-cancel",

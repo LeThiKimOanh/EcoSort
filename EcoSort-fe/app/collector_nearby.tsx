@@ -27,6 +27,7 @@ import {
   getNearbyCollectionPosts,
 } from "@/services/collection_post.service";
 import { useProfileContext } from "@/contexts/profile-context";
+import { openCollectorRegister } from "@/utils/collector-register-gate";
 
 type NearbyPost = {
   id: string;
@@ -98,7 +99,7 @@ function AnimatedCard({
 
 export default function CollectorNearbyScreen() {
   const router = useRouter();
-  const { profile } = useProfileContext();
+  const { profile, remoteLoaded } = useProfileContext();
   const [posts, setPosts] = useState<NearbyPost[]>([]);
   const [loadState, setLoadState] = useState<LoadState>("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -215,7 +216,7 @@ export default function CollectorNearbyScreen() {
           </Text>
           <Pressable
             style={styles.primaryBtn}
-            onPress={() => router.push("/collector-register")}
+            onPress={() => openCollectorRegister(router, profile, remoteLoaded)}
           >
             <Text style={styles.primaryBtnText}>Đăng ký thu gom</Text>
           </Pressable>

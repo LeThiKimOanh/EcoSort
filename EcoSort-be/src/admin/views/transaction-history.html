@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lịch sử giao dịch | EcoSort Admin</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <link rel="stylesheet" href="../css/style.css" />
+    <link rel="stylesheet" href="../css/transaction-history.css" />
+  </head>
+  <body>
+    <div class="app-container">
+      <div class="dashboard-wrapper">
+        <div id="navbarContainer"></div>
+        <main class="main-content tx-main">
+          <div id="topbarContainer"></div>
+
+          <section class="tx-hero">
+            <div class="tx-hero-copy">
+              <div class="eyebrow">
+                <i class="fa-solid fa-receipt"></i> BIÊN LAI THU GOM
+              </div>
+              <h1>Lịch sử giao dịch</h1>
+              <p>
+                Xem lại biên lai đã hoàn tất giữa người dân và người thu gom.
+                Admin chỉ xem, không sửa số tiền và không xóa biên lai.
+              </p>
+            </div>
+            <div class="tx-hero-side">
+              <div class="tx-illustration" aria-hidden="true">
+                <span class="tx-orbit"></span>
+                <i class="fa-solid fa-file-invoice-dollar"></i>
+              </div>
+            </div>
+          </section>
+
+          <section class="tx-card">
+            <div class="tx-toolbar">
+              <label class="tx-field tx-search">
+                <span>Tìm tên, số hoặc mã</span>
+                <input id="searchQuery" type="search" placeholder="Tên, số điện thoại hoặc mã biên lai" />
+              </label>
+              <label class="tx-field">
+                <span>Từ ngày</span>
+                <input id="fromDate" type="date" />
+              </label>
+              <label class="tx-field">
+                <span>Đến ngày</span>
+                <input id="toDate" type="date" />
+              </label>
+              <label class="tx-field">
+                <span>Người thu gom</span>
+                <input id="collectorQuery" type="search" placeholder="Tên hoặc số" />
+              </label>
+              <label class="tx-field">
+                <span>Người dân</span>
+                <input id="residentQuery" type="search" placeholder="Tên hoặc số" />
+              </label>
+              <div class="tx-actions">
+                <button type="button" class="btn-primary" id="btnSearch">
+                  <i class="fa-solid fa-magnifying-glass"></i> Tìm
+                </button>
+                <button type="button" class="tx-quiet" id="btnClear">Xóa lọc</button>
+              </div>
+            </div>
+
+            <div class="tx-table-wrap">
+              <table class="tx-table">
+                <colgroup>
+                  <col class="col-code" />
+                  <col class="col-when" />
+                  <col class="col-person" />
+                  <col class="col-person" />
+                  <col class="col-text" />
+                  <col class="col-text" />
+                  <col class="col-money" />
+                  <col class="col-action" />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th>Mã đơn</th>
+                    <th>Thời gian</th>
+                    <th>Người thu gom</th>
+                    <th>Người dân</th>
+                    <th>Địa chỉ</th>
+                    <th>Phế liệu</th>
+                    <th>Tổng tiền</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="receiptBody">
+                  <tr>
+                    <td class="empty-state" colspan="8">Đang tải dữ liệu...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <footer class="tx-footer">
+              <span id="pageInfo">Đang tải dữ liệu...</span>
+              <div class="tx-pager">
+                <button type="button" class="tx-quiet" id="btnPrev">Trước</button>
+                <button type="button" class="tx-quiet" id="btnNext">Sau</button>
+              </div>
+            </footer>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <div id="drawerBackdrop" class="drawer-backdrop"></div>
+    <aside id="receiptDrawer" class="tx-drawer" aria-hidden="true">
+      <div class="tx-drawer-head">
+        <div>
+          <h2>Biên lai giao dịch</h2>
+          <p>Số liệu đã chốt lúc hoàn tất. Không chỉnh sửa tại đây.</p>
+        </div>
+        <button id="closeDrawerBtn" class="icon-btn" type="button" aria-label="Đóng">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="drawerContent">Đang tải...</div>
+    </aside>
+
+    <div id="photoLightbox" class="tx-lightbox">
+      <img id="photoLightboxImg" alt="Ảnh minh chứng giao dịch" />
+    </div>
+
+    <script src="../js/api.js"></script>
+    <script src="../js/admin-guard.js"></script>
+    <script src="../js/admin-profile.js"></script>
+    <script src="../js/navbar.js"></script>
+    <script src="../js/transaction-history.js"></script>
+  </body>
+</html>

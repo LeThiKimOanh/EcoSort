@@ -13,14 +13,22 @@ import { COLLECTION } from "@/styles/collection.theme";
 type Props = {
   onDelete: () => void | Promise<void>;
   deleteLabel?: string;
+  confirmText?: string;
+  cancelText?: string;
+  confirmStyle?: "default" | "destructive";
   title?: string;
+  dialogTitle?: string;
   message?: string;
 };
 
 export default function RowActionMenu({
   onDelete,
   deleteLabel = "Xóa khỏi lịch sử",
+  confirmText = "Xóa",
+  cancelText = "Hủy",
+  confirmStyle = "destructive",
   title = "Xóa khỏi lịch sử?",
+  dialogTitle,
   message = "Mục này sẽ được ẩn khỏi danh sách của bạn. Bạn có thể không xem lại sau khi xóa.",
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -28,11 +36,11 @@ export default function RowActionMenu({
 
   const confirmDelete = () => {
     setOpen(false);
-    showAppDialog(title, message, [
-      { text: "Hủy", style: "cancel" },
+    showAppDialog(dialogTitle ?? title, message, [
+      { text: cancelText, style: "cancel" },
       {
-        text: "Xóa",
-        style: "destructive",
+        text: confirmText,
+        style: confirmStyle,
         onPress: async () => {
           try {
             setBusy(true);

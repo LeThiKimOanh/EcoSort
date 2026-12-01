@@ -988,8 +988,7 @@ const getOfferById = async (offerId) => {
 };
 
 const listOffersForCollector = async (collectorId) => {
-  const result = await pool.query(
-    `
+  const sql = (hiddenFilter) => `
       SELECT o.id,
              o.post_id,
              o.status,
@@ -1008,11 +1007,20 @@ const listOffersForCollector = async (collectorId) => {
       JOIN collection_posts cp ON cp.id = o.post_id
       JOIN users owner ON owner.id = cp.user_id
       WHERE o.collector_id = $1::uuid
+        ${hiddenFilter}
       ORDER BY o.created_at DESC
-      `,
-    [collectorId],
-  );
-  return result.rows;
+    `;
+  try {
+    const result = await pool.query(
+      sql("AND cp.collector_hidden_at IS NULL"),
+      [collectorId],
+    );
+    return result.rows;
+  } catch (err) {
+    if (err?.code !== "42703") throw err;
+    const result = await pool.query(sql(""), [collectorId]);
+    return result.rows;
+  }
 };
 
 const deleteCollectorOffer = async (offerId, collectorId) => {
@@ -1692,6 +1700,50 @@ const getCollectorSummary = async (collectorId) => {
   };
 };
 
+const purgeFromPostHistory = async (postId, ownerId) => {
+  const found = await pool.query(
+    `
+      SELECT cp.id,
+        COALESCE(cp.collection_status, cp.status) AS flow,
+        EXISTS (
+          SELECT 1
+          FROM collection_post_offers o
+          WHERE o.post_id = cp.id
+            AND o.status = 'pending'
+        ) AS has_request
+      FROM collection_posts cp
+      WHERE cp.id = $1::uuid
+        AND cp.user_id = $2::uuid
+    `,
+    [postId, ownerId],
+  );
+  const row = found.rows[0];
+  if (!row) return { ok: false, reason: "missing" };
+  const flow = String(row.flow || "").toUpperCase();
+  if (flow === "COLLECTING" || row.has_request) {
+    return { ok: false, reason: "locked" };
+  }
+  if (flow !== "COMPLETED" && flow !== "CANCELLED") {
+    return { ok: false, reason: "not-finished" };
+  }
+  if (flow === "CANCELLED") {
+    const removed = await deleteOwnerCancelledPost(postId, ownerId);
+    return removed ? { ok: true } : { ok: false, reason: "missing" };
+  }
+  await pool.query(
+    `
+      UPDATE collection_posts
+      SET deleted_at = COALESCE(deleted_at, NOW()),
+          owner_hidden_at = NOW(),
+          updated_at = NOW()
+      WHERE id = $1::uuid
+        AND user_id = $2::uuid
+    `,
+    [postId, ownerId],
+  );
+  return { ok: true };
+};
+
 const softDeleteMyPost = async (postId, ownerId) => {
   const found = await pool.query(
     `
@@ -1841,6 +1893,7 @@ module.exports = {
   deleteOwnerCancelledPost,
   deleteComment,
   softDeleteMyPost,
+  purgeFromPostHistory,
   restoreMyPost,
   updateMyPost,
   hideFromCollectorHistory,

@@ -36,6 +36,7 @@ import UserAvatar from "@/components/UserAvatar";
 import CollectionPostLocationMap from "@/components/post/CollectionPostLocationMap";
 import { useProfileContext } from "@/contexts/profile-context";
 import { showAppDialog } from "@/components/ui/AppDialog";
+import { openCollectorRegister } from "@/utils/collector-register-gate";
 import { resolveAvatarDisplayUrl } from "@/utils/avatar-display-url";
 
 import COLORS from "../constants/colors";
@@ -129,11 +130,16 @@ const getLocalizedPostTitle = (
 
 export default function CollectionPostDetailScreen() {
   const router = useRouter();
-  const { profile } = useProfileContext();
+  const { profile, remoteLoaded } = useProfileContext();
   const { width } = useWindowDimensions();
 
-  const { id } = useLocalSearchParams<{ id?: string | string[] }>();
+  const { id, fromHistory } = useLocalSearchParams<{
+    id?: string | string[];
+    fromHistory?: string | string[];
+  }>();
   const postId = Array.isArray(id) ? id[0] : id;
+  const openedFromHistory =
+    (Array.isArray(fromHistory) ? fromHistory[0] : fromHistory) === "1";
   const [postState, setPostState] = useState<{
     requestedId: string;
     post: any | null;
@@ -536,7 +542,7 @@ export default function CollectionPostDetailScreen() {
         [
           {
             text: "OK",
-            onPress: () => router.push("/collector-register"),
+            onPress: () => openCollectorRegister(router, profile, remoteLoaded),
           },
         ],
       );
@@ -562,7 +568,7 @@ export default function CollectionPostDetailScreen() {
           { text: "Để sau", style: "cancel" },
           {
             text: "Xem đăng ký",
-            onPress: () => router.push("/collector-register"),
+            onPress: () => openCollectorRegister(router, profile, remoteLoaded),
           },
         ],
       );
@@ -606,13 +612,6 @@ export default function CollectionPostDetailScreen() {
         setSendingOffer(false);
       }
     })();
-  };
-
-  const openChatLater = () => {
-    showAppDialog(
-      "Liên hệ",
-      "Tính năng chat sẽ mở ở màn hình riêng giữa người dân và người thu gom. Phần này sẽ làm sau.",
-    );
   };
 
   const cancelPendingOffer = () => {
@@ -735,11 +734,13 @@ export default function CollectionPostDetailScreen() {
   const postDeleted = Boolean(post?.deleted_at);
   const isOwner =
     String(post?.user_id || "") === String(profile.userId || "");
+  const ownRequestClosed =
+    viewerOffer === "rejected" || viewerOffer === "cancelled";
   const hidePickupActions =
+    openedFromHistory ||
     postDeleted ||
     detailStatus === "CANCELLED" ||
-    viewerOffer === "rejected" ||
-    viewerOffer === "cancelled";
+    (ownRequestClosed && detailStatus !== "WAITING_COLLECTOR");
   const displayWasteType =
     wasteTypeLabel[String(post?.waste_type || "").toLowerCase()] ||
     post?.waste_type;
@@ -1177,16 +1178,13 @@ export default function CollectionPostDetailScreen() {
         </View>
       ) : hidePickupActions ? null : post?.viewer_offer_status === "pending" ? (
         <View style={styles.pendingActionBar}>
-          <View style={styles.bottomBarRow}>
-            <TouchableOpacity style={styles.callButton} onPress={openPhone}>
-              <Phone size={18} color="#FFF" />
-              <Text style={styles.acceptText}>Gọi điện</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.acceptButton} onPress={openChatLater}>
-              <MessageCircle size={18} color="#FFF" />
-              <Text style={styles.acceptText}>Liên hệ</Text>
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            style={[styles.callButton, styles.pendingCallButton]}
+            onPress={openPhone}
+          >
+            <Phone size={18} color="#FFF" />
+            <Text style={styles.acceptText}>Liên hệ</Text>
+          </TouchableOpacity>
           <TouchableOpacity
             style={[styles.cancelOfferButton, cancellingOffer && { opacity: 0.7 }]}
             onPress={cancelPendingOffer}
@@ -1793,6 +1791,10 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 
+  pendingCallButton: {
+    flex: 0,
+    width: "100%",
+  },
   callButton: {
     flex: 0.9,
     backgroundColor: "#16A34A",

@@ -290,6 +290,11 @@ export default function ProfileScreen() {
                   return;
                 }
 
+                if (item.key === "support") {
+                  router.push("/support_hotline");
+                  return;
+                }
+
                 if (isLogout) {
                   setIsLogoutModalOpen(true);
                 }

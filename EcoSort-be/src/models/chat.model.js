@@ -84,35 +84,32 @@ const getConversationForUser = async (
   return conversation;
 };
 
-const assertCanSend = (conversation) => {
+const canUseLiveChat = (conversation) => {
   const postStatus = String(conversation.post_status || "").toUpperCase();
-  if (
-    conversation.status !== "active" ||
-    conversation.offer_status !== "accepted" ||
-    conversation.assigned_collector_id !== conversation.collector_id ||
-    !["COLLECTING", "ASSIGNED"].includes(postStatus)
-  ) {
-    throw createChatError(
-      409,
-      "CHAT_CLOSED",
-      "Giao dịch đã kết thúc, phòng chat chỉ còn xem được lịch sử",
-    );
-  }
+  const offerStatus = String(conversation.offer_status || "").toLowerCase();
+  return (
+    offerStatus === "accepted" &&
+    conversation.assigned_collector_id === conversation.collector_id &&
+    ["COLLECTING", "ASSIGNED"].includes(postStatus)
+  );
+};
+
+const assertCanSend = (conversation) => {
+  if (conversation.status === "active" && canUseLiveChat(conversation)) return;
+  throw createChatError(
+    409,
+    "CHAT_CLOSED",
+    "Giao dịch đã kết thúc, phòng chat chỉ còn xem được lịch sử",
+  );
 };
 
 const assertCanCreateConversation = (conversation) => {
-  const postStatus = String(conversation.post_status || "").toUpperCase();
-  if (
-    conversation.offer_status !== "accepted" ||
-    conversation.assigned_collector_id !== conversation.collector_id ||
-    !["COLLECTING", "ASSIGNED"].includes(postStatus)
-  ) {
-    throw createChatError(
-      409,
-      "CHAT_NOT_AVAILABLE",
-      "Chỉ có thể mở chat khi đơn đã được chấp nhận và đang thu gom",
-    );
-  }
+  if (canUseLiveChat(conversation)) return;
+  throw createChatError(
+    409,
+    "CHAT_NOT_AVAILABLE",
+    "Chỉ có thể mở chat khi đơn đã được chấp nhận và đang thu gom",
+  );
 };
 
 const ensureConversationForPost = async (postId, userId) => {

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Admin — Quản lý người thu gom</title>
+    <title>Quản lý người thu gom | EcoSort Admin</title>
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
@@ -300,33 +300,38 @@
         font-weight: 600;
       }
     </style>
+    <link rel="stylesheet" href="../css/admin-section.css" />
   </head>
   <body>
     <div class="app-container">
       <div class="dashboard-wrapper">
         <div id="navbarContainer"></div>
-        <main class="main-content">
+        <main class="main-content section-main">
           <div id="topbarContainer"></div>
 
-          <div class="page-header">
-            <div class="page-title">
+          <section class="section-hero">
+            <div>
+              <div class="section-eyebrow">
+                <i class="fa-solid fa-truck"></i> NGƯỜI THU GOM
+              </div>
               <h1>Quản lý người thu gom</h1>
-              <p>
-                Xem danh sách collector, yêu cầu hủy tư cách và thu hồi quyền.
-              </p>
+              <p>Xem người đang làm thu gom, yêu cầu hủy tư cách và thu hồi quyền.</p>
             </div>
-            <button type="button" class="btn-primary" id="btnReload">
-              <i class="fa-solid fa-rotate"></i> Tải lại
-            </button>
-          </div>
+            <div class="section-hero-side">
+              <button type="button" class="btn-primary" id="btnReload">
+                <i class="fa-solid fa-rotate"></i> Tải lại
+              </button>
+            </div>
+          </section>
 
+          <section class="section-card">
           <div class="tab-bar">
             <button
               class="tab-btn active"
               data-tab="collectors"
               id="tabCollectors"
             >
-              <i class="fa-solid fa-users"></i> Collector đang active
+              <i class="fa-solid fa-users"></i> Đang thu gom
             </button>
             <button
               class="tab-btn"
@@ -351,14 +356,14 @@
 
           <!-- Tab 1: Danh sách collector -->
           <div id="panelCollectors">
-            <div class="search-bar">
+            <div class="section-toolbar">
               <input
                 type="text"
                 id="searchInput"
-                placeholder="Tìm theo tên, email, SĐT…"
+                placeholder="Tìm theo tên, email hoặc số điện thoại"
               />
-              <button class="btn-primary" id="btnSearch">
-                <i class="fa-solid fa-search"></i>
+              <button class="btn-primary" id="btnSearch" type="button">
+                <i class="fa-solid fa-magnifying-glass"></i> Tìm
               </button>
             </div>
             <div class="tbl-wrap">
@@ -412,6 +417,7 @@
               </table>
             </div>
           </div>
+          </section>
         </main>
       </div>
     </div>

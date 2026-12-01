@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Admin - Duyệt đăng ký người thu gom</title>
+    <title>Duyệt người thu gom | EcoSort Admin</title>
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
@@ -13,6 +13,7 @@
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
     />
     <link rel="stylesheet" href="../css/style.css" />
+    <link rel="stylesheet" href="../css/admin-section.css" />
     <style>
       .admin-session-bar {
         display: flex;
@@ -174,22 +175,28 @@
       <div class="dashboard-wrapper">
         <div id="navbarContainer"></div>
 
-        <main class="main-content">
+        <main class="main-content section-main">
           <div id="topbarContainer"></div>
 
-          <div class="page-header">
-            <div class="page-title">
-              <h1>Duyệt đăng ký người thu gom</h1>
-              <p>Xem đơn đang chờ và duyệt hoặc từ chối (EcoSort).</p>
+          <section class="section-hero">
+            <div>
+              <div class="section-eyebrow">
+                <i class="fa-solid fa-user-check"></i> PHÊ DUYỆT
+              </div>
+              <h1>Duyệt người thu gom</h1>
+              <p>Xem đơn đăng ký đang chờ, mở phạm vi trên bản đồ, rồi duyệt hoặc từ chối.</p>
             </div>
-            <button type="button" class="btn-primary" id="btnReload">
-              <i class="fa-solid fa-rotate"></i> Tải lại danh sách
-            </button>
-          </div>
+            <div class="section-hero-side">
+              <button type="button" class="btn-primary" id="btnReload">
+                <i class="fa-solid fa-rotate"></i> Tải lại
+              </button>
+            </div>
+          </section>
 
-          <div class="admin-session-bar" id="adminSessionBar">
+          <section class="section-card">
+          <div class="section-note" id="adminSessionBar">
             <span id="adminSessionText">Đã đăng nhập quản trị.</span>
-            <div style="display: flex; gap: 10px">
+            <div style="display: flex; gap: 8px">
               <button type="button" id="btnAdminLoginAgain">Đổi tài khoản</button>
               <button type="button" id="btnAdminLogout">Đăng xuất</button>
             </div>
@@ -216,10 +223,11 @@
             </table>
           </div>
 
-          <p class="muted" style="margin-top: 14px">
-            Phiên JWT chỉ trong session tab này. Hết hạn thì đăng nhập lại tại
+          <p class="section-foot">
+            Phiên đăng nhập chỉ giữ trong tab này. Hết hạn thì đăng nhập lại tại
             <a href="portal.html?next=collector-applications.html">Cổng quản trị</a>.
           </p>
+          </section>
         </main>
       </div>
     </div>

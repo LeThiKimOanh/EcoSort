@@ -214,7 +214,7 @@ export default function CollectionTransactionScreen() {
   };
 
   const pickProof = () => {
-    showAppDialog("Ảnh số cân", "Chụp hoặc chọn ảnh số ký trên cân", [
+    showAppDialog("Ảnh minh chứng", "Chụp hoặc chọn ảnh minh chứng giao dịch đúng quy định giữa hai bên.", [
       { text: "Chụp ảnh", onPress: () => void capture(true) },
       { text: "Chọn từ thư viện", onPress: () => void capture(false) },
       { text: "Đóng", style: "cancel" },
@@ -255,17 +255,25 @@ export default function CollectionTransactionScreen() {
     if (!weightPhoto) {
       showAppDialog(
         "Thiếu ảnh minh chứng",
-        "Bạn chưa có ảnh số ký trên cân, vui lòng chụp hoặc chọn ảnh.",
+        "Bạn chưa có ảnh minh chứng giao dịch. Hãy chụp hoặc chọn ảnh.",
       );
       return;
     }
     try {
       setSaving(true);
-      await collectorCompletePost(postId);
+      await collectorCompletePost(postId, {
+        lines: calculated.map((item) => ({
+          materialId: item.material.id,
+          unit: item.unit,
+          weight: item.weight,
+          price: item.priceVnd,
+        })),
+        imageUri: weightPhoto,
+      });
       await stopCollectorShare(postId);
       showAppDialog(
         "Đã giao dịch",
-        "Đơn chuyển sang chờ người dân xác nhận hoàn tất.",
+        "Đơn đã hoàn tất. Người dân xem lại biên lai trong mục đơn đã hoàn tất.",
       );
       router.back();
     } catch (err: any) {
@@ -544,10 +552,10 @@ export default function CollectionTransactionScreen() {
             </Text>
           </View>
 
-          <Text style={styles.sectionTitle}>Ảnh minh chứng</Text>
-          <PhotoSlot title="Số cân ký" uri={weightPhoto} onPress={pickProof} />
+          <Text style={styles.sectionTitle}>Ảnh minh chứng giao dịch</Text>
+          <PhotoSlot title="Minh chứng giao dịch" uri={weightPhoto} onPress={pickProof} />
           <Text style={styles.hint}>
-            Chụp số ký trên cân để xác nhận hai bên đã giao dịch.
+            Ảnh xác nhận hai bên đã giao dịch trung thực, đúng quy định.
           </Text>
 
           <Pressable
