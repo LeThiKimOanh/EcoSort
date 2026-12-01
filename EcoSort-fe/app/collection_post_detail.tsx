@@ -614,13 +614,6 @@ export default function CollectionPostDetailScreen() {
     })();
   };
 
-  const openChatLater = () => {
-    showAppDialog(
-      "Liên hệ",
-      "Tính năng chat sẽ mở ở màn hình riêng giữa người dân và người thu gom. Phần này sẽ làm sau.",
-    );
-  };
-
   const cancelPendingOffer = () => {
     const offerId = post?.viewer_offer_id;
     if (!offerId || cancellingOffer) return;
@@ -741,12 +734,13 @@ export default function CollectionPostDetailScreen() {
   const postDeleted = Boolean(post?.deleted_at);
   const isOwner =
     String(post?.user_id || "") === String(profile.userId || "");
+  const ownRequestClosed =
+    viewerOffer === "rejected" || viewerOffer === "cancelled";
   const hidePickupActions =
     openedFromHistory ||
     postDeleted ||
     detailStatus === "CANCELLED" ||
-    viewerOffer === "rejected" ||
-    viewerOffer === "cancelled";
+    (ownRequestClosed && detailStatus !== "WAITING_COLLECTOR");
   const displayWasteType =
     wasteTypeLabel[String(post?.waste_type || "").toLowerCase()] ||
     post?.waste_type;
@@ -1184,16 +1178,13 @@ export default function CollectionPostDetailScreen() {
         </View>
       ) : hidePickupActions ? null : post?.viewer_offer_status === "pending" ? (
         <View style={styles.pendingActionBar}>
-          <View style={styles.bottomBarRow}>
-            <TouchableOpacity style={styles.callButton} onPress={openPhone}>
-              <Phone size={18} color="#FFF" />
-              <Text style={styles.acceptText}>Gọi điện</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.acceptButton} onPress={openChatLater}>
-              <MessageCircle size={18} color="#FFF" />
-              <Text style={styles.acceptText}>Liên hệ</Text>
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            style={[styles.callButton, styles.pendingCallButton]}
+            onPress={openPhone}
+          >
+            <Phone size={18} color="#FFF" />
+            <Text style={styles.acceptText}>Liên hệ</Text>
+          </TouchableOpacity>
           <TouchableOpacity
             style={[styles.cancelOfferButton, cancellingOffer && { opacity: 0.7 }]}
             onPress={cancelPendingOffer}
@@ -1800,6 +1791,10 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 
+  pendingCallButton: {
+    flex: 0,
+    width: "100%",
+  },
   callButton: {
     flex: 0.9,
     backgroundColor: "#16A34A",
