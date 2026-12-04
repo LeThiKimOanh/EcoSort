@@ -45,6 +45,7 @@ function switchMaterialScope(scope, updateUrl = false) {
     tab.classList.toggle("active", tab.dataset.scope === activeScope);
   });
   const isAi = activeScope === "ai";
+  $("statusFilter").hidden = isAi;
   $("pageTitle").textContent = isAi
     ? "Quản lý giá các vật liệu có hỗ trợ AI nhận diện  "
     : "Quản lý giá danh mục phế liệu";
@@ -122,7 +123,7 @@ async function loadMaterials() {
 function renderMaterialTableHead() {
   const ai = activeScope === "ai";
   $("materialTableHead").innerHTML = ai
-    ? "<th>STT</th><th>HÌNH ẢNH</th><th>TÊN VẬT LIỆU</th><th>DANH MỤC</th><th>NHÃN AI</th><th>GIÁ THAM KHẢO (VNĐ)</th><th>ĐƠN VỊ</th><th>TRẠNG THÁI</th><th>THAO TÁC</th>"
+    ? "<th>STT</th><th>HÌNH ẢNH</th><th>TÊN VẬT LIỆU</th><th>DANH MỤC</th><th>NHÃN AI</th><th>GIÁ THAM KHẢO (VNĐ)</th><th>ĐƠN VỊ</th><th>TRẠNG THÁI AI</th><th>THAO TÁC</th>"
     : "<th>STT</th><th>HÌNH ẢNH</th><th>TÊN PHẾ LIỆU</th><th>DANH MỤC</th><th>ĐƠN VỊ</th><th>GIÁ THAM KHẢO (VNĐ)</th><th>HỖ TRỢ NHẬN DIỆN AI</th><th>TRẠNG THÁI</th><th>THAO TÁC</th>";
 }
 
@@ -136,7 +137,11 @@ function renderMaterialTable() {
     if (activeScope === "ai" && !item.is_ai_supported) return false;
     if (categoryId && String(item.category_id || "") !== categoryId)
       return false;
-    if (active !== "" && String(Boolean(item.is_active)) !== active)
+    if (
+      activeScope === "all" &&
+      active !== "" &&
+      String(Boolean(item.is_active)) !== active
+    )
       return false;
     if (activeScope === "all" && source === "ai" && !item.is_ai_supported)
       return false;
@@ -169,10 +174,17 @@ function renderMaterialTable() {
       const category = item.category_name
         ? `<span class="category-pill" style="${categoryColorStyle(item.category_id)}">${escapeHtml(item.category_name)}</span>`
         : '<span class="price-muted">Chưa phân loại</span>';
-      const status = item.is_active
-        ? '<span class="status-pill">Đang hoạt động</span>'
-        : '<span class="status-pill inactive">Đã tạm ngưng</span>';
-      const actions = `<div class="row-actions"><button class="row-action" type="button" title="Chỉnh sửa" onclick="editMaterial(${Number(item.id)})"><i class="fa-solid fa-pen"></i></button><button class="row-action delete" type="button" title="Xóa khỏi danh mục" onclick="deleteMaterial(${Number(item.id)})"><i class="fa-solid fa-trash"></i></button></div>`;
+      const status =
+        activeScope === "ai"
+          ? '<span class="status-pill">Đang hoạt động AI</span>'
+          : item.is_active
+            ? '<span class="status-pill">Đang hoạt động</span>'
+            : '<span class="status-pill inactive">Đã tạm ngưng</span>';
+      const statusAction =
+        activeScope === "all"
+          ? `<button class="row-action ${item.is_active ? "pause" : "resume"}" type="button" title="${item.is_active ? "Tạm ngưng khỏi danh mục phế liệu" : "Kích hoạt trong danh mục phế liệu"}" aria-label="${item.is_active ? "Tạm ngưng" : "Kích hoạt"} ${escapeAttr(item.name)}" onclick="toggleMaterialStatus(${Number(item.id)})"><i class="fa-solid ${item.is_active ? "fa-pause" : "fa-play"}"></i></button>`
+          : "";
+      const actions = `<div class="row-actions">${statusAction}<button class="row-action" type="button" title="Chỉnh sửa" onclick="editMaterial(${Number(item.id)})"><i class="fa-solid fa-pen"></i></button><button class="row-action delete" type="button" title="Xóa khỏi danh mục" onclick="deleteMaterial(${Number(item.id)})"><i class="fa-solid fa-trash"></i></button></div>`;
       if (activeScope === "ai") {
         return `<tr><td>${index + 1}</td><td>${imageCell}</td><td><div class="material-name">${escapeHtml(item.name)}</div><div class="material-sub">ID: ${Number(item.id)}</div></td><td>${category}</td><td><span class="ai-label-pill">${escapeHtml(item.ai_label || "Chưa có nhãn")}</span></td><td>${price}</td><td>${escapeHtml(item.unit || "-")}</td><td>${status}</td><td>${actions}</td></tr>`;
       }
@@ -354,6 +366,44 @@ async function deleteMaterial(id) {
   }
 }
 
+async function toggleMaterialStatus(id) {
+  const item = scrapMaterials.find((entry) => Number(entry.id) === Number(id));
+  if (!item) return;
+
+  const nextActive = !item.is_active;
+  const action = nextActive ? "kích hoạt lại" : "tạm ngưng";
+  const message = nextActive
+    ? `Kích hoạt lại “${item.name}” trong danh mục phế liệu?`
+    : `Tạm ngưng “${item.name}” khỏi danh mục phế liệu?\n\nVật liệu vẫn tiếp tục hoạt động trong nhận diện AI.`;
+  if (!window.confirm(message)) return;
+
+  const body = new FormData();
+  body.append("is_active", String(nextActive));
+  try {
+    const response = await API.SCRAP_MATERIALS.UPDATE(item.id, body);
+    if (!response?.success)
+      throw new Error(response?.message || `Không thể ${action} vật liệu.`);
+    if (response.data) {
+      scrapMaterials = scrapMaterials.map((material) =>
+        Number(material.id) === Number(item.id)
+          ? { ...material, ...response.data }
+          : material,
+      );
+      renderMaterialTable();
+    } else {
+      await loadMaterials();
+    }
+    showToast(
+      nextActive
+        ? "Đã kích hoạt vật liệu trong danh mục phế liệu."
+        : "Đã tạm ngưng khỏi danh mục; nhận diện AI vẫn hoạt động.",
+    );
+  } catch (error) {
+    console.error("TOGGLE SCRAP MATERIAL STATUS ERROR:", error);
+    window.alert(error.message || `Không thể ${action} vật liệu.`);
+  }
+}
+
 function formatPrice(value) {
   if (value === null || value === undefined || value === "") return "—";
   const number = Number(value);
@@ -408,6 +458,7 @@ function showToast(message, isError = false) {
 
 window.editMaterial = editMaterial;
 window.deleteMaterial = deleteMaterial;
+window.toggleMaterialStatus = toggleMaterialStatus;
 switchMaterialScope(
   new URLSearchParams(window.location.search).get("scope") || "ai",
 );

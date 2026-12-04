@@ -21,7 +21,9 @@ export default function LocationSection({
             size={23}
             color="#078653"
           />
-          <Text style={s.title}>Địa điểm lấy hàng</Text>
+          <Text style={s.title}>
+            Địa điểm lấy hàng <Text style={s.required}>(*)</Text>
+          </Text>
         </View>
         <TouchableOpacity style={s.action} onPress={onGetCurrentLocation}>
           <MaterialCommunityIcons name="map-marker" size={16} color="#078653" />
@@ -60,6 +62,7 @@ const s = StyleSheet.create({
   },
   heading: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
   title: { fontSize: 16, fontWeight: "800", color: "#172D35", flexShrink: 1 },
+  required: { color: "#D14343", fontSize: 11, fontWeight: "600" },
   action: {
     flexDirection: "row",
     alignItems: "center",

@@ -98,7 +98,9 @@ export default function DateRangeSection({
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>Khoảng thời gian thu gom</Text>
+      <Text style={styles.title}>
+        Thời gian thu gom <Text style={styles.required}>(*)</Text>
+      </Text>
 
       {/* START DATE */}
       <View style={styles.dateRow}>
@@ -206,6 +208,7 @@ const styles = StyleSheet.create({
     color: "#172D35",
     marginBottom: 14,
   },
+  required: { color: "#D14343", fontSize: 12, fontWeight: "600" },
 
   dateRow: { flexDirection: "row", gap: 10 },
   dateColumn: { flex: 1, minWidth: 0, gap: 7 },

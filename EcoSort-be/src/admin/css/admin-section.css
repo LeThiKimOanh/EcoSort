@@ -2,6 +2,55 @@
   padding-top: 22px;
 }
 
+.section-main.wide-admin-page {
+  min-width: 0;
+  padding-right: 24px;
+  padding-left: 24px;
+}
+
+.wide-admin-page .section-hero,
+.wide-admin-page .section-card,
+.wide-admin-page .tbl-wrap,
+.wide-admin-page .payment-table-wrap {
+  width: 100%;
+  max-width: none;
+}
+
+.wide-admin-page .section-card {
+  padding: 20px;
+}
+
+.wide-admin-page .collector-list-table {
+  width: 100%;
+  min-width: 1260px;
+  table-layout: fixed;
+}
+
+.wide-admin-page .collector-list-table th,
+.wide-admin-page .collector-list-table td {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.wide-admin-page .collector-list-table th {
+  white-space: normal;
+}
+
+.wide-admin-page .collector-list-table tbody tr:nth-child(even) {
+  background: #fbfdfc;
+}
+
+.wide-admin-page .collector-list-table tbody tr:hover {
+  background: #f2faf6;
+}
+
+.wide-admin-page .action-col {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 7px;
+  flex-wrap: nowrap;
+}
+
 .section-hero {
   min-height: 132px;
   display: flex;
@@ -176,6 +225,14 @@
 }
 
 @media (max-width: 800px) {
+  .section-main.wide-admin-page {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .wide-admin-page .section-card {
+    padding: 14px;
+  }
   .section-hero {
     flex-direction: column;
     align-items: flex-start;

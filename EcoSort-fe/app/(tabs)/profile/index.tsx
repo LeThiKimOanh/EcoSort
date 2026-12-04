@@ -262,105 +262,111 @@ export default function ProfileScreen() {
 
         <Text style={styles.sectionLabel}>Tài khoản</Text>
         <View style={styles.menuCard}>
-        {menuItems.map((item, index) => {
-          const isLogout = item.action === "logout";
-          const isToggle = item.action === "toggle";
-          const isNotification = item.key === "notification";
-          const notifyHighlight = isNotification && unreadNotificationCount > 0;
+          {menuItems.map((item, index) => {
+            const isLogout = item.action === "logout";
+            const isToggle = item.action === "toggle";
+            const isNotification = item.key === "notification";
+            const notifyHighlight =
+              isNotification && unreadNotificationCount > 0;
 
-          return (
-            <Pressable
-              key={item.key}
-              style={[
-                styles.menuRow,
-                index < menuItems.length - 1 && styles.menuRowDivider,
-                isLogout && styles.menuRowLogout,
-                notifyHighlight && styles.menuRowNotify,
-              ]}
-              onPress={() => {
-                if (isToggle) return;
+            return (
+              <Pressable
+                key={item.key}
+                style={[
+                  styles.menuRow,
+                  index < menuItems.length - 1 && styles.menuRowDivider,
+                  isLogout && styles.menuRowLogout,
+                  notifyHighlight && styles.menuRowNotify,
+                ]}
+                onPress={() => {
+                  if (isToggle) return;
 
-                if (item.key === "edit") {
-                  router.push("/(tabs)/profile/edit");
-                  return;
-                }
+                  if (item.key === "edit") {
+                    router.push("/(tabs)/profile/edit");
+                    return;
+                  }
 
-                if (item.key === "notification") {
-                  router.push("/notifications");
-                  return;
-                }
+                  if (item.key === "notification") {
+                    router.push("/notifications");
+                    return;
+                  }
 
-                if (item.key === "support") {
-                  router.push("/support_hotline");
-                  return;
-                }
+                  if (item.key === "collector-subscription") {
+                    router.push("/collector-subscription");
+                    return;
+                  }
 
-                if (isLogout) {
-                  setIsLogoutModalOpen(true);
-                }
-              }}
-            >
-              <View style={styles.menuLeft}>
-                <View
-                  style={[
-                    styles.menuIconWrap,
-                    isLogout && styles.menuIconWrapLogout,
-                    notifyHighlight && styles.menuIconWrapNotify,
-                  ]}
-                >
-                  {isNotification ? (
-                    <View style={styles.menuBellWrap}>
+                  if (item.key === "support") {
+                    router.push("/support_hotline");
+                    return;
+                  }
+
+                  if (isLogout) {
+                    setIsLogoutModalOpen(true);
+                  }
+                }}
+              >
+                <View style={styles.menuLeft}>
+                  <View
+                    style={[
+                      styles.menuIconWrap,
+                      isLogout && styles.menuIconWrapLogout,
+                      notifyHighlight && styles.menuIconWrapNotify,
+                    ]}
+                  >
+                    {isNotification ? (
+                      <View style={styles.menuBellWrap}>
+                        <Ionicons
+                          name={item.icon as keyof typeof Ionicons.glyphMap}
+                          size={18}
+                          color={notifyHighlight ? "#0A704F" : "#111827"}
+                        />
+                        {unreadNotificationCount > 0 ? (
+                          <View style={styles.menuNotifyBadge}>
+                            <Text style={styles.menuNotifyBadgeText}>
+                              {unreadNotificationCount > 99
+                                ? "99+"
+                                : unreadNotificationCount}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    ) : (
                       <Ionicons
                         name={item.icon as keyof typeof Ionicons.glyphMap}
                         size={18}
-                        color={notifyHighlight ? "#0A704F" : "#111827"}
+                        color={isLogout ? "#E05268" : "#111827"}
                       />
-                      {unreadNotificationCount > 0 ? (
-                        <View style={styles.menuNotifyBadge}>
-                          <Text style={styles.menuNotifyBadgeText}>
-                            {unreadNotificationCount > 99
-                              ? "99+"
-                              : unreadNotificationCount}
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
-                  ) : (
-                    <Ionicons
-                      name={item.icon as keyof typeof Ionicons.glyphMap}
-                      size={18}
-                      color={isLogout ? "#E05268" : "#111827"}
-                    />
-                  )}
+                    )}
+                  </View>
+                  <Text
+                    style={[
+                      styles.menuText,
+                      isLogout && styles.menuTextLogout,
+                      notifyHighlight && styles.menuTextNotify,
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
                 </View>
-                <Text
-                  style={[
-                    styles.menuText,
-                    isLogout && styles.menuTextLogout,
-                    notifyHighlight && styles.menuTextNotify,
-                  ]}
-                >
-                  {item.label}
-                </Text>
-              </View>
 
-              {isToggle ? (
-                <Switch
-                  value={isDarkMode}
-                  onValueChange={setIsDarkMode}
-                  trackColor={{ false: "#E5E7EB", true: "#A7F3D0" }}
-                  thumbColor={isDarkMode ? "#16A34A" : "#FFFFFF"}
-                />
-              ) : (
-                <Ionicons
-                  name="arrow-forward"
-                  size={18}
-                  color={isLogout ? "#E05268" : "#111827"}
-                />
-              )}
-            </Pressable>
-          );
-        })}
+                {isToggle ? (
+                  <Switch
+                    value={isDarkMode}
+                    onValueChange={setIsDarkMode}
+                    trackColor={{ false: "#E5E7EB", true: "#A7F3D0" }}
+                    thumbColor={isDarkMode ? "#16A34A" : "#FFFFFF"}
+                  />
+                ) : (
+                  <Ionicons
+                    name="arrow-forward"
+                    size={18}
+                    color={isLogout ? "#E05268" : "#111827"}
+                  />
+                )}
+              </Pressable>
+            );
+          })}
         </View>
       </ScrollView>
 

@@ -68,6 +68,19 @@ export const MENU_BY_ROLE: Record<UserRole, ProfileMenuItem[]> = {
       action: "view",
     },
     {
+
+      key: "collector-subscription",
+      label: "Quản lý gói dịch vụ",
+      icon: "card-outline",
+      action: "view",
+    },
+    {
+      key: "notification",
+      label: "Thông báo",
+      icon: "notifications-outline",
+      action: "view",
+    },
+    {
       key: "support",
       label: "Liên hệ tổng đài hỗ trợ",
       icon: "headset-outline",

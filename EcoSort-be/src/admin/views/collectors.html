@@ -290,6 +290,51 @@
         background: #e0e7ff;
         color: #3730a3;
       }
+      .subscription-edit {
+        margin-top: 12px;
+        padding: 14px;
+        border: 1px solid #cbd5e1;
+        border-radius: 12px;
+        background: #f8fafc;
+      }
+      .subscription-edit label {
+        display: block;
+        margin: 10px 0 5px;
+        color: #334155;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .subscription-edit input,
+      .subscription-edit textarea {
+        box-sizing: border-box;
+        width: 100%;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 9px;
+        font: inherit;
+        background: #fff;
+      }
+      .subscription-edit button {
+        margin-top: 12px;
+      }
+      .subscription-history {
+        margin-top: 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: #f8fafc;
+        color: #334155;
+      }
+      .subscription-history summary {
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .subscription-history-item {
+        padding: 10px 0;
+        border-top: 1px solid #e2e8f0;
+        font-size: 12px;
+        line-height: 1.6;
+      }
       .badge-revoked-admin {
         background: #e0e7ff;
         color: #3730a3;
@@ -306,7 +351,8 @@
     <div class="app-container">
       <div class="dashboard-wrapper">
         <div id="navbarContainer"></div>
-        <main class="main-content section-main">
+
+        <main class="main-content section-main wide-admin-page">
           <div id="topbarContainer"></div>
 
           <section class="section-hero">
@@ -315,7 +361,10 @@
                 <i class="fa-solid fa-truck"></i> NGƯỜI THU GOM
               </div>
               <h1>Quản lý người thu gom</h1>
-              <p>Xem người đang làm thu gom, yêu cầu hủy tư cách và thu hồi quyền.</p>
+              <p>
+                Xem người đang làm thu gom, yêu cầu hủy tư cách và thu hồi
+                quyền.
+              </p>
             </div>
             <div class="section-hero-side">
               <button type="button" class="btn-primary" id="btnReload">
@@ -325,98 +374,109 @@
           </section>
 
           <section class="section-card">
-          <div class="tab-bar">
-            <button
-              class="tab-btn active"
-              data-tab="collectors"
-              id="tabCollectors"
-            >
-              <i class="fa-solid fa-users"></i> Đang thu gom
-            </button>
-            <button
-              class="tab-btn"
-              data-tab="revoke-requests"
-              id="tabRevokeRequests"
-            >
-              <i class="fa-solid fa-file-circle-minus"></i> Yêu cầu hủy tư cách
-              <span
-                id="badgePending"
-                style="
-                  display: none;
-                  margin-left: 6px;
-                  background: #ef4444;
-                  color: #fff;
-                  border-radius: 999px;
-                  padding: 1px 7px;
-                  font-size: 11px;
-                "
-              ></span>
-            </button>
-          </div>
-
-          <!-- Tab 1: Danh sách collector -->
-          <div id="panelCollectors">
-            <div class="section-toolbar">
-              <input
-                type="text"
-                id="searchInput"
-                placeholder="Tìm theo tên, email hoặc số điện thoại"
-              />
-              <button class="btn-primary" id="btnSearch" type="button">
-                <i class="fa-solid fa-magnifying-glass"></i> Tìm
+            <div class="tab-bar">
+              <button
+                class="tab-btn active"
+                data-tab="collectors"
+                id="tabCollectors"
+              >
+                <i class="fa-solid fa-users"></i> Đang thu gom
+              </button>
+              <button
+                class="tab-btn"
+                data-tab="revoke-requests"
+                id="tabRevokeRequests"
+              >
+                <i class="fa-solid fa-file-circle-minus"></i> Yêu cầu hủy tư
+                cách
+                <span
+                  id="badgePending"
+                  style="
+                    display: none;
+                    margin-left: 6px;
+                    background: #ef4444;
+                    color: #fff;
+                    border-radius: 999px;
+                    padding: 1px 7px;
+                    font-size: 11px;
+                  "
+                ></span>
               </button>
             </div>
-            <div class="tbl-wrap">
-              <table class="ctbl">
-                <thead>
-                  <tr>
-                    <th>Người thu gom</th>
-                    <th>Liên hệ</th>
-                    <th>Khu vực</th>
-                    <th>Đơn đã nhận</th>
-                    <th>Ngày tham gia</th>
-                    <th>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody id="collectorBody">
-                  <tr>
-                    <td colspan="6" class="text-center">Đang tải...</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <div
-              id="collectorPager"
-              style="
-                margin-top: 12px;
-                display: flex;
-                gap: 8px;
-                align-items: center;
-              "
-            ></div>
-          </div>
 
-          <!-- Tab 2: Yêu cầu hủy tư cách -->
-          <div id="panelRevokeRequests" style="display: none">
-            <div class="tbl-wrap">
-              <table class="ctbl">
-                <thead>
-                  <tr>
-                    <th>Người gửi</th>
-                    <th>Lý do</th>
-                    <th>Trạng thái</th>
-                    <th>Ngày gửi</th>
-                    <th>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody id="revokeBody">
-                  <tr>
-                    <td colspan="5" class="text-center">Đang tải...</td>
-                  </tr>
-                </tbody>
-              </table>
+            <!-- Tab 1: Danh sách collector -->
+            <div id="panelCollectors">
+              <div class="section-toolbar">
+                <input
+                  type="text"
+                  id="searchInput"
+                  placeholder="Tìm theo tên, email hoặc số điện thoại"
+                />
+                <button class="btn-primary" id="btnSearch" type="button">
+                  <i class="fa-solid fa-magnifying-glass"></i> Tìm
+                </button>
+              </div>
+              <div class="tbl-wrap">
+                <table class="ctbl collector-list-table">
+                  <colgroup>
+                    <col style="width: 190px" />
+                    <col style="width: 210px" />
+                    <col style="width: 240px" />
+                    <col style="width: 95px" />
+                    <col style="width: 150px" />
+                    <col style="width: 180px" />
+                    <col style="width: 195px" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th>Người thu gom</th>
+                      <th>Liên hệ</th>
+                      <th>Khu vực</th>
+                      <th>Đơn đã nhận</th>
+                      <th>Ngày tham gia</th>
+                      <th>Thời hạn gói</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="collectorBody">
+                    <tr>
+                      <td colspan="7" class="text-center">Đang tải...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div
+                id="collectorPager"
+                style="
+                  margin-top: 12px;
+                  display: flex;
+                  gap: 8px;
+                  align-items: center;
+                "
+              ></div>
             </div>
-          </div>
+
+            <!-- Tab 2: Yêu cầu hủy tư cách -->
+            <div id="panelRevokeRequests" style="display: none">
+              <div class="tbl-wrap">
+                <table class="ctbl">
+                  <thead>
+                    <tr>
+                      <th>Người gửi</th>
+                      <th>Lý do</th>
+                      <th>Trạng thái</th>
+                      <th>Ngày gửi</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="revokeBody">
+                    <tr>
+                      <td colspan="5" class="text-center">Đang tải...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </section>
         </main>
       </div>

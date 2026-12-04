@@ -3,6 +3,7 @@ const userModel = require("../models/user.model");
 const collectorAppModel = require("../models/collector_application.model");
 const notificationModel = require("../models/notification.model");
 const revokeModel = require("../models/collector_revoke.model");
+const subscriptionModel = require("../models/collector_subscription.model");
 
 const norm = (v) => (typeof v === "string" ? v.trim() : v);
 
@@ -161,6 +162,7 @@ async function approveApplication(applicationId, reviewedByLabel) {
       revoke_request_locked_until: null,
       collector_cycle_started_at: cycleStartedAt,
     });
+    await subscriptionModel.createTrialIfMissing(client, userId);
 
     // Chu kỳ collector mới: xóa toàn bộ lịch sử yêu cầu hủy tư cách cũ
     try {
@@ -182,7 +184,7 @@ async function approveApplication(applicationId, reviewedByLabel) {
     user_id: userId,
     type: "collector_approved",
     title: "Đơn đăng ký thu gom đã được duyệt",
-    body: "Bạn có thể sử dụng các tính năng dành cho người thu gom trên ứng dụng.",
+    body: "Gói Collector miễn phí 1 tháng đã được kích hoạt. Bạn có thể sử dụng các tính năng dành cho người thu gom trên ứng dụng.",
     metadata: { applicationId },
   });
 
