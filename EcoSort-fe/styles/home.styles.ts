@@ -18,16 +18,16 @@ const styles = StyleSheet.create({
   loadingContainer: { justifyContent: "center", alignItems: "center" },
   loadingText: { marginTop: 12, color: colors.muted, fontSize: 13 },
   scrollContent: { paddingTop: 0, paddingBottom: 120 },
-  sectionContainer: { paddingHorizontal: 20, marginBottom: 25 },
+  sectionContainer: { paddingHorizontal: 20, marginBottom: 18 },
   headerContainer: {
     paddingHorizontal: 22,
-    paddingTop: 14,
-    paddingBottom: 22,
+    paddingTop: 10,
+    paddingBottom: 14,
     backgroundColor: "#fef9ea",
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
     overflow: "hidden",
-    marginBottom: 19,
+    marginBottom: 12,
   },
 
   headerDecorCircle: {
@@ -43,7 +43,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 26,
+    marginBottom: 16,
   },
   logoContainer: { flexDirection: "row", alignItems: "center", gap: 10 },
   logoMark: {
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1.5,
     color: "#779717",
     fontWeight: "800",
-    marginBottom: 7,
+    marginBottom: 4,
   },
   welcomeTitle: {
     fontSize: 21,
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     color: "#65735F",
-    marginTop: 9,
+    marginTop: 6,
     maxWidth: 245,
   },
   avatarWrap: {
@@ -140,8 +140,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 7,
-    marginTop: 21,
-    paddingTop: 13,
+    marginTop: 12,
+    paddingTop: 8,
     borderTopWidth: 1,
     borderTopColor: "rgba(40,88,61,0.10)",
   },
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 15,
+    marginBottom: 12,
   },
   sectionHeadingText: { flex: 1, paddingRight: 8 },
   sectionEyebrow: {
@@ -191,8 +191,8 @@ const styles = StyleSheet.create({
     fontSize: 9,
     letterSpacing: 1.35,
     fontWeight: "800",
-    marginBottom: 5,
-    marginTop: 15,
+    marginBottom: 4,
+    marginTop: 0,
   },
   sectionTitle: {
     fontSize: 20,

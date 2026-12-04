@@ -1,5 +1,6 @@
 const revokeService = require("../services/collector_revoke.service");
 const revokeModel = require("../models/collector_revoke.model");
+const ratingModel = require("../models/collection_rating.model");
 
 function reviewedBy(req) {
   const row = req.adminRow;
@@ -83,6 +84,30 @@ exports.reject = async (req, res) => {
     res.json({ success: true, message: "Đã từ chối yêu cầu hủy tư cách" });
   } catch (err) {
     res.status(400).json({ message: err.message });
+  }
+};
+
+exports.listCollectorRatings = async (req, res) => {
+  try {
+    const data = await ratingModel.listRecentForCollector(req.params.userId, 8);
+    const items = data.items.map((row) => ({
+      stars: Number(row.stars),
+      comment: row.comment || "",
+      createdAt: row.created_at,
+      residentName: row.resident_name || "Người dân",
+      orderCode: String(row.post_id || "")
+        .replace(/-/g, "")
+        .slice(0, 8)
+        .toUpperCase(),
+    }));
+    res.json({
+      success: true,
+      average: data.average,
+      count: data.count,
+      items,
+    });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
   }
 };
 

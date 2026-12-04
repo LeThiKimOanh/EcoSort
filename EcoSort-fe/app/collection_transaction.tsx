@@ -222,6 +222,7 @@ export default function CollectionTransactionScreen() {
   };
 
   const capture = async (camera: boolean) => {
+    await new Promise((resolve) => setTimeout(resolve, 350));
     const permission = camera
       ? await ImagePicker.requestCameraPermissionsAsync()
       : await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -699,11 +700,19 @@ function PhotoSlot({
   return (
     <Pressable style={styles.photoSlot} onPress={onPress}>
       {uri ? (
-        <Image source={{ uri }} style={styles.photo} />
+        <Image source={{ uri }} style={styles.photo} resizeMode="cover" />
       ) : (
-        <Ionicons name="camera-outline" size={26} color={COLLECTION.green} />
+        <View style={styles.photoEmpty}>
+          <Ionicons name="camera-outline" size={28} color={COLLECTION.green} />
+          <Text style={styles.photoTitle}>{title}</Text>
+        </View>
       )}
-      <Text style={styles.photoTitle}>{title}</Text>
+      {uri ? (
+        <View style={styles.photoOverlay}>
+          <Ionicons name="camera-outline" size={14} color="#fff" />
+          <Text style={styles.photoOverlayText}>Đổi ảnh</Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -849,25 +858,44 @@ const styles = StyleSheet.create({
   totalValue: { color: COLLECTION.danger, fontSize: 26, fontWeight: "800" },
   summary: { color: COLLECTION.muted, fontSize: 12, lineHeight: 18 },
   photoSlot: {
-    minHeight: 160,
+    height: 200,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: "#D7E5DC",
-    backgroundColor: "#fff",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
+    backgroundColor: "#F3FBF6",
     overflow: "hidden",
   },
-  photo: { ...StyleSheet.absoluteFillObject },
+  photo: {
+    width: "100%",
+    height: "100%",
+  },
+  photoEmpty: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
   photoTitle: {
     fontSize: 13,
     fontWeight: "700",
     color: COLLECTION.greenDark,
-    backgroundColor: "rgba(255,255,255,0.9)",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
+  },
+  photoOverlay: {
+    position: "absolute",
+    right: 10,
+    bottom: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(8, 118, 83, 0.88)",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  photoOverlayText: {
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "800",
   },
   finishBtn: {
     minHeight: 50,

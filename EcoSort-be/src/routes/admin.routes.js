@@ -82,6 +82,11 @@ router.post(
 
 // Danh sách collector hiện tại + revoke trực tiếp
 router.get("/collectors", adminJwtRequired, revokeController.listCollectors);
+router.get(
+  "/collectors/:userId/ratings",
+  adminJwtRequired,
+  revokeController.listCollectorRatings,
+);
 router.post(
   "/collectors/:userId/revoke",
   adminJwtRequired,

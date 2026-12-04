@@ -113,6 +113,7 @@ export default function NotificationsScreen() {
       return;
     }
 
+    const notice = item.read ? "seen" : "new";
     const orderTab = pickupTabForNotification(notifType, action, metadata);
     if (notifType === "collector_arrived" || action === "view_collector_arrival") {
       router.push({
@@ -132,6 +133,18 @@ export default function NotificationsScreen() {
           tab: orderTab,
           postId: metadata?.postId ? String(metadata.postId) : "",
           offerId: metadata?.offerId ? String(metadata.offerId) : "",
+          notice,
+        },
+      });
+      return;
+    }
+
+    if (notifType === "post_approved") {
+      router.push({
+        pathname: "/(tabs)/collection_post",
+        params: {
+          postId: metadata?.postId ? String(metadata.postId) : "",
+          notice,
         },
       });
       return;
@@ -139,14 +152,14 @@ export default function NotificationsScreen() {
 
     if (
       action === "view_collection_post" ||
-      notifType === "post_approved" ||
       notifType === "post_liked" ||
       notifType === "post_commented"
     ) {
       router.push({
-        pathname: "/(tabs)/collection_post",
+        pathname: "/collection_post_detail",
         params: {
-          postId: metadata?.postId ? String(metadata.postId) : "",
+          id: metadata?.postId ? String(metadata.postId) : "",
+          notice,
         },
       });
       return;

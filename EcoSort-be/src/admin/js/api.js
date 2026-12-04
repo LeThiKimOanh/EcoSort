@@ -368,6 +368,7 @@ const API = {
       }),
     LIST_COLLECTORS: (params = "") =>
       adminRequest(`/collectors${params ? `?${params}` : ""}`),
+    RATINGS: (userId) => adminRequest(`/collectors/${userId}/ratings`),
     DIRECT_REVOKE: (userId, reason, violations) =>
       adminRequest(`/collectors/${userId}/revoke`, {
         method: "POST",

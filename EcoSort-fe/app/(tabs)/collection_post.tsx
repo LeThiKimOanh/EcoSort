@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import {
   View,
@@ -15,6 +15,7 @@ import {
   ScrollView,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import * as Location from "expo-location";
 import {
   Heart,
   MessageCircle,
@@ -53,6 +54,7 @@ import { resolveAvatarDisplayUrl } from "@/utils/avatar-display-url";
 import {
   getScrapMaterialPrices,
   ScrapMaterialPrice,
+  scrapPriceMatchesWasteType,
 } from "../../services/scrap_material.service";
 import { normalizeCollectionFlowStatus } from "@/utils/collection-status";
 import { showAppDialog } from "@/components/ui/AppDialog";
@@ -125,7 +127,16 @@ const FILTERS = [
   { label: "Khác", key: "khác", icon: Recycle },
 ];
 
-const SORT_OPTIONS = ["Gần nhất", "Gần tôi", "Giá cao nhất"];
+const SORT_OPTIONS = ["Mới nhất", "Gần tôi", "Giá cao nhất"] as const;
+const STATUS_FILTERS = [
+  { key: "all", label: "Tất cả" },
+  { key: "waiting", label: "Chờ nhận" },
+  { key: "collecting", label: "Đang thu gom" },
+  { key: "completed", label: "Đã hoàn tất" },
+] as const;
+
+type SortOption = (typeof SORT_OPTIONS)[number];
+type StatusFilter = (typeof STATUS_FILTERS)[number]["key"];
 
 const normalizeText = (value: unknown) =>
   String(value ?? "")
@@ -190,6 +201,7 @@ const getStatusLabel = (
   options?: {
     hasPendingOffer?: boolean;
     isMyPendingOffer?: boolean;
+    isMyCollection?: boolean;
     isCollector?: boolean;
   },
 ) => {
@@ -202,7 +214,12 @@ const getStatusLabel = (
     }
     return "Chưa có người nhận";
   }
-  if (status === "COLLECTING") return "Đã có người nhận · Đang thu gom";
+  if (status === "COLLECTING") {
+    if (options?.isCollector && options.isMyCollection) {
+      return "Bạn đang tiến hành thu gom bài đăng này";
+    }
+    return "Đã có người nhận · Đang thu gom";
+  }
   if (status === "COMPLETED") return "Đã hoàn tất";
   if (status === "CANCELLED") return "Đã hủy";
   return "Đang cập nhật";
@@ -374,6 +391,38 @@ const formatTimeAgo = (seconds?: number) => {
   return "Vừa xong";
 };
 
+const postFlowStatus = (post: CollectionPost) => {
+  if (isCompletedPost(post)) return "COMPLETED";
+  return normalizeCollectionFlowStatus(
+    post.collection_status || post.status || post.flow_status,
+  );
+};
+
+const postPoint = (post: CollectionPost) => {
+  const latitude = Number(post.latitude);
+  const longitude = Number(post.longitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  if (Math.abs(latitude) < 0.0001 && Math.abs(longitude) < 0.0001) return null;
+  return { latitude, longitude };
+};
+
+const distanceKm = (
+  fromLat: number,
+  fromLng: number,
+  toLat: number,
+  toLng: number,
+) => {
+  const toRad = (value: number) => (value * Math.PI) / 180;
+  const dLat = toRad(toLat - fromLat);
+  const dLng = toRad(toLng - fromLng);
+  const lat1 = toRad(fromLat);
+  const lat2 = toRad(toLat);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
+
 const formatDate = (value?: string) => {
   if (!value) return "";
   const date = new Date(value);
@@ -388,15 +437,25 @@ const formatDate = (value?: string) => {
 export default function CollectionPostsScreen() {
   const router = useRouter();
   const { profile } = useProfileContext();
-  const params = useLocalSearchParams<{ postId?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    postId?: string | string[];
+    notice?: string | string[];
+  }>();
   const focusPostId = Array.isArray(params.postId)
     ? params.postId[0]
     : params.postId;
+  const focusIsNew =
+    (Array.isArray(params.notice) ? params.notice[0] : params.notice) === "new";
   const [posts, setPosts] = useState<CollectionPost[]>([]);
   const [likedPosts, setLikedPosts] = useState<string[]>([]);
   const [searchText, setSearchText] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
-  const [activeSort, setActiveSort] = useState("Gần nhất");
+  const [activeSort, setActiveSort] = useState<SortOption>("Mới nhất");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [userLocation, setUserLocation] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [loading, setLoading] = useState(false);
   const [scrapPrices, setScrapPrices] = useState<ScrapMaterialPrice[]>([]);
@@ -446,8 +505,47 @@ export default function CollectionPostsScreen() {
   const isApprovedCollector =
     profile?.role === "collector" && profile?.collectorStatus === "approved";
 
+  const ensureLocation = useCallback(async () => {
+    if (userLocation) return userLocation;
+    const permission = await Location.requestForegroundPermissionsAsync();
+    if (!permission.granted) {
+      showAppDialog(
+        "Cần vị trí",
+        "Hãy cho phép vị trí để xem bài đăng gần bạn.",
+      );
+      return null;
+    }
+    const current = await Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.Balanced,
+    });
+    const next = {
+      latitude: current.coords.latitude,
+      longitude: current.coords.longitude,
+    };
+    setUserLocation(next);
+    return next;
+  }, [userLocation]);
+
+  const referencePrice = useCallback(
+    (post: CollectionPost) => {
+      const values = scrapPrices
+        .filter((price) => scrapPriceMatchesWasteType(price, post.waste_type))
+        .flatMap((price) => [Number(price.max_price), Number(price.min_price)])
+        .filter((value) => Number.isFinite(value) && value > 0);
+      return values.length ? Math.max(...values) : null;
+    },
+    [scrapPrices],
+  );
+
   const filteredPosts = useMemo(() => {
-    let result = posts.filter((post) => !isCompletedPost(post));
+    let result = posts.filter((post) => {
+      const flow = postFlowStatus(post);
+      if (flow === "CANCELLED") return false;
+      if (statusFilter === "waiting") return flow === "WAITING_COLLECTOR";
+      if (statusFilter === "collecting") return flow === "COLLECTING";
+      if (statusFilter === "completed") return flow === "COMPLETED";
+      return flow !== "COMPLETED";
+    });
 
     const keyword = isApprovedCollector ? normalizeText(searchText) : "";
     result = result.filter((post) => {
@@ -473,11 +571,31 @@ export default function CollectionPostsScreen() {
       );
     });
 
-    if (activeSort === "Gần nhất") {
-      result = [...result].sort(
-        (a, b) => Number(a.seconds_ago || 0) - Number(b.seconds_ago || 0),
+    const distanceOf = (post: CollectionPost) => {
+      if (!userLocation) return Number.POSITIVE_INFINITY;
+      const point = postPoint(post);
+      if (!point) return Number.POSITIVE_INFINITY;
+      return distanceKm(
+        userLocation.latitude,
+        userLocation.longitude,
+        point.latitude,
+        point.longitude,
       );
-    }
+    };
+
+    result = [...result].sort((a, b) => {
+      if (activeSort === "Gần tôi") {
+        const gap = distanceOf(a) - distanceOf(b);
+        if (gap !== 0) return gap;
+      }
+      if (activeSort === "Giá cao nhất") {
+        const left = referencePrice(a);
+        const right = referencePrice(b);
+        const gap = (right ?? -1) - (left ?? -1);
+        if (gap !== 0) return gap;
+      }
+      return Number(a.seconds_ago || 0) - Number(b.seconds_ago || 0);
+    });
 
     if (focusPostId) {
       result = [...result].sort((a, b) =>
@@ -491,6 +609,9 @@ export default function CollectionPostsScreen() {
     searchText,
     activeCategory,
     activeSort,
+    statusFilter,
+    userLocation,
+    referencePrice,
     wasteCategories,
     isApprovedCollector,
     focusPostId,
@@ -710,45 +831,10 @@ export default function CollectionPostsScreen() {
     ]);
   };
 
-  const normalizePriceText = (value: unknown) =>
-    String(value ?? "")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLocaleLowerCase("vi")
-      .trim();
-
-  const priceCategoryAliases: Record<string, string[]> = {
-    plastic: ["plastic", "nhua"],
-    paper: ["paper", "giay", "carton", "cardboard"],
-    metal: [
-      "metal",
-      "kim loai",
-      "aluminum",
-      "aluminium",
-      "steel",
-      "iron",
-      "copper",
-    ],
-    glass: ["glass", "thuy tinh"],
-    organic: ["organic", "huu co", "food waste"],
-    hazardous: ["hazardous", "nguy hai", "electronic", "dien tu", "battery"],
-    electronic: ["electronic", "dien tu"],
-    other: ["other", "khac", "general", "mixed trash"],
-  };
   const getPostPriceLabel = (post: CollectionPost) => {
-    const type = normalizePriceText(post.waste_type);
-    const aliases = priceCategoryAliases[type] || [type];
-    const exactMaterial = scrapPrices.find((price) => {
-      const name = normalizePriceText(price.name);
-      return name === type;
-    });
-    const categoryItems = exactMaterial
-      ? [exactMaterial]
-      : scrapPrices.filter((price) =>
-          aliases.some(
-            (alias) => normalizePriceText(price.category_name) === alias,
-          ),
-        );
+    const categoryItems = scrapPrices.filter((price) =>
+      scrapPriceMatchesWasteType(price, post.waste_type),
+    );
     if (!categoryItems.length) return null;
     const unit = categoryItems.find((price) => price.unit)?.unit || "kg";
     const matching = categoryItems.filter(
@@ -763,7 +849,7 @@ export default function CollectionPostsScreen() {
     if (!mins.length && !maxs.length) return null;
 
     const format = (value: number) =>
-      `${Math.round(value * 1000).toLocaleString("vi-VN")} VND`;
+      `${Math.round(value).toLocaleString("vi-VN")} VND`;
 
     const min = mins.length ? Math.min(...mins) : null;
     const max = maxs.length ? Math.max(...maxs) : null;
@@ -907,6 +993,9 @@ export default function CollectionPostsScreen() {
               {getStatusLabel(status, {
                 hasPendingOffer,
                 isMyPendingOffer: item.viewer_offer_status === "pending",
+                isMyCollection:
+                  item.viewer_offer_status === "accepted" ||
+                  String(item.collector_id || "") === String(profile.userId || ""),
                 isCollector: isApprovedCollector,
               })}
             </Text>
@@ -960,7 +1049,18 @@ export default function CollectionPostsScreen() {
     );
 
     return (
-      <View style={[styles.postCard, highlighted && styles.postCardHighlight]}>
+      <View
+        style={[
+          styles.postCard,
+          highlighted &&
+            (focusIsNew ? styles.postCardHighlight : styles.postCardHighlightSoft),
+        ]}
+      >
+        {highlighted && focusIsNew ? (
+          <View style={styles.newBadge}>
+            <Text style={styles.newBadgeText}>Mới</Text>
+          </View>
+        ) : null}
         {postHeader}
         <TouchableOpacity
           activeOpacity={0.92}
@@ -980,6 +1080,93 @@ export default function CollectionPostsScreen() {
       </View>
     );
   };
+
+  const filtersApplied = statusFilter !== "all";
+  const chooseSort = async (option: SortOption) => {
+    if (option === "Gần tôi") {
+      const location = await ensureLocation();
+      if (!location) return;
+    }
+    setActiveSort(option);
+  };
+
+  const feedControls = (
+    <>
+      <View style={styles.sortRow}>
+        <View style={styles.sortOptions}>
+          {SORT_OPTIONS.map((option) => {
+            const active = activeSort === option;
+            return (
+              <TouchableOpacity
+                key={option}
+                style={[styles.sortChip, active && styles.sortChipActive]}
+                onPress={() => void chooseSort(option)}
+              >
+                <Text
+                  style={[
+                    styles.sortChipText,
+                    active && styles.sortChipTextActive,
+                  ]}
+                >
+                  {option}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        <TouchableOpacity
+          style={[
+            styles.filterButton,
+            (showFilters || filtersApplied) && styles.filterButtonActive,
+          ]}
+          onPress={() => setShowFilters((value) => !value)}
+        >
+          <SlidersHorizontal
+            size={15}
+            color={showFilters || filtersApplied ? "#FFFFFF" : "#334155"}
+          />
+          <Text
+            style={[
+              styles.filterText,
+              (showFilters || filtersApplied) && styles.filterTextActive,
+            ]}
+          >
+            Bộ lọc
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {showFilters && (
+        <View style={styles.filterPanel}>
+          <Text style={styles.filterPanelTitle}>Trạng thái đơn</Text>
+          <View style={styles.filterStatusRow}>
+            {STATUS_FILTERS.map((item) => {
+              const active = statusFilter === item.key;
+              return (
+                <TouchableOpacity
+                  key={item.key}
+                  style={[
+                    styles.filterStatusChip,
+                    active && styles.filterStatusChipActive,
+                  ]}
+                  onPress={() => setStatusFilter(item.key)}
+                >
+                  <Text
+                    style={[
+                      styles.filterStatusText,
+                      active && styles.filterStatusTextActive,
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      )}
+    </>
+  );
 
   const residentListHeader = (
     <View style={styles.feedHeader}>
@@ -1065,63 +1252,7 @@ export default function CollectionPostsScreen() {
         }}
       />
 
-      <View style={styles.sortRow}>
-        <View style={styles.sortOptions}>
-          {SORT_OPTIONS.map((option) => {
-            const active = activeSort === option;
-            return (
-              <TouchableOpacity
-                key={option}
-                style={[styles.sortChip, active && styles.sortChipActive]}
-                onPress={() => setActiveSort(option)}
-              >
-                <Text
-                  style={[
-                    styles.sortChipText,
-                    active && styles.sortChipTextActive,
-                  ]}
-                >
-                  {option}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-        <TouchableOpacity
-          style={[
-            styles.filterButton,
-            showFilters && styles.filterButtonActive,
-          ]}
-          onPress={() => setShowFilters((value) => !value)}
-        >
-          <SlidersHorizontal
-            size={15}
-            color={showFilters ? "#FFFFFF" : "#334155"}
-          />
-          <Text
-            style={[styles.filterText, showFilters && styles.filterTextActive]}
-          >
-            Bộ lọc
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {showFilters && (
-        <View style={styles.filterPanel}>
-          <Text style={styles.filterPanelTitle}>Lọc theo trạng thái</Text>
-          <View style={styles.filterStatusRow}>
-            {["Tất cả", "Đang thu gom", "Đã hoàn tất"].map((label) => (
-              <View key={label} style={styles.filterStatusChip}>
-                <Text style={styles.filterStatusText}>{label}</Text>
-              </View>
-            ))}
-          </View>
-          <Text style={styles.filterHint}>
-            Lọc khoảng cách và giá sẽ hoạt động khi API cung cấp tọa độ và giá
-            thu gom.
-          </Text>
-        </View>
-      )}
+      {feedControls}
 
       <View style={styles.sectionHeading}>
         <Text style={styles.sectionTitle}>Bài đăng gần đây</Text>
@@ -1198,63 +1329,7 @@ export default function CollectionPostsScreen() {
         }}
       />
 
-      <View style={styles.sortRow}>
-        <View style={styles.sortOptions}>
-          {SORT_OPTIONS.map((option) => {
-            const active = activeSort === option;
-            return (
-              <TouchableOpacity
-                key={option}
-                style={[styles.sortChip, active && styles.sortChipActive]}
-                onPress={() => setActiveSort(option)}
-              >
-                <Text
-                  style={[
-                    styles.sortChipText,
-                    active && styles.sortChipTextActive,
-                  ]}
-                >
-                  {option}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-        <TouchableOpacity
-          style={[
-            styles.filterButton,
-            showFilters && styles.filterButtonActive,
-          ]}
-          onPress={() => setShowFilters((value) => !value)}
-        >
-          <SlidersHorizontal
-            size={15}
-            color={showFilters ? "#FFFFFF" : "#334155"}
-          />
-          <Text
-            style={[styles.filterText, showFilters && styles.filterTextActive]}
-          >
-            Bộ lọc
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {showFilters && (
-        <View style={styles.filterPanel}>
-          <Text style={styles.filterPanelTitle}>Lọc theo trạng thái</Text>
-          <View style={styles.filterStatusRow}>
-            {["Tất cả", "Đang thu gom", "Đã hoàn tất"].map((label) => (
-              <View key={label} style={styles.filterStatusChip}>
-                <Text style={styles.filterStatusText}>{label}</Text>
-              </View>
-            ))}
-          </View>
-          <Text style={styles.filterHint}>
-            Lọc khoảng cách và giá sẽ hoạt động khi API cung cấp tọa độ và giá
-            thu gom.
-          </Text>
-        </View>
-      )}
+      {feedControls}
 
       <View style={styles.sectionHeading}>
         <Text style={styles.sectionTitle}>Bài đăng mới nhất</Text>
@@ -1846,6 +1921,12 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "600",
   },
+  filterStatusChipActive: {
+    backgroundColor: "#087653",
+  },
+  filterStatusTextActive: {
+    color: "#FFFFFF",
+  },
   filterHint: {
     color: "#94A3B8",
     fontSize: 11,
@@ -1909,7 +1990,27 @@ const styles = StyleSheet.create({
   postCardHighlight: {
     borderWidth: 2,
     borderColor: "#087653",
-    backgroundColor: "#F3FBF7",
+    backgroundColor: "#E8F6EF",
+  },
+  postCardHighlightSoft: {
+    borderWidth: 1.5,
+    borderColor: "#C5DDD0",
+    backgroundColor: "#F8FBF9",
+  },
+  newBadge: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    zIndex: 2,
+    backgroundColor: "#087653",
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  newBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "800",
   },
   postHeader: {
     flexDirection: "row",

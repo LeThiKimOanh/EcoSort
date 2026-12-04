@@ -76,6 +76,13 @@ export type ChatMessagesPage = {
   };
 };
 
+export async function getUnreadChatCounts() {
+  const response = await api.get<{ success: boolean; data: Record<string, number> }>(
+    "/chats/unread-counts",
+  );
+  return response.data.data || {};
+}
+
 export async function getChatConversations() {
   const response = await api.get<{ success: boolean; data: ChatConversation[] }>(
     "/chats",
