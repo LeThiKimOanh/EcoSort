@@ -1,5 +1,6 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Image,
   Pressable,
   ScrollView,
@@ -24,6 +25,29 @@ import {
 import { COLLECTION } from "@/styles/collection.theme";
 import { showAppDialog } from "@/components/ui/AppDialog";
 
+import { openCollectorRegister } from "@/utils/collector-register-gate";
+import {
+  getCollectorSubscription,
+  type CollectorSubscription,
+} from "@/services/collector_subscription.service";
+
+const SUBSCRIPTION_STATUS: Record<
+  CollectorSubscription["status"],
+  { label: string; color: string; background: string }
+> = {
+  TRIAL: { label: "Đang dùng thử", color: "#15803D", background: "#DCFCE7" },
+  ACTIVE: { label: "Đang hoạt động", color: "#15803D", background: "#DCFCE7" },
+  EXPIRED: { label: "Đã hết hạn", color: "#B91C1C", background: "#FEE2E2" },
+  CANCELLED: { label: "Đã hủy", color: "#64748B", background: "#E2E8F0" },
+};
+
+function formatSubscriptionDate(value: string) {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? "—"
+    : parsed.toLocaleDateString("vi-VN");
+}
+
 type HubItem = {
   key: string;
   title: string;
@@ -43,14 +67,64 @@ export default function CollectionHubScreen() {
     totalCompleted: number;
     ratingCount: number;
   } | null>(null);
+  const [subscription, setSubscription] =
+    useState<CollectorSubscription | null>(null);
+  const [subscriptionLoading, setSubscriptionLoading] = useState(false);
+  const [subscriptionError, setSubscriptionError] = useState("");
+  const subscriptionRequestId = useRef(0);
 
   const isCollector =
     profile.role === "collector" && profile.collectorStatus === "approved";
+
+  const loadSubscription = useCallback(
+    async (isActive: () => boolean = () => true) => {
+      const requestId = ++subscriptionRequestId.current;
+      setSubscriptionLoading(true);
+      setSubscriptionError("");
+      try {
+        const result = await getCollectorSubscription();
+        if (isActive() && requestId === subscriptionRequestId.current) {
+          setSubscription(result);
+        }
+      } catch (loadError: unknown) {
+        if (isActive() && requestId === subscriptionRequestId.current) {
+          setSubscription(null);
+          setSubscriptionError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Không thể tải thông tin gói dịch vụ.",
+          );
+        }
+      } finally {
+        if (isActive() && requestId === subscriptionRequestId.current) {
+          setSubscriptionLoading(false);
+        }
+      }
+    },
+    [],
+  );
 
   useFocusEffect(
     useCallback(() => {
       refreshProfile();
     }, [refreshProfile]),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!isCollector) {
+        subscriptionRequestId.current += 1;
+        setSubscription(null);
+        setSubscriptionError("");
+        setSubscriptionLoading(false);
+        return;
+      }
+      let active = true;
+      void loadSubscription(() => active);
+      return () => {
+        active = false;
+      };
+    }, [isCollector, loadSubscription]),
   );
 
   useFocusEffect(
@@ -219,6 +293,38 @@ export default function CollectionHubScreen() {
           </FadeIn>
         ) : null}
 
+        {isCollector ? (
+          <FadeIn>
+            {subscriptionLoading ? (
+              <View
+                style={[styles.subscriptionCard, styles.subscriptionLoading]}
+              >
+                <ActivityIndicator color={COLLECTION.green} />
+                <Text style={styles.subscriptionLoadingText}>
+                  Đang tải gói dịch vụ...
+                </Text>
+              </View>
+            ) : subscriptionError ? (
+              <View style={styles.subscriptionCard}>
+                <Text style={styles.subscriptionError}>
+                  {subscriptionError}
+                </Text>
+                <Pressable
+                  style={styles.subscriptionRetry}
+                  onPress={() => void loadSubscription()}
+                >
+                  <Text style={styles.subscriptionRetryText}>Thử tải lại</Text>
+                </Pressable>
+              </View>
+            ) : subscription ? (
+              <CollectorSubscriptionCard
+                subscription={subscription}
+                onManage={() => router.push("/collector-subscription")}
+              />
+            ) : null}
+          </FadeIn>
+        ) : null}
+
         <FadeIn>
           <View style={styles.sectionHead}>
             <Text style={styles.sectionTitle}>Dành cho bạn</Text>
@@ -290,6 +396,96 @@ export default function CollectionHubScreen() {
   );
 }
 
+function CollectorSubscriptionCard({
+  subscription,
+  onManage,
+}: {
+  subscription: CollectorSubscription;
+  onManage: () => void;
+}) {
+  const status = SUBSCRIPTION_STATUS[subscription.status];
+  const totalPeriodMs =
+    new Date(subscription.endsAt).getTime() -
+    new Date(subscription.startsAt).getTime();
+  const totalPeriodDays =
+    totalPeriodMs > 0 ? Math.ceil(totalPeriodMs / 86400000) : 0;
+  const progress =
+    subscription.status !== "CANCELLED" && totalPeriodDays > 0
+      ? Math.min(1, Math.max(0, subscription.remainingDays / totalPeriodDays))
+      : 0;
+  const remainingLabel =
+    subscription.status === "CANCELLED"
+      ? "Gói đã hủy"
+      : subscription.status === "EXPIRED" || subscription.remainingDays <= 0
+        ? "Đã hết hạn"
+        : `Còn ${subscription.remainingDays} ngày`;
+
+  return (
+    <View style={styles.subscriptionCard}>
+      <View style={styles.subscriptionHeader}>
+        <Text style={styles.subscriptionTitle}>Gói dịch vụ người thu gom</Text>
+        <View
+          style={[
+            styles.subscriptionStatusPill,
+            { backgroundColor: status.background },
+          ]}
+        >
+          <Text
+            style={[styles.subscriptionStatusText, { color: status.color }]}
+          >
+            {status.label}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.subscriptionRemainingRow}>
+        <Text style={[styles.subscriptionRemaining, { color: status.color }]}>
+          {remainingLabel}
+        </Text>
+        <Ionicons name="diamond-outline" size={27} color={COLLECTION.green} />
+      </View>
+      <Text style={styles.subscriptionExpiry}>
+        Thời hạn đến {formatSubscriptionDate(subscription.endsAt)}
+      </Text>
+
+      <View
+        style={styles.subscriptionProgressTrack}
+        accessibilityRole="progressbar"
+        accessibilityValue={{
+          min: 0,
+          max: 100,
+          now: Math.round(progress * 100),
+        }}
+      >
+        <View
+          style={[
+            styles.subscriptionProgressFill,
+            { width: `${progress * 100}%`, backgroundColor: status.color },
+          ]}
+        />
+      </View>
+
+      <View style={styles.subscriptionPlanMeta}>
+        <Text style={styles.subscriptionMetaText}>Miễn phí tháng đầu</Text>
+        <Text style={styles.subscriptionMetaText}>
+          {subscription.renewalPrice.toLocaleString("vi-VN")}đ/tháng tiếp theo
+        </Text>
+      </View>
+
+      <Pressable
+        style={({ pressed }) => [
+          styles.subscriptionManageButton,
+          pressed && { opacity: 0.88 },
+        ]}
+        onPress={onManage}
+      >
+        <Text style={styles.subscriptionManageText}>Quản lý gói dịch vụ</Text>
+        <Ionicons name="chevron-forward" size={19} color="#fff" />
+      </Pressable>
+    </View>
+  );
+}
+
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.miniStat}>
@@ -324,12 +520,22 @@ function FeatureTile({ item, wide }: { item: HubItem; wide?: boolean }) {
       ]}
       onPress={item.onPress}
     >
-      <View style={[styles.tileIcon, { backgroundColor: item.bgColor }, wide && styles.tileIconWide]}>
+      <View
+        style={[
+          styles.tileIcon,
+          { backgroundColor: item.bgColor },
+          wide && styles.tileIconWide,
+        ]}
+      >
         <Ionicons name={item.icon} size={22} color={item.iconColor} />
       </View>
       <View style={wide ? styles.tileWideCopy : undefined}>
-        <Text style={[styles.tileTitle, wide && styles.tileTitleWide]}>{item.title}</Text>
-        <Text style={[styles.tileSub, wide && styles.tileSubWide]}>{item.subtitle}</Text>
+        <Text style={[styles.tileTitle, wide && styles.tileTitleWide]}>
+          {item.title}
+        </Text>
+        <Text style={[styles.tileSub, wide && styles.tileSubWide]}>
+          {item.subtitle}
+        </Text>
       </View>
     </Pressable>
   );
@@ -375,6 +581,120 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginBottom: 18,
     gap: 10,
+  },
+  subscriptionCard: {
+    marginHorizontal: 16,
+    marginBottom: 18,
+    padding: 16,
+    backgroundColor: COLLECTION.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLLECTION.border,
+    ...COLLECTION.shadow,
+  },
+  subscriptionLoading: {
+    minHeight: 116,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  subscriptionLoadingText: {
+    fontSize: 13,
+    color: COLLECTION.muted,
+    fontWeight: "600",
+  },
+  subscriptionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  subscriptionTitle: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "800",
+    color: COLLECTION.text,
+  },
+  subscriptionStatusPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  subscriptionStatusText: {
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  subscriptionRemainingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 12,
+  },
+  subscriptionRemaining: {
+    fontSize: 23,
+    fontWeight: "800",
+  },
+  subscriptionExpiry: {
+    marginTop: 2,
+    fontSize: 12,
+    color: COLLECTION.muted,
+  },
+  subscriptionProgressTrack: {
+    height: 8,
+    overflow: "hidden",
+    borderRadius: 999,
+    backgroundColor: "#E9EFEB",
+    marginTop: 14,
+  },
+  subscriptionProgressFill: {
+    height: "100%",
+    borderRadius: 999,
+  },
+  subscriptionPlanMeta: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 12,
+  },
+  subscriptionMetaText: {
+    fontSize: 11,
+    color: COLLECTION.muted,
+  },
+  subscriptionManageButton: {
+    minHeight: 44,
+    marginTop: 14,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: COLLECTION.green,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  subscriptionManageText: {
+    color: "#fff",
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  subscriptionError: {
+    fontSize: 13,
+    color: "#B91C1C",
+    lineHeight: 19,
+  },
+  subscriptionRetry: {
+    alignSelf: "flex-start",
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: COLLECTION.greenPale,
+  },
+  subscriptionRetryText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: COLLECTION.greenDark,
   },
   miniStat: {
     flex: 1,

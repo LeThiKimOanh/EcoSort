@@ -13,7 +13,7 @@ export default function CreatePostHeader() {
     },
     {
       icon: "pencil-outline" as const,
-      label: "3. Chi tiết thu gom",
+      label: "3. Đăng bài thu gom",
       done: false,
     },
   ];
@@ -21,10 +21,7 @@ export default function CreatePostHeader() {
     <View style={styles.wrap}>
       <View style={styles.heading}>
         <Text style={styles.eyebrow}>Bước 3/3</Text>
-        <Text style={styles.title}>Chi tiết thu gom</Text>
-        <Text style={styles.subtitle}>
-          Hoàn tất thông tin để người thu gom có thể liên hệ với bạn
-        </Text>
+        <Text style={styles.title}>Đăng bài thu gom</Text>
       </View>
       <View style={styles.progress}>
         {steps.map((step, i) => (

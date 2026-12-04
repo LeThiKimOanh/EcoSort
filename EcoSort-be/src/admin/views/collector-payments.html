@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Thanh toán gói dịch vụ | EcoSort Admin</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <link rel="stylesheet" href="../css/style.css" />
+    <link rel="stylesheet" href="../css/admin-section.css" />
+    <style>
+      .payment-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+      .payment-tab { border:1px solid #dbe3eb; border-radius:10px; padding:9px 14px; background:#fff; color:#334155; font-weight:700; cursor:pointer; }
+      .payment-tab.active { color:#fff; border-color:#059669; background:#059669; }
+      .subscription-management-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+      .subscription-management-tab { border:1px solid #dbe3eb; border-radius:10px; padding:10px 15px; background:#fff; color:#334155; font-weight:700; cursor:pointer; }
+      .subscription-management-tab.active { color:#fff; border-color:#059669; background:#059669; }
+      .payment-table-wrap { overflow:auto; border:1px solid #e2e8f0; border-radius:14px; background:#fff; }
+      .payment-table { width:100%; min-width:1380px; table-layout:fixed; border-collapse:collapse; font-size:13px; }
+      .payment-table.trial-table { min-width:1100px; }
+      .payment-table th,.payment-table td { padding:12px; text-align:left; vertical-align:top; border-bottom:1px solid #eef2f6; }
+      .payment-table th { position:sticky; top:0; z-index:1; background:#f8fafc; color:#334155; line-height:1.35; }
+      .payment-table td { line-height:1.45; }
+      .payment-table tbody tr:nth-child(even) { background:#fbfdfc; }
+      .payment-table tbody tr:hover { background:#f2faf6; }
+      .payment-table td:first-child { overflow-wrap:anywhere; }
+      .payment-muted { margin-top:4px; color:#64748b; font-size:12px; }
+      .payment-badge { display:inline-block; padding:4px 9px; border-radius:99px; font-size:11px; font-weight:700; background:#f1f5f9; color:#475569; }
+      .payment-badge.pending { background:#fef3c7; color:#92400e; }
+      .payment-badge.paid { background:#dcfce7; color:#166534; }
+      .payment-badge.rejected { background:#fee2e2; color:#991b1b; }
+      .payment-badge.expired { background:#e2e8f0; color:#475569; }
+      .payment-actions { display:flex; flex-wrap:wrap; gap:6px; }
+      .payment-actions button { padding:7px 10px; border:0; border-radius:8px; font-weight:700; cursor:pointer; }
+      .payment-confirm { background:#dcfce7; color:#166534; }
+      .payment-reject { background:#fee2e2; color:#991b1b; }
+      .receipt-link { color:#047857; font-weight:700; }
+    </style>
+  </head>
+  <body>
+    <div class="app-container">
+      <div class="dashboard-wrapper">
+        <div id="navbarContainer"></div>
+        <main class="main-content section-main wide-admin-page">
+          <div id="topbarContainer"></div>
+          <section class="section-hero">
+            <div>
+              <div class="section-eyebrow"><i class="fa-solid fa-money-bill-transfer"></i> GÓI COLLECTOR</div>
+              <h1>Quản lý gói dịch vụ Collector</h1>
+              <p>Theo dõi tháng dùng thử miễn phí và đối chiếu các giao dịch gia hạn.</p>
+            </div>
+            <div class="section-hero-side">
+              <button type="button" class="btn-primary" id="reloadPayments"><i class="fa-solid fa-rotate"></i> Tải lại</button>
+            </div>
+          </section>
+          <section class="section-card">
+            <div class="subscription-management-tabs" role="tablist" aria-label="Nhóm quản lý gói dịch vụ">
+              <button type="button" class="subscription-management-tab" data-panel="trials" role="tab" aria-selected="false">Dùng thử miễn phí <span id="trialCount"></span></button>
+              <button type="button" class="subscription-management-tab active" data-panel="payments" role="tab" aria-selected="true">Thanh toán và gia hạn</button>
+            </div>
+            <div id="trialPanel" role="tabpanel" style="display:none">
+              <p class="payment-muted">Collector đã được duyệt, đang trong hoặc đã kết thúc tháng dùng thử và chưa phát sinh yêu cầu thanh toán. Gói dùng thử không có biên lai chuyển khoản.</p>
+              <div class="payment-table-wrap">
+                <table class="payment-table trial-table">
+                  <colgroup>
+                    <col style="width:260px" />
+                    <col style="width:160px" />
+                    <col style="width:150px" />
+                    <col style="width:190px" />
+                    <col style="width:190px" />
+                    <col style="width:150px" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th>Người thu gom</th>
+                      <th>Gói dịch vụ</th>
+                      <th>Trạng thái</th>
+                      <th>Ngày bắt đầu</th>
+                      <th>Ngày kết thúc</th>
+                      <th>Số ngày còn lại</th>
+                    </tr>
+                  </thead>
+                  <tbody id="trialRows">
+                    <tr><td colspan="6">Đang tải danh sách dùng thử...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div id="paymentsPanel" role="tabpanel">
+              <div class="payment-tabs" role="tablist" aria-label="Trạng thái thanh toán">
+                <button type="button" class="payment-tab active" data-status="ALL">Tất cả giao dịch</button>
+                <button type="button" class="payment-tab" data-status="PENDING_CONFIRMATION">Chờ xác nhận</button>
+                <button type="button" class="payment-tab" data-status="PAID">Đã thanh toán</button>
+                <button type="button" class="payment-tab" data-status="REJECTED">Bị từ chối</button>
+              </div>
+              <p class="payment-muted">Thao tác xác nhận hoặc từ chối chỉ hiển thị với giao dịch đang chờ xác nhận.</p>
+              <div class="payment-table-wrap">
+                <table class="payment-table">
+                  <colgroup>
+                    <col style="width:140px" />
+                    <col style="width:155px" />
+                    <col style="width:100px" />
+                    <col style="width:120px" />
+                    <col style="width:165px" />
+                    <col style="width:140px" />
+                    <col style="width:80px" />
+                    <col style="width:140px" />
+                    <col style="width:120px" />
+                    <col style="width:220px" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th>Mã thanh toán</th>
+                      <th>Người thu gom</th>
+                      <th>Gói dịch vụ</th>
+                      <th>Số tiền</th>
+                      <th>Thời hạn gói hiện tại</th>
+                      <th>Mã giao dịch ngân hàng</th>
+                      <th>Biên lai</th>
+                      <th>Ngày gửi</th>
+                      <th>Trạng thái</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="paymentRows">
+                    <tr><td colspan="10">Đang tải giao dịch...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+    <script src="../js/api.js"></script>
+    <script src="../js/admin-guard.js"></script>
+    <script src="../js/navbar.js"></script>
+    <script src="../js/collector-payments.js"></script>
+  </body>
+</html>

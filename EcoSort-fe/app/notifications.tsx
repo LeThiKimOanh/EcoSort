@@ -78,6 +78,11 @@ export default function NotificationsScreen() {
         : null;
     const action = typeof metadata?.action === "string" ? metadata.action : "";
 
+    if (action === "view_collector_subscription") {
+      router.push("/collector-subscription");
+      return;
+    }
+
     if (action === "view_chat") {
       router.push({
         pathname: "/chat",
@@ -180,6 +185,7 @@ export default function NotificationsScreen() {
     return (
       pickupTabForNotification(item.type, action, metadata) != null ||
       action === "view_chat" ||
+      action === "view_collector_subscription" ||
       action === "view_collection_post" ||
       action === "view_revoke_detail" ||
       action === "view_revoke_decree" ||

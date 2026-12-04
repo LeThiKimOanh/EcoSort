@@ -6,12 +6,26 @@ const collectionPostController = require("../controllers/collectionPost.controll
 
 const { authRequired, authOptional } = require("../middleware/auth.middleware");
 const { adminJwtRequired } = require("../middleware/admin.middleware");
+const {
+  requireActiveCollectorSubscription,
+  requireActiveCollectorSubscriptionIfCollector,
+} = require("../middleware/collector_subscription.middleware");
 
 router.post("/", authRequired, collectionPostController.createPost);
 router.get("/me", authRequired, collectionPostController.getMyPosts);
 
-router.get("/nearby", authRequired, collectionPostController.getNearbyPosts);
-router.get("/map", authRequired, collectionPostController.getMapPosts);
+router.get(
+  "/nearby",
+  authRequired,
+  requireActiveCollectorSubscriptionIfCollector,
+  collectionPostController.getNearbyPosts,
+);
+router.get(
+  "/map",
+  authRequired,
+  requireActiveCollectorSubscriptionIfCollector,
+  collectionPostController.getMapPosts,
+);
 router.get(
   "/collector/assigned",
   authRequired,
@@ -58,7 +72,12 @@ router.delete(
   collectionPostController.hideCollectorHistoryItem,
 );
 
-router.post("/:id/offers", authRequired, collectionPostController.createOffer);
+router.post(
+  "/:id/offers",
+  authRequired,
+  requireActiveCollectorSubscription,
+  collectionPostController.createOffer,
+);
 router.get(
   "/:id/offers",
   authRequired,

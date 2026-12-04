@@ -2,6 +2,8 @@ const express = require("express");
 const db = require("../config/db");
 const { adminJwtRequired } = require("../middleware/admin.middleware");
 const adminCollectorController = require("../controllers/admin_collector.controller");
+const adminCollectorPaymentController = require("../controllers/admin_collector_payment.controller");
+const adminCollectorSubscriptionController = require("../controllers/admin_collector_subscription.controller");
 const adminTransactionController = require("../controllers/admin_transaction.controller");
 const adminChatController = require("../controllers/adminChat.controller");
 const revokeController = require("../controllers/collector_revoke.controller");
@@ -9,6 +11,27 @@ const scrapMaterialController = require("../controllers/scrapMaterial.controller
 const upload = require("../middleware/upload");
 
 const router = express.Router();
+
+router.get(
+  "/collector-subscriptions/trials",
+  adminJwtRequired,
+  adminCollectorSubscriptionController.listTrials,
+);
+router.get(
+  "/collector-payments",
+  adminJwtRequired,
+  adminCollectorPaymentController.list,
+);
+router.post(
+  "/collector-payments/:paymentId/confirm",
+  adminJwtRequired,
+  adminCollectorPaymentController.confirm,
+);
+router.post(
+  "/collector-payments/:paymentId/reject",
+  adminJwtRequired,
+  adminCollectorPaymentController.reject,
+);
 
 router.get(
   "/collector-applications",
@@ -71,6 +94,16 @@ router.post(
 
 // Danh sách collector hiện tại + revoke trực tiếp
 router.get("/collectors", adminJwtRequired, revokeController.listCollectors);
+router.get(
+  "/collectors/:userId/subscription",
+  adminJwtRequired,
+  adminCollectorSubscriptionController.getSubscription,
+);
+router.patch(
+  "/collectors/:userId/subscription",
+  adminJwtRequired,
+  adminCollectorSubscriptionController.adjustDates,
+);
 router.post(
   "/collectors/:userId/revoke",
   adminJwtRequired,

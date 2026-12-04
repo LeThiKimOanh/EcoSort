@@ -290,6 +290,51 @@
         background: #e0e7ff;
         color: #3730a3;
       }
+      .subscription-edit {
+        margin-top: 12px;
+        padding: 14px;
+        border: 1px solid #cbd5e1;
+        border-radius: 12px;
+        background: #f8fafc;
+      }
+      .subscription-edit label {
+        display: block;
+        margin: 10px 0 5px;
+        color: #334155;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .subscription-edit input,
+      .subscription-edit textarea {
+        box-sizing: border-box;
+        width: 100%;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 9px;
+        font: inherit;
+        background: #fff;
+      }
+      .subscription-edit button {
+        margin-top: 12px;
+      }
+      .subscription-history {
+        margin-top: 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: #f8fafc;
+        color: #334155;
+      }
+      .subscription-history summary {
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .subscription-history-item {
+        padding: 10px 0;
+        border-top: 1px solid #e2e8f0;
+        font-size: 12px;
+        line-height: 1.6;
+      }
       .badge-revoked-admin {
         background: #e0e7ff;
         color: #3730a3;
@@ -305,7 +350,8 @@
     <div class="app-container">
       <div class="dashboard-wrapper">
         <div id="navbarContainer"></div>
-        <main class="main-content">
+
+        <main class="main-content section-main wide-admin-page">
           <div id="topbarContainer"></div>
 
           <div class="page-header">
@@ -362,7 +408,16 @@
               </button>
             </div>
             <div class="tbl-wrap">
-              <table class="ctbl">
+              <table class="ctbl collector-list-table">
+                <colgroup>
+                  <col style="width: 190px" />
+                  <col style="width: 210px" />
+                  <col style="width: 240px" />
+                  <col style="width: 95px" />
+                  <col style="width: 150px" />
+                  <col style="width: 180px" />
+                  <col style="width: 195px" />
+                </colgroup>
                 <thead>
                   <tr>
                     <th>Người thu gom</th>
@@ -370,12 +425,13 @@
                     <th>Khu vực</th>
                     <th>Đơn đã nhận</th>
                     <th>Ngày tham gia</th>
+                    <th>Thời hạn gói</th>
                     <th>Thao tác</th>
                   </tr>
                 </thead>
                 <tbody id="collectorBody">
                   <tr>
-                    <td colspan="6" class="text-center">Đang tải...</td>
+                    <td colspan="7" class="text-center">Đang tải...</td>
                   </tr>
                 </tbody>
               </table>

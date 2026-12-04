@@ -299,16 +299,36 @@ export default function CollectorRegisterScreen() {
 
           {collectorStatus !== "approved" && collectorStatus !== "pending" ? (
             <>
-              <Text style={styles.label}>Phương tiện / cách đi</Text>
-              <TextInput
-                value={vehicle}
-                onChangeText={setVehicle}
-                placeholder="Ví dụ: xe máy, xe đạp điện..."
-                placeholderTextColor="#94A3B8"
-                style={styles.input}
-              />
+              <View style={styles.personalCard}>
+                <View style={styles.personalHeading}>
+                  <Ionicons name="person-circle-outline" size={22} color="#0A704F" />
+                  <Text style={styles.personalTitle}>Thông tin cá nhân từ hồ sơ</Text>
+                </View>
+                <View style={styles.personalRow}>
+                  <Text style={styles.personalLabel}>Họ và tên</Text>
+                  <Text style={styles.personalValue}>
+                    {profile.fullName || "Chưa cập nhật"}
+                  </Text>
+                </View>
+                <View style={styles.personalRow}>
+                  <Text style={styles.personalLabel}>Số điện thoại</Text>
+                  <Text style={styles.personalValue}>
+                    {profile.phone || "Chưa cập nhật"}
+                  </Text>
+                </View>
+                <View style={styles.personalRow}>
+                  <Text style={styles.personalLabel}>Email</Text>
+                  <Text style={styles.personalValue}>
+                    {profile.email || "Chưa cập nhật"}
+                  </Text>
+                </View>
+                <Text style={styles.personalHint}>
+                  Thông tin này sẽ được gửi cùng hồ sơ đăng ký; bạn có thể cập
+                  nhật trong Hồ sơ cá nhân.
+                </Text>
+              </View>
 
-              <Text style={styles.label}>Khu vực phục vụ</Text>
+              <Text style={styles.label}>Khu vực đăng ký thu gom</Text>
               <ServiceAreaMapPicker
                 onPicked={(pick) => {
                   setServiceArea(pick.description);
@@ -319,16 +339,17 @@ export default function CollectorRegisterScreen() {
                   });
                 }}
               />
+              <Text style={styles.label}>Mô tả khu vực</Text>
               <TextInput
                 value={serviceArea}
                 onChangeText={setServiceArea}
-                placeholder="Mô tả khu vực sẽ hiện sau khi bạn chọn trên bản đồ"
+                placeholder="Mô tả thêm khu vực bạn có thể phục vụ"
                 placeholderTextColor="#94A3B8"
                 style={[styles.input, styles.inputMulti]}
                 multiline
               />
 
-              <Text style={styles.label}>Loại rác có thể thu gom</Text>
+              <Text style={styles.label}>Loại vật liệu có thể thu gom</Text>
               <View style={styles.pickerCard}>
                 <Pressable
                   style={styles.pickerHead}
@@ -395,6 +416,15 @@ export default function CollectorRegisterScreen() {
                 ) : null}
               </View>
 
+              <Text style={styles.label}>Phương tiện thu gom</Text>
+              <TextInput
+                value={vehicle}
+                onChangeText={setVehicle}
+                placeholder="Ví dụ: xe máy, xe đạp điện..."
+                placeholderTextColor="#94A3B8"
+                style={styles.input}
+              />
+
               <Text style={styles.label}>Ghi chú (tuỳ chọn)</Text>
               <TextInput
                 value={notes}
@@ -404,6 +434,49 @@ export default function CollectorRegisterScreen() {
                 style={[styles.input, styles.inputMulti]}
                 multiline
               />
+
+              <View style={styles.packageCard}>
+                <View style={styles.packageHeading}>
+                  <View style={styles.packageIcon}>
+                    <Ionicons name="leaf-outline" size={20} color="#0A704F" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.packageTitle}>Gói dịch vụ Người thu gom</Text>
+                    <Text style={styles.packageSubtitle}>
+                      Tháng đầu tiên miễn phí · Sau đó 29.000 VNĐ/tháng
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.trialNotice}>
+                  <Ionicons name="alert-circle" size={20} color="#B45309" />
+                  <Text style={styles.trialNoticeText}>
+                    Bạn được sử dụng miễn phí trong tháng đầu tiên kể từ ngày tài
+                    khoản người thu gom được Admin phê duyệt và kích hoạt. Sau
+                    thời gian dùng thử, phí dịch vụ là 29.000 VNĐ/tháng. Bạn có
+                    thể gia hạn trong mục Quản lý gói dịch vụ.
+                  </Text>
+                </View>
+                <Text style={styles.packageSectionTitle}>Quyền lợi khi tham gia</Text>
+                {[
+                  "Đăng và quản lý bài thu gom.",
+                  "Tiếp cận bài đăng và nhận yêu cầu thu gom.",
+                  "Chat với người bán và quản lý giao dịch.",
+                ].map((benefit) => (
+                  <View key={benefit} style={styles.packagePerk}>
+                    <Text style={styles.packageBullet}>•</Text>
+                    <Text style={styles.packagePerkText}>{benefit}</Text>
+                  </View>
+                ))}
+                <Text style={styles.packagePeriod}>
+                  Thời hạn dùng thử: 01 tháng theo lịch. Ngày bắt đầu tính từ
+                  lúc Admin phê duyệt; ngày bắt đầu và kết thúc sẽ được cập
+                  nhật tự động trong mục Quản lý gói dịch vụ.
+                </Text>
+                <Text style={styles.responsibilityNote}>
+                  Hãy là người thu gom có trách nhiệm: đúng hẹn, trung thực,
+                  tôn trọng người bán và thực hiện đúng cam kết thu gom.
+                </Text>
+              </View>
 
               <Pressable
                 style={[styles.cta, submitting && styles.ctaDisabled]}
@@ -641,6 +714,150 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     fontSize: 13,
     color: "#94A3B8",
+  },
+  personalCard: {
+    marginTop: 18,
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#D1D5DB",
+    backgroundColor: "#FFFFFF",
+  },
+  personalHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 10,
+  },
+  personalTitle: {
+    color: "#14532D",
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  personalRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingVertical: 7,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+  },
+  personalLabel: {
+    color: "#64748B",
+    fontSize: 13,
+  },
+  personalValue: {
+    flex: 1,
+    color: "#0F172A",
+    fontSize: 13,
+    fontWeight: "700",
+    textAlign: "right",
+  },
+  personalHint: {
+    color: "#64748B",
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 9,
+  },
+  packageCard: {
+    marginTop: 22,
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#A7F3D0",
+    backgroundColor: "#F0FDF4",
+  },
+  packageHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  packageIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: "#DCFCE7",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  packageTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#14532D",
+  },
+  packageSubtitle: {
+    marginTop: 3,
+    fontSize: 12,
+    lineHeight: 18,
+    color: "#166534",
+  },
+  trialNotice: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 9,
+    marginTop: 15,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#FCD34D",
+    backgroundColor: "#FFFBEB",
+  },
+  trialNoticeText: {
+    flex: 1,
+    color: "#78350F",
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: "600",
+  },
+  packageSectionTitle: {
+    marginTop: 16,
+    marginBottom: 7,
+    color: "#14532D",
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  packagePerk: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    marginTop: 5,
+  },
+  packageBullet: {
+    color: "#0A704F",
+    fontSize: 17,
+    lineHeight: 20,
+    fontWeight: "800",
+  },
+  packagePeriod: {
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#BBF7D0",
+    fontSize: 12,
+    lineHeight: 18,
+    color: "#475569",
+  },
+  responsibilityNote: {
+    marginTop: 10,
+    color: "#166534",
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: "700",
+  },
+  packagePerkText: {
+    flex: 1,
+    color: "#334155",
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  packageNotice: {
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#BBF7D0",
+    fontSize: 12,
+    lineHeight: 18,
+    color: "#475569",
   },
   checkRow: {
     flexDirection: "row",

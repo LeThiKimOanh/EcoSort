@@ -44,6 +44,8 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="notifications" options={{ headerShown: false }} />
             <Stack.Screen name="collector-register" options={{ headerShown: false }} />
+            <Stack.Screen name="collector-subscription" options={{ headerShown: false }} />
+            <Stack.Screen name="collector-payment" options={{ headerShown: false }} />
             <Stack.Screen name="offer_review" options={{ headerShown: false }} />
             <Stack.Screen name="my_pickup_posts" options={{ headerShown: false }} />
             <Stack.Screen name="chat" options={{ headerShown: false }} />

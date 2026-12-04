@@ -7,7 +7,7 @@ export default function CaptionSection({ caption, setCaption }: any) {
     <View style={s.card}>
       <View style={s.heading}>
         <MaterialCommunityIcons name="pencil-outline" size={23} color={GREEN} />
-        <Text style={s.title}>Bạn đang nghĩ gì?</Text>
+        <Text style={s.title}>Thêm mô tả</Text>
       </View>
       <TextInput
         value={caption}
@@ -42,10 +42,10 @@ const s = StyleSheet.create({
   },
   title: { fontSize: 18, fontWeight: "800", color: "#172D35" },
   input: {
-    minHeight: 92,
+    minHeight: 68,
     backgroundColor: "#F4F7F7",
     borderRadius: 16,
-    padding: 14,
+    padding: 12,
     textAlignVertical: "top",
     fontSize: 14,
     lineHeight: 21,

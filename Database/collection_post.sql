@@ -35,7 +35,7 @@ CREATE TABLE public.collection_posts (
     scan_id integer,
     title character varying(255) NOT NULL,
     description text,
-    waste_type character varying(50) NOT NULL,
+    waste_type text NOT NULL,
     quantity_value numeric(10,2),
     quantity_unit character varying(20),
     image_url text,

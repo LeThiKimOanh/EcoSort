@@ -20,7 +20,9 @@ export default function WasteTypeSelector({
     <View style={s.card}>
       <View style={s.heading}>
         <MaterialCommunityIcons name="recycle" size={23} color={GREEN} />
-        <Text style={s.title}>Loại rác thải</Text>
+        <Text style={s.title}>
+          Chọn loại vật liệu <Text style={s.required}>(*)</Text>
+        </Text>
         {detectedCategory ? (
           <View style={s.detected}>
             <Text style={s.detectedText}>Đã nhận diện: {detectedCategory}</Text>
@@ -82,6 +84,7 @@ const s = StyleSheet.create({
     flexWrap: "wrap",
   },
   title: { fontSize: 18, fontWeight: "800", color: "#172D35", flex: 1 },
+  required: { color: "#D14343", fontSize: 12, fontWeight: "600" },
   detected: { flexDirection: "row", alignItems: "center", gap: 4 },
   detectedText: { color: GREEN, fontWeight: "700", fontSize: 11 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

@@ -63,13 +63,13 @@ function switchTab(tab) {
 /* ── COLLECTORS LIST ───────────────────────────────────── */
 async function loadCollectors() {
   const tbody = document.getElementById("collectorBody");
-  tbody.innerHTML = `<tr><td colspan="6" class="text-center">Đang tải...</td></tr>`;
+  tbody.innerHTML = `<tr><td colspan="7" class="text-center">Đang tải...</td></tr>`;
   try {
     const params = `limit=${LIMIT}&offset=${collectorPage * LIMIT}&search=${encodeURIComponent(searchQuery)}`;
     const data = await API.ADMIN_REVOKE.LIST_COLLECTORS(params);
     const items = data.items || [];
     if (!items.length) {
-      tbody.innerHTML = `<tr><td colspan="6" class="text-center muted">Không có collector nào.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="text-center muted">Không có collector nào.</td></tr>`;
       renderPager(0);
       return;
     }
@@ -97,10 +97,19 @@ async function loadCollectors() {
           <div class="muted">/ ${esc(String(c.total_collected || 0))}</div>
         </td>
         <td>${fmt(c.created_at)}</td>
+        <td>
+          <div class="muted">Từ: ${fmt(c.subscription_starts_at)}</div>
+          <div class="muted">Đến: ${fmt(c.subscription_ends_at)}</div>
+          <div class="muted">${esc(subscriptionStatusLabel(c.subscription_status))}</div>
+        </td>
         <td class="action-col">
           <button class="btn-sm btn-blue-sm btn-view-collector" data-id="${esc(String(c.id))}" title="Xem chi tiết">
             <i class="fa-solid fa-eye"></i> Chi tiết
           </button>
+          ${c.subscription_starts_at && c.subscription_ends_at ? `
+          <button class="btn-sm btn-green-sm btn-edit-collector-subscription" data-id="${esc(String(c.id))}" title="Chỉnh sửa thời hạn gói">
+            <i class="fa-solid fa-calendar-days"></i> Sửa thời hạn
+          </button>` : ""}
           <button class="btn-sm btn-red-sm btn-revoke-collector" data-id="${esc(String(c.id))}" data-name="${esc(c.full_name || '')}" title="Thu hồi tư cách">
             <i class="fa-solid fa-user-minus"></i> Tước tư cách
           </button>
@@ -108,15 +117,39 @@ async function loadCollectors() {
       </tr>
     `).join("");
     tbody.querySelectorAll(".btn-view-collector").forEach((b) => {
-      b.addEventListener("click", () => openCollectorDetail(b.dataset.id));
+      b.addEventListener("click", () =>
+        openCollectorDetail(
+          b.dataset.id,
+          false,
+          false,
+          items.find((item) => String(item.id) === b.dataset.id),
+        ),
+      );
+    });
+    tbody.querySelectorAll(".btn-edit-collector-subscription").forEach((b) => {
+      b.addEventListener("click", () =>
+        openCollectorDetail(
+          b.dataset.id,
+          false,
+          true,
+          items.find((item) => String(item.id) === b.dataset.id),
+        ),
+      );
     });
     tbody.querySelectorAll(".btn-revoke-collector").forEach((b) => {
-      b.addEventListener("click", () => openCollectorDetail(b.dataset.id, true));
+      b.addEventListener("click", () =>
+        openCollectorDetail(
+          b.dataset.id,
+          true,
+          false,
+          items.find((item) => String(item.id) === b.dataset.id),
+        ),
+      );
     });
     renderPager(data.total);
   } catch (err) {
     if (err.status === 401 || err.status === 403) return redirectLogin();
-    tbody.innerHTML = `<tr><td colspan="6" style="color:#b91c1c;" class="text-center">${esc(err.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" style="color:#b91c1c;" class="text-center">${esc(err.message)}</td></tr>`;
   }
 }
 
@@ -133,24 +166,104 @@ function renderPager(total) {
 }
 
 /* ── COLLECTOR DETAIL ──────────────────────────────────── */
-async function openCollectorDetail(userId, openRevokeForm = false) {
+async function openCollectorDetail(
+  userId,
+  openRevokeForm = false,
+  openSubscriptionEditor = false,
+  knownCollector = null,
+) {
   document.getElementById("drawerMask").classList.add("visible");
   const content = document.getElementById("drawerContent");
   content.innerHTML = "<p>Đang tải...</p>";
   try {
-    const params = `limit=1&search=`;
-    const data = await API.ADMIN_REVOKE.LIST_COLLECTORS(params + "&offset=0");
-    // Tìm từ list (nếu không tìm được thì show full từ list all)
-    const all = await API.ADMIN_REVOKE.LIST_COLLECTORS(`limit=200&offset=0`);
-    const c = (all.items || []).find((x) => String(x.id) === String(userId));
+    let c = knownCollector;
+    if (!c) {
+      const all = await API.ADMIN_REVOKE.LIST_COLLECTORS(`limit=200&offset=0`);
+      c = (all.items || []).find((x) => String(x.id) === String(userId));
+    }
     if (!c) { content.innerHTML = "<p>Không tìm thấy.</p>"; return; }
-    renderCollectorDrawer(c, openRevokeForm);
+    let subscriptionInfo = null;
+    try {
+      subscriptionInfo = await API.ADMIN_REVOKE.GET_COLLECTOR_SUBSCRIPTION(userId);
+    } catch (subscriptionError) {
+      subscriptionInfo = { error: subscriptionError.message };
+    }
+    renderCollectorDrawer(c, openRevokeForm, subscriptionInfo, openSubscriptionEditor);
   } catch (err) {
     content.innerHTML = `<p style="color:#dc2626">${esc(err.message)}</p>`;
   }
 }
 
-function renderCollectorDrawer(c, openRevokeForm) {
+function subscriptionStatusLabel(status) {
+  const labels = {
+    TRIAL: "Đang dùng thử",
+    ACTIVE: "Đang hoạt động",
+    EXPIRED: "Hết hạn",
+    CANCELLED: "Đã hủy",
+  };
+  return labels[status] || "Chưa kích hoạt gói";
+}
+
+function toDateTimeInput(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+}
+
+function subscriptionSection(c, info, openEditor = false) {
+  const subscription = info?.subscription;
+  if (!subscription) {
+    return `
+      <div class="section-title"><i class="fa-solid fa-calendar-days"></i> Thời hạn gói</div>
+      <p class="muted">${esc(info?.error || "Collector chưa có gói dịch vụ được kích hoạt.")}</p>
+    `;
+  }
+  const adjustments = info.adjustments || [];
+  const history = adjustments.length
+    ? adjustments.map((item) => `
+        <div class="subscription-history-item">
+          <strong>${esc(fmt(item.adjustedAt))} · ${esc(item.adjustedBy)}</strong>
+          <div class="muted">Bắt đầu: ${esc(fmt(item.oldStartsAt))} → ${esc(fmt(item.newStartsAt))}</div>
+          <div class="muted">Kết thúc: ${esc(fmt(item.oldEndsAt))} → ${esc(fmt(item.newEndsAt))}</div>
+          <div class="muted">Lý do: ${esc(item.reason)}</div>
+        </div>
+      `).join("")
+    : `<p class="muted">Chưa có lịch sử điều chỉnh.</p>`;
+  return `
+    <div class="section-title"><i class="fa-solid fa-calendar-days"></i> Thời hạn gói dịch vụ</div>
+    <div class="info-grid">
+      <div class="info-cell"><div class="lbl">Gói</div><div class="val">Người thu gom</div></div>
+      <div class="info-cell"><div class="lbl">Trạng thái</div><div class="val">${esc(subscriptionStatusLabel(subscription.status))}</div></div>
+      <div class="info-cell"><div class="lbl">Ngày bắt đầu</div><div class="val">${esc(fmt(subscription.startsAt))}</div></div>
+      <div class="info-cell"><div class="lbl">Ngày kết thúc</div><div class="val">${esc(fmt(subscription.endsAt))}</div></div>
+    </div>
+    <button class="btn-sm btn-blue-sm" id="btnEditSubscriptionDates" type="button" style="margin-top:12px">
+      <i class="fa-solid fa-pen-to-square"></i> Chỉnh sửa thời hạn gói
+    </button>
+    <div class="subscription-edit" id="subscriptionDateEditor" style="display:${openEditor ? "block" : "none"}">
+      <strong>Điều chỉnh thời hạn gói</strong>
+      <p class="muted">Dùng khi cần hỗ trợ đặc biệt. Lý do bắt buộc và mọi lần thay đổi đều được lưu vào lịch sử.</p>
+      <label for="subscriptionStartsAt">Ngày bắt đầu *</label>
+      <input id="subscriptionStartsAt" type="datetime-local" value="${esc(toDateTimeInput(subscription.startsAt))}">
+      <label for="subscriptionEndsAt">Ngày kết thúc *</label>
+      <input id="subscriptionEndsAt" type="datetime-local" value="${esc(toDateTimeInput(subscription.endsAt))}">
+      <label for="subscriptionAdjustmentReason">Lý do điều chỉnh *</label>
+      <textarea id="subscriptionAdjustmentReason" rows="3" maxlength="1000" placeholder="Nhập lý do cần điều chỉnh"></textarea>
+      <button class="btn-sm btn-green-sm" id="btnSaveSubscriptionDates" type="button" data-user-id="${esc(String(c.id))}">
+        Lưu thời hạn
+      </button>
+    </div>
+    <details class="subscription-history">
+      <summary>Lịch sử điều chỉnh (${adjustments.length})</summary>
+      ${history}
+    </details>
+  `;
+}
+
+function renderCollectorDrawer(c, openRevokeForm, subscriptionInfo, openSubscriptionEditor = false) {
   const content = document.getElementById("drawerContent");
   const appInfo = c.vehicle_type ? `
     <div class="info-cell"><div class="lbl">Phương tiện</div><div class="val">${esc(c.vehicle_type)}</div></div>
@@ -180,6 +293,8 @@ function renderCollectorDrawer(c, openRevokeForm) {
 
     <div class="section-title"><i class="fa-solid fa-truck"></i> Thông tin thu gom</div>
     <div class="info-grid">${appInfo}</div>
+
+    ${subscriptionSection(c, subscriptionInfo, openSubscriptionEditor)}
 
     <div class="section-title" style="margin-top:20px;"><i class="fa-solid fa-user-minus"></i> Thu hồi tư cách</div>
     <button class="btn-sm btn-red-sm" id="btnToggleRevokeForm" style="margin-bottom:8px;">
@@ -221,9 +336,51 @@ function renderCollectorDrawer(c, openRevokeForm) {
   document.getElementById("btnConfirmRevoke").addEventListener("click", () =>
     confirmDirectRevoke(c.id),
   );
+  document.getElementById("btnEditSubscriptionDates")?.addEventListener("click", () => {
+    const editor = document.getElementById("subscriptionDateEditor");
+    editor.style.display = editor.style.display === "none" ? "block" : "none";
+  });
+  document.getElementById("btnSaveSubscriptionDates")?.addEventListener("click", () =>
+    saveSubscriptionDates(c.id),
+  );
   document.getElementById("btnViewServiceArea")?.addEventListener("click", () =>
     openStoredServiceArea(c),
   );
+}
+
+async function saveSubscriptionDates(userId) {
+  const startsAt = document.getElementById("subscriptionStartsAt")?.value;
+  const endsAt = document.getElementById("subscriptionEndsAt")?.value;
+  const reason = document.getElementById("subscriptionAdjustmentReason")?.value.trim();
+  if (!startsAt || !endsAt || !reason) {
+    alert("Vui lòng nhập ngày bắt đầu, ngày kết thúc và lý do điều chỉnh.");
+    return;
+  }
+  const startDate = new Date(startsAt);
+  const endDate = new Date(endsAt);
+  if (
+    Number.isNaN(startDate.getTime()) ||
+    Number.isNaN(endDate.getTime()) ||
+    endDate <= startDate
+  ) {
+    alert("Ngày kết thúc phải sau ngày bắt đầu.");
+    return;
+  }
+  const button = document.getElementById("btnSaveSubscriptionDates");
+  button.disabled = true;
+  try {
+    await API.ADMIN_REVOKE.ADJUST_COLLECTOR_SUBSCRIPTION(userId, {
+      startsAt: startDate.toISOString(),
+      endsAt: endDate.toISOString(),
+      reason,
+    });
+    alert("Đã cập nhật thời hạn và lưu lịch sử điều chỉnh.");
+    openCollectorDetail(userId);
+  } catch (error) {
+    alert(error.message || "Không thể điều chỉnh thời hạn gói.");
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function syncRevokeReasonFromChips() {
