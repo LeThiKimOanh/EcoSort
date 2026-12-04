@@ -1,5 +1,6 @@
 const collectionPostModel = require("../models/collectionPost.model");
 const transactionModel = require("../models/collection_transaction.model");
+const ratingModel = require("../models/collection_rating.model");
 const notificationModel = require("../models/notification.model");
 const userModel = require("../models/user.model");
 const chatModel = require("../models/chat.model");
@@ -522,6 +523,36 @@ async function notifyPostOwner(post, { type, title, body, metadata }) {
 const postLabel = (post) =>
   post?.title ? `"${String(post.title).trim()}"` : "của bạn";
 
+const orderCode = (postId) =>
+  String(postId || "")
+    .replace(/-/g, "")
+    .slice(0, 8)
+    .toUpperCase();
+
+const orderNote = (postId) => {
+  const code = orderCode(postId);
+  return code ? `Mã đơn ${code}.` : "";
+};
+
+async function userBrief(userId) {
+  if (!userId) return { full_name: "", phone: "" };
+  try {
+    const result = await pool.query(
+      `SELECT full_name, phone FROM users WHERE id = $1::uuid`,
+      [userId],
+    );
+    return result.rows[0] || { full_name: "", phone: "" };
+  } catch {
+    return { full_name: "", phone: "" };
+  }
+}
+
+const personLine = (person, fallback) => {
+  const name = String(person?.full_name || fallback).trim();
+  const phone = String(person?.phone || "").trim();
+  return phone ? `${name} · ${phone}` : name;
+};
+
 exports.approvePost = async (req, res) => {
   try {
     const before = await getPostBrief(req.params.id);
@@ -531,7 +562,7 @@ exports.approvePost = async (req, res) => {
       await notifyPostOwner(before ?? post, {
         type: "post_approved",
         title: "Bài đăng đã được duyệt",
-        body: `Bài đăng ${postLabel(before ?? post)} đã được admin duyệt và hiển thị cho người thu gom.`,
+        body: `Bài đăng ${postLabel(before ?? post)} đã được admin duyệt và hiển thị cho người thu gom. ${orderNote(post.id)}`,
         metadata: {
           action: "view_collection_post",
           postId: post.id,
@@ -562,8 +593,8 @@ exports.rejectPost = async (req, res) => {
         type: "post_rejected",
         title: "Bài đăng bị từ chối",
         body: reason
-          ? `Bài đăng ${label} đã bị từ chối. Lý do: ${reason}`
-          : `Bài đăng ${label} đã bị admin từ chối.`,
+          ? `Bài đăng ${label} đã bị từ chối. Lý do: ${reason}. ${orderNote(post.id)}`
+          : `Bài đăng ${label} đã bị admin từ chối. ${orderNote(post.id)}`,
         metadata: {
           postId: post.id,
           status: "REJECTED",
@@ -795,12 +826,19 @@ exports.createOffer = async (req, res) => {
 
     await client.query("COMMIT");
 
+    const collector = await userBrief(collectorId);
     await notificationModel.createNotification({
       user_id: post.user_id,
       type: "collector_offer_received",
-      title: "Có người thu gom muốn nhận đơn của bạn",
-      body: "Nhấn Xem để kiểm tra thông tin người thu gom.",
-      metadata: { action: "view_offer", offerId: offer.id, postId },
+      title: "Có yêu cầu thu gom mới",
+      body: `${personLine(collector, "Người thu gom")} muốn nhận đơn của bạn. ${orderNote(postId)}`,
+      metadata: {
+        action: "view_offer",
+        offerId: offer.id,
+        postId,
+        collectorName: collector.full_name || "",
+        collectorPhone: collector.phone || "",
+      },
     });
 
     return res.status(201).json({ success: true, data: offer });
@@ -887,15 +925,18 @@ exports.cancelMyPendingOffer = async (req, res) => {
     await collectionPostModel.updateOfferStatus(client, offerId, "cancelled");
     await client.query("COMMIT");
 
+    const collector = await userBrief(collectorId);
     await notificationModel.createNotification({
       user_id: offer.post_owner_id,
       type: "collector_offer_cancelled",
       title: "Người thu gom đã hủy yêu cầu",
-      body: "Yêu cầu nhận đơn đã được hủy. Bài đăng của bạn mở lại để người thu gom khác có thể gửi yêu cầu.",
+      body: `${personLine(collector, "Người thu gom")} đã hủy yêu cầu nhận đơn. Bài đăng mở lại cho người khác. ${orderNote(offer.post_id)}`,
       metadata: {
         action: "view_collection_post",
         postId: offer.post_id,
         offerId,
+        collectorName: collector.full_name || "",
+        collectorPhone: collector.phone || "",
       },
     });
 
@@ -947,8 +988,8 @@ exports.rejectOffer = async (req, res) => {
     await notificationModel.createNotification({
       user_id: offer.collector_id,
       type: "collector_offer_rejected",
-      title: "Người dân đã từ chối yêu cầu thu gom",
-      body: "Yêu cầu nhận đơn của bạn đã bị từ chối. Bạn có thể xem trong mục Đã hủy.",
+      title: "Yêu cầu thu gom bị từ chối",
+      body: `Người dân đã từ chối yêu cầu nhận đơn của bạn. ${orderNote(offer.post_id)}`,
       metadata: {
         action: "view_collection_post",
         postId: offer.post_id,
@@ -1004,13 +1045,25 @@ exports.getOfferDetailForOwner = async (req, res) => {
           message: row.message,
           createdAt: row.created_at,
         },
-        collector: {
-          id: row.collector_id,
-          fullName: row.collector_full_name,
-          avatarUrl: row.collector_avatar_url,
-          phone: row.collector_phone,
-          ratingCount: 0,
-        },
+        collector: await (async () => {
+          const summary = await ratingModel.summaryForCollector(row.collector_id);
+          return {
+            id: row.collector_id,
+            fullName: row.collector_full_name,
+            full_name: row.collector_full_name,
+            avatarUrl: row.collector_avatar_url,
+            avatar_url: row.collector_avatar_url,
+            phone: row.collector_phone,
+            vehicleType: row.collector_vehicle_type || "",
+            vehicle_type: row.collector_vehicle_type || "",
+            serviceArea: row.collector_service_area || "",
+            service_area: row.collector_service_area || "",
+            ratingCount: summary.count,
+            rating_count: summary.count,
+            ratingAverage: summary.average,
+            rating_average: summary.average,
+          };
+        })(),
         post: {
           id: row.post_id,
           title: row.post_title,
@@ -1331,11 +1384,12 @@ exports.acceptOffer = async (req, res) => {
       row.collector_id,
     );
 
+    const owner = await userBrief(ownerId);
     await notificationModel.createNotification({
       user_id: row.collector_id,
       type: "collector_offer_accepted",
-      title: "Đơn thu gom đã được chấp nhận",
-      body: "Người dân đã chấp nhận yêu cầu nhận đơn của bạn. Nhấn Xem đơn để tiếp tục.",
+      title: "Người dân đã chấp nhận yêu cầu",
+      body: `${personLine(owner, "Người dân")} đã chấp nhận yêu cầu thu gom của bạn. ${orderNote(row.post_id)}`,
       metadata: { action: "view_assigned_post", postId: row.post_id, offerId },
     });
 
@@ -1422,17 +1476,17 @@ exports.cancelMyPost = async (req, res) => {
       await notificationModel.createNotification({
         user_id: post.collector_id,
         type: "collector_post_cancelled",
-        title: "Đơn thu gom đã bị hủy",
-        body: "Người dân đã hủy đơn thu gom này.",
+        title: "Người dân đã hủy đơn thu gom",
+        body: `Đơn đang thu gom đã bị người dân hủy. ${orderNote(postId)}`,
         metadata: { postId, action: "view_assigned_post" },
       });
     }
-    for (const collectorId of pendingCollectorIds) {
+    for (const pendingCollectorId of pendingCollectorIds) {
       await notificationModel.createNotification({
-        user_id: collectorId,
+        user_id: pendingCollectorId,
         type: "collector_post_cancelled",
-        title: "Đơn thu gom đã bị hủy",
-        body: "Người dân đã hủy đơn trong lúc chờ xác nhận.",
+        title: "Người dân đã hủy đơn thu gom",
+        body: `Đơn bạn đang chờ xác nhận đã bị người dân hủy. ${orderNote(postId)}`,
         metadata: { postId },
       });
     }
@@ -1617,10 +1671,18 @@ exports.collectorCompletePost = async (req, res) => {
           message: "Đơn phải đang thu gom thì mới hoàn tất được.",
         });
       }
-      const closedConversationIds = await chatModel.closeConversationsForPost(
-        client,
-        postId,
-      );
+      let closedConversationIds = [];
+      await client.query("SAVEPOINT close_chat");
+      try {
+        closedConversationIds = await chatModel.closeConversationsForPost(
+          client,
+          postId,
+        );
+        await client.query("RELEASE SAVEPOINT close_chat");
+      } catch (chatErr) {
+        await client.query("ROLLBACK TO SAVEPOINT close_chat");
+        if (chatErr?.code !== "42P01") throw chatErr;
+      }
       await client.query("COMMIT");
       emitConversationsClosed(
         req.app.get("io"),
@@ -1628,17 +1690,24 @@ exports.collectorCompletePost = async (req, res) => {
         "completed",
       );
 
+      const collectorBrief = await userBrief(collectorId);
       await notificationModel.createNotification({
         user_id: updated.user_id,
         type: "collector_marked_completed",
         title: "Giao dịch thu gom đã hoàn tất",
-        body: "Bạn có thể xem biên lai trong mục đơn đã hoàn tất.",
-        metadata: { action: "view_owner_transactions", postId: updated.id },
+        body: `${personLine(collectorBrief, "Người thu gom")} đã xác nhận giao tiền và hoàn tất đơn. ${orderNote(updated.id)}`,
+        metadata: {
+          action: "view_owner_transactions",
+          postId: updated.id,
+          collectorName: collectorBrief.full_name || "",
+          collectorPhone: collectorBrief.phone || "",
+        },
       });
 
       return res.json({ success: true, data: updated });
     } catch (err) {
       await client.query("ROLLBACK");
+      console.error("COMPLETE POST ERROR:", err?.code, err?.message || err);
       if (err.status) return res.status(err.status).json({ message: err.message });
       if (err.code === "23505") {
         return res.status(400).json({ message: "Đơn này đã có biên lai." });
@@ -1646,7 +1715,14 @@ exports.collectorCompletePost = async (req, res) => {
       if (err.code === "22P02") {
         return res.status(400).json({ message: "ID bài đăng không hợp lệ" });
       }
-      return res.status(500).json({ message: err.message });
+      if (err.code === "42P01") {
+        return res.status(500).json({
+          message: "Thiếu bảng biên lai trong database. Hãy chạy file SQL giao dịch rồi thử lại.",
+        });
+      }
+      return res.status(500).json({
+        message: err.message || "Không cập nhật được giao dịch.",
+      });
     } finally {
       client.release();
     }
@@ -1662,6 +1738,10 @@ exports.getCollectionReceipt = async (req, res) => {
       return res.status(404).json({ message: "Chưa có biên lai cho đơn này." });
     }
     const { transaction, lines, photos } = found;
+    const [rating, collectorRating] = await Promise.all([
+      ratingModel.findByPostId(transaction.post_id),
+      ratingModel.summaryForCollector(transaction.collector_id),
+    ]);
     return res.json({
       success: true,
       data: {
@@ -1689,8 +1769,79 @@ exports.getCollectionReceipt = async (req, res) => {
           kind: photo.kind,
           imageUrl: photo.image_url,
         })),
+        isResident: transaction.resident_id === req.user.id,
+        viewerCanRate: transaction.resident_id === req.user.id && !rating,
+        rating: rating
+          ? {
+              stars: Number(rating.stars),
+              comment: rating.comment || "",
+              createdAt: rating.created_at,
+            }
+          : null,
+        collectorRating,
       },
     });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+};
+
+exports.createCollectionRating = async (req, res) => {
+  const residentId = req.user.id;
+  const postId = req.params.id;
+  const stars = Number(req.body?.stars);
+  const comment = String(req.body?.comment || "").trim();
+  if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
+    return res.status(400).json({ message: "Hãy chọn từ 1 đến 5 sao." });
+  }
+  if (comment.length > 300) {
+    return res.status(400).json({ message: "Nhận xét tối đa 300 ký tự." });
+  }
+
+  try {
+    const found = await transactionModel.findReceiptByPost(postId, residentId);
+    if (!found || found.transaction.resident_id !== residentId) {
+      return res.status(403).json({
+        message: "Chỉ người dân của đơn đã hoàn tất mới đánh giá được.",
+      });
+    }
+    const row = await ratingModel.create({
+      transactionId: found.transaction.id,
+      postId,
+      residentId,
+      collectorId: found.transaction.collector_id,
+      stars,
+      comment,
+    });
+    const collectorRating = await ratingModel.summaryForCollector(
+      found.transaction.collector_id,
+    );
+    return res.json({
+      success: true,
+      data: {
+        stars: Number(row.stars),
+        comment: row.comment || "",
+        createdAt: row.created_at,
+        collectorRating,
+      },
+    });
+  } catch (err) {
+    if (err.code === "23505") {
+      return res.status(400).json({ message: "Bạn đã đánh giá đơn này." });
+    }
+    if (err.code === "42P01") {
+      return res.status(500).json({
+        message: "Chưa có bảng đánh giá. Hãy chạy file SQL rồi thử lại.",
+      });
+    }
+    return res.status(500).json({ message: err.message });
+  }
+};
+
+exports.getCollectorRatingSummary = async (req, res) => {
+  try {
+    const data = await ratingModel.summaryForCollector(req.params.collectorId);
+    return res.json({ success: true, data });
   } catch (err) {
     return res.status(500).json({ message: err.message });
   }
@@ -1761,12 +1912,18 @@ exports.collectorCancelTransaction = async (req, res) => {
       "cancelled",
     );
 
+    const collectorBrief = await userBrief(collectorId);
     await notificationModel.createNotification({
       user_id: post.user_id,
       type: "collector_transaction_cancelled",
       title: "Người thu gom đã hủy giao dịch",
-      body: `Lý do: ${reason}`,
-      metadata: { action: "view_collection_post", postId },
+      body: `${personLine(collectorBrief, "Người thu gom")} đã hủy giao dịch. Lý do: ${reason}. ${orderNote(postId)}`,
+      metadata: {
+        action: "view_collection_post",
+        postId,
+        collectorName: collectorBrief.full_name || "",
+        collectorPhone: collectorBrief.phone || "",
+      },
     });
 
     return res.json({ success: true, data: updated });
@@ -1807,11 +1964,12 @@ exports.ownerConfirmCompleted = async (req, res) => {
     );
 
     if (updated.collector_id) {
+      const owner = await userBrief(ownerId);
       await notificationModel.createNotification({
         user_id: updated.collector_id,
         type: "resident_confirmed_completed",
         title: "Người dân đã xác nhận hoàn tất",
-        body: "Giao dịch thu gom đã hoàn tất thành công.",
+        body: `${personLine(owner, "Người dân")} đã xác nhận giao dịch hoàn tất. ${orderNote(updated.id)}`,
         metadata: { action: "view_assigned_post", postId: updated.id },
       });
     }
@@ -1862,8 +2020,8 @@ exports.shareCollectorLocation = async (req, res) => {
         await notificationModel.createNotification({
           user_id: updated.user_id,
           type: "collector_arrived",
-          title: "Người thu gom đã đến",
-          body: `Người thu gom đã đến gần ${place}.`,
+          title: "Người thu gom đã đến gần",
+          body: `${personLine(collector, "Người thu gom")} đã đến gần ${place}. ${orderNote(postId)}`,
           metadata: {
             action: "view_collector_arrival",
             postId,
@@ -1924,7 +2082,21 @@ exports.getOwnerTransactions = async (req, res) => {
       limit,
       offset,
     });
-    return res.json({ success: true, data: rows, limit, offset });
+    const summaries = await ratingModel.summariesForCollectors(
+      rows.flatMap((row) => [row.collector_id, row.pending_collector_id]),
+    );
+    const data = rows.map((row) => {
+      const summary = summaries[row.collector_id] || { average: null, count: 0 };
+      const pending = summaries[row.pending_collector_id] || { average: null, count: 0 };
+      return {
+        ...row,
+        collector_rating_average: summary.average,
+        collector_rating_count: summary.count,
+        pending_rating_average: pending.average,
+        pending_rating_count: pending.count,
+      };
+    });
+    return res.json({ success: true, data, limit, offset });
   } catch (err) {
     return res.status(500).json({ message: err.message });
   }
@@ -2055,7 +2227,15 @@ exports.getCollectorSummary = async (req, res) => {
         .json({ message: "Tài khoản chưa được duyệt thu gom" });
     }
     const data = await collectionPostModel.getCollectorSummary(collectorId);
-    return res.json({ success: true, data });
+    const rating = await ratingModel.summaryForCollector(collectorId);
+    return res.json({
+      success: true,
+      data: {
+        ...data,
+        ratingCount: rating.count,
+        ratingAverage: rating.average,
+      },
+    });
   } catch (err) {
     return res.status(500).json({ message: err.message });
   }

@@ -8,7 +8,7 @@ const storage = new CloudinaryStorage({
   params: async (req, file) => {
     return {
       folder: `waste/${req.params.itemId || req.params.id || "items"}`,
-      allowed_formats: ["jpg", "png", "jpeg"],
+      resource_type: "image",
     };
   },
 });

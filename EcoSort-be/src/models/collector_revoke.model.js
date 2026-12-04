@@ -242,7 +242,13 @@ const listActiveCollectors = async ({ limit = 50, offset = 0, search = "" }) => 
            (SELECT COUNT(*)::int FROM collection_posts cp
             WHERE cp.collector_id = u.id
               AND UPPER(COALESCE(cp.collection_status, cp.status::text)) = 'COMPLETED'
-           ) AS total_completed
+           ) AS total_completed,
+           (SELECT ROUND(AVG(stars)::numeric, 1)
+            FROM collection_ratings r
+            WHERE r.collector_id = u.id) AS rating_average,
+           (SELECT COUNT(*)::int
+            FROM collection_ratings r
+            WHERE r.collector_id = u.id) AS rating_count
     FROM users u
     LEFT JOIN LATERAL (
       SELECT * FROM collector_applications ca
@@ -276,7 +282,13 @@ const listActiveCollectors = async ({ limit = 50, offset = 0, search = "" }) => 
            (SELECT COUNT(*)::int FROM collection_posts cp
             WHERE cp.collector_id = u.id
               AND UPPER(cp.status::text) = 'COMPLETED'
-           ) AS total_completed
+           ) AS total_completed,
+           (SELECT ROUND(AVG(stars)::numeric, 1)
+            FROM collection_ratings r
+            WHERE r.collector_id = u.id) AS rating_average,
+           (SELECT COUNT(*)::int
+            FROM collection_ratings r
+            WHERE r.collector_id = u.id) AS rating_count
     FROM users u
     LEFT JOIN LATERAL (
       SELECT * FROM collector_applications ca
@@ -295,10 +307,28 @@ const listActiveCollectors = async ({ limit = 50, offset = 0, search = "" }) => 
     const result = await pool.query(sqlAttempt1, params);
     return result.rows;
   } catch (err) {
+    if (err?.code === "42P01") {
+      const bare = sqlAttempt1.replace(
+        /,\s*\(SELECT ROUND\(AVG\(stars\)[\s\S]*?AS rating_count\s*/,
+        "\n",
+      );
+      const result = await pool.query(bare, params);
+      return result.rows;
+    }
     // 42703 = undefined_column -> DB không có collection_status
     if (err?.code !== "42703") throw err;
-    const result = await pool.query(sqlFallback, params);
-    return result.rows;
+    try {
+      const result = await pool.query(sqlFallback, params);
+      return result.rows;
+    } catch (fallbackErr) {
+      if (fallbackErr?.code !== "42P01") throw fallbackErr;
+      const bare = sqlFallback.replace(
+        /,\s*\(SELECT ROUND\(AVG\(stars\)[\s\S]*?AS rating_count\s*/,
+        "\n",
+      );
+      const result = await pool.query(bare, params);
+      return result.rows;
+    }
   }
 };
 

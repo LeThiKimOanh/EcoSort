@@ -124,7 +124,7 @@ export default function ScrapPriceSection() {
     if (price == null || price === "") return null;
     const numericPrice = Number(price);
     return Number.isFinite(numericPrice) && numericPrice > 0
-      ? `${Math.round(numericPrice * 1000).toLocaleString("vi-VN")} VND`
+      ? `${Math.round(numericPrice).toLocaleString("vi-VN")} VND`
       : null;
   };
 

@@ -148,36 +148,35 @@ test("includes the order and chat route in incoming message notifications", () =
     {
       id: "conversation-id",
       offer_id: "offer-id",
-      post_id: "post-id",
+      post_id: "abcd1234-0000-0000-0000-000000000000",
       post_title: "Thu gom chai nhựa",
+      owner_id: "recipient-id",
+      collector_name: "Nguyen Van B",
+      owner_name: "Cuong Quoc",
     },
-    { message: "Tôi đang đến", message_type: "text" },
     "recipient-id",
+    2,
   );
   assert.equal(notification.user_id, "recipient-id");
-  assert.equal(notification.title, "Tin nhắn mới · Thu gom chai nhựa");
-  assert.equal(notification.body, "Bạn nhận được tin nhắn mới trong đơn này.");
-  assert.deepEqual(notification.metadata, {
-    action: "view_chat",
-    conversationId: "conversation-id",
-    offerId: "offer-id",
-    postId: "post-id",
-    postTitle: "Thu gom chai nhựa",
-  });
+  assert.equal(notification.title, "Tin nhắn chưa đọc");
   assert.equal(
-    buildMessageNotification(
-      { post_title: "Thu gom chai nhựa" },
-      { message: null, message_type: "image" },
-      "recipient-id",
-    ).body,
-    "Bạn nhận được tin nhắn hình ảnh mới trong đơn này.",
+    notification.body,
+    "Bạn có +2 tin nhắn mới từ người thu gom Nguyen Van B chưa đọc. Mã đơn ABCD1234.",
   );
+  assert.equal(notification.metadata.action, "view_chat");
+  assert.equal(notification.metadata.conversationId, "conversation-id");
+  assert.equal(notification.metadata.unreadCount, 2);
   assert.equal(
     buildMessageNotification(
-      { post_title: "Thu gom chai nhựa" },
-      { message: "Vị trí được chia sẻ", message_type: "location" },
+      {
+        id: "conversation-id",
+        post_id: "abcd1234-0000-0000-0000-000000000000",
+        collector_id: "recipient-id",
+        owner_name: "Cuong Quoc",
+      },
       "recipient-id",
+      1,
     ).body,
-    "Bạn nhận được vị trí mới trong đơn này.",
+    "Bạn có +1 tin nhắn mới từ người dân Cuong Quoc chưa đọc. Mã đơn ABCD1234.",
   );
 });

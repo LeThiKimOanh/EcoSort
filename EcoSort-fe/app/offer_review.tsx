@@ -26,22 +26,35 @@ import {
 import {
   collectionFlowStatusLabel,
   normalizeCollectionFlowStatus,
+  wasteTypeLabelVi,
 } from "@/utils/collection-status";
+import { ServiceStars } from "@/components/collection/ServiceStars";
+import { resolveAvatarDisplayUrl } from "@/utils/avatar-display-url";
 
 type OfferDetail = {
   offer: {
     id: string;
     post_id: string;
+    message?: string | null;
   };
 
   collector: {
     full_name: string;
 
     avatar_url?: string;
+    avatarUrl?: string;
+    fullName?: string;
 
     phone?: string;
+    vehicle_type?: string;
+    vehicleType?: string;
+    service_area?: string;
+    serviceArea?: string;
 
     rating_count?: number;
+    ratingCount?: number;
+    rating_average?: number | null;
+    ratingAverage?: number | null;
   };
 
   post: {
@@ -53,6 +66,7 @@ type OfferDetail = {
     collectionStatus?: string;
 
     waste_type?: string;
+    wasteType?: string;
 
     quantity_value?: number;
 
@@ -101,6 +115,7 @@ export default function OfferReviewScreen() {
   const [saving, setSaving] = useState(false);
 
   const [detail, setDetail] = useState<OfferDetail | null>(null);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   const [contactPhone, setContactPhone] = useState("");
 
@@ -115,6 +130,7 @@ export default function OfferReviewScreen() {
 
       const data = res.data;
 
+      setAvatarFailed(false);
       setDetail(data);
 
       setContactPhone(data?.post?.contact_phone || "");
@@ -256,6 +272,9 @@ export default function OfferReviewScreen() {
     );
   }
 
+  const rawAvatar = detail?.collector.avatar_url || detail?.collector.avatarUrl;
+  const collectorAvatar = rawAvatar ? resolveAvatarDisplayUrl(rawAvatar) : "";
+
   if (!detail) {
     return (
       <SafeAreaView style={styles.center}>
@@ -294,23 +313,31 @@ export default function OfferReviewScreen() {
           </View>
 
           <View style={styles.collectorRow}>
-            {detail.collector.avatar_url ? (
+            {collectorAvatar && !avatarFailed ? (
               <Image
-                source={{
-                  uri: detail.collector.avatar_url,
-                }}
+                source={{ uri: collectorAvatar }}
                 style={styles.avatar}
+                resizeMode="cover"
+                onError={() => setAvatarFailed(true)}
               />
             ) : (
               <View style={[styles.avatar, styles.avatarFallback]}>
                 <Text style={styles.avatarText}>
-                  {detail.collector.full_name?.[0] || "C"}
+                  {(detail.collector.full_name || detail.collector.fullName || "C")[0]}
                 </Text>
               </View>
             )}
 
             <View style={styles.collectorInfo}>
-              <Text style={styles.name}>{detail.collector.full_name}</Text>
+              <Text style={styles.name}>
+                {detail.collector.full_name || detail.collector.fullName}
+              </Text>
+
+              <ServiceStars
+                average={detail.collector.rating_average ?? detail.collector.ratingAverage}
+                count={detail.collector.rating_count ?? detail.collector.ratingCount}
+                size={18}
+              />
 
               <View style={styles.miniInfoRow}>
                 <Ionicons name="call-outline" size={14} color="#64748B" />
@@ -318,15 +345,27 @@ export default function OfferReviewScreen() {
                   {detail.collector.phone || "Chưa cập nhật"}
                 </Text>
               </View>
-
               <View style={styles.miniInfoRow}>
-                <Ionicons name="star-outline" size={14} color="#F59E0B" />
+                <Ionicons name="bicycle-outline" size={14} color="#64748B" />
                 <Text style={styles.sub}>
-                  {detail.collector.rating_count || 0} lượt đánh giá
+                  {detail.collector.vehicle_type ||
+                    detail.collector.vehicleType ||
+                    "Chưa cập nhật phương tiện"}
+                </Text>
+              </View>
+              <View style={styles.miniInfoRow}>
+                <Ionicons name="map-outline" size={14} color="#64748B" />
+                <Text style={styles.sub}>
+                  {detail.collector.service_area ||
+                    detail.collector.serviceArea ||
+                    "Chưa cập nhật khu vực thu gom"}
                 </Text>
               </View>
             </View>
           </View>
+          {detail.offer?.message ? (
+            <Text style={styles.offerNote}>Lời nhắn: {detail.offer.message}</Text>
+          ) : null}
         </View>
 
         <View style={styles.card}>
@@ -364,9 +403,9 @@ export default function OfferReviewScreen() {
           <View style={styles.infoBox}>
             <View style={styles.infoRow}>
               <Ionicons name="trash-outline" size={16} color="#64748B" />
-              <Text style={styles.infoLabel}>Loại rác</Text>
+              <Text style={styles.infoLabel}>Loại phế liệu</Text>
               <Text style={styles.infoValue}>
-                {detail.post.waste_type || "-"}
+                {wasteTypeLabelVi(detail.post.waste_type || detail.post.wasteType)}
               </Text>
             </View>
 
@@ -413,7 +452,7 @@ export default function OfferReviewScreen() {
             </View>
             <View>
               <Text style={styles.paymentLabel}>Phương thức thanh toán</Text>
-              <Text style={styles.paymentValue}>Tiền mặt (cash)</Text>
+              <Text style={styles.paymentValue}>Tiền mặt</Text>
             </View>
           </View>
         </View>
@@ -630,6 +669,12 @@ const styles = StyleSheet.create({
     color: "#64748B",
     fontSize: 13,
     fontWeight: "500",
+  },
+  offerNote: {
+    marginTop: 12,
+    color: "#334155",
+    fontSize: 13,
+    lineHeight: 18,
   },
 
   postImage: {

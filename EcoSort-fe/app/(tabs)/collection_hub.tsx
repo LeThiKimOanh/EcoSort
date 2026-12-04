@@ -23,6 +23,7 @@ import {
   REVOKE_LOCK_MESSAGE,
 } from "@/services/collector.service";
 import { COLLECTION } from "@/styles/collection.theme";
+import { formatServiceScore } from "@/utils/service-score";
 import { showAppDialog } from "@/components/ui/AppDialog";
 import { openCollectorRegister } from "@/utils/collector-register-gate";
 
@@ -66,6 +67,7 @@ export default function CollectionHubScreen() {
     totalAssigned: number;
     totalCompleted: number;
     ratingCount: number;
+    ratingAverage?: number | null;
   } | null>(null);
   const [subscription, setSubscription] =
     useState<CollectorSubscription | null>(null);
@@ -286,8 +288,8 @@ export default function CollectionHubScreen() {
                 value={String(summary.totalCompleted ?? 0)}
               />
               <MiniStat
-                label="Đánh giá"
-                value={String(summary.ratingCount ?? 0)}
+                label="Điểm dịch vụ"
+                value={formatServiceScore(summary.ratingAverage, summary.ratingCount)}
               />
             </View>
           </FadeIn>

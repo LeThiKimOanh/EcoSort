@@ -96,6 +96,7 @@ async function loadCollectors() {
           <strong>${esc(String(c.total_completed || 0))}</strong>
           <div class="muted">/ ${esc(String(c.total_collected || 0))}</div>
         </td>
+        <td>${esc(ratingLabel(c))}</td>
         <td>${fmt(c.created_at)}</td>
         <td>
           <div class="muted">Từ: ${fmt(c.subscription_starts_at)}</div>
@@ -182,6 +183,7 @@ async function openCollectorDetail(
       c = (all.items || []).find((x) => String(x.id) === String(userId));
     }
     if (!c) { content.innerHTML = "<p>Không tìm thấy.</p>"; return; }
+
     let subscriptionInfo = null;
     try {
       subscriptionInfo = await API.ADMIN_REVOKE.GET_COLLECTOR_SUBSCRIPTION(userId);
@@ -189,10 +191,25 @@ async function openCollectorDetail(
       subscriptionInfo = { error: subscriptionError.message };
     }
     renderCollectorDrawer(c, openRevokeForm, subscriptionInfo, openSubscriptionEditor);
+
+    let ratings = { average: c.rating_average, count: c.rating_count, items: [] };
+    try {
+      const ratingData = await API.ADMIN_REVOKE.RATINGS(userId);
+      ratings = {
+        average: ratingData.average,
+        count: ratingData.count,
+        items: ratingData.items || [],
+      };
+    } catch {
+      /* bảng đánh giá chưa có thì vẫn mở được hồ sơ */
+    }
+    renderCollectorDrawer(c, openRevokeForm, ratings);
+
   } catch (err) {
     content.innerHTML = `<p style="color:#dc2626">${esc(err.message)}</p>`;
   }
 }
+
 
 function subscriptionStatusLabel(status) {
   const labels = {
@@ -264,6 +281,17 @@ function subscriptionSection(c, info, openEditor = false) {
 }
 
 function renderCollectorDrawer(c, openRevokeForm, subscriptionInfo, openSubscriptionEditor = false) {
+
+function ratingLabel(c) {
+  const count = Number(c?.rating_count || c?.count || 0);
+  if (!count) return "Chưa có";
+  const average = Number(c?.rating_average ?? c?.average);
+  const shown = Number.isFinite(average) ? average.toFixed(1).replace(".", ",") : "—";
+  return `${shown} · ${count} lượt`;
+}
+
+function renderCollectorDrawer(c, openRevokeForm, ratings = { items: [] }) {
+
   const content = document.getElementById("drawerContent");
   const appInfo = c.vehicle_type ? `
     <div class="info-cell"><div class="lbl">Phương tiện</div><div class="val">${esc(c.vehicle_type)}</div></div>
@@ -294,7 +322,20 @@ function renderCollectorDrawer(c, openRevokeForm, subscriptionInfo, openSubscrip
     <div class="section-title"><i class="fa-solid fa-truck"></i> Thông tin thu gom</div>
     <div class="info-grid">${appInfo}</div>
 
+
     ${subscriptionSection(c, subscriptionInfo, openSubscriptionEditor)}
+
+    <div class="section-title"><i class="fa-solid fa-star"></i> Đánh giá dịch vụ</div>
+    <div class="info-grid">
+      <div class="info-cell"><div class="lbl">Điểm trung bình</div><div class="val">${esc(ratingLabel(ratings))}</div></div>
+    </div>
+    ${(ratings.items || []).length ? (ratings.items || []).map((item) => `
+      <div class="info-cell" style="margin-top:8px;">
+        <div class="lbl">${esc(item.residentName || "Người dân")} · đơn ${esc(item.orderCode || "")} · ${esc(String(item.stars || 0))} sao</div>
+        <div class="val">${esc(item.comment || "Không viết nhận xét")}</div>
+      </div>
+    `).join("") : `<p class="muted">Chưa có đánh giá nào.</p>`}
+
 
     <div class="section-title" style="margin-top:20px;"><i class="fa-solid fa-user-minus"></i> Thu hồi tư cách</div>
     <button class="btn-sm btn-red-sm" id="btnToggleRevokeForm" style="margin-bottom:8px;">

@@ -410,7 +410,7 @@ function formatPrice(value) {
   return Number.isFinite(number)
     ? `${new Intl.NumberFormat("vi-VN", {
         maximumFractionDigits: 3,
-      }).format(number * 1000)} VND`
+      }).format(number)} VND`
     : "—";
 }
 function categoryColorStyle(categoryId) {

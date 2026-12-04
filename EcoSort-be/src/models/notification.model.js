@@ -16,6 +16,56 @@ const purgeSelfProfileNoise = async (user_id) => {
   );
 };
 
+const upsertChatDigest = async (notice) => {
+  const conversationId = notice?.metadata?.conversationId;
+  if (!notice?.user_id || !conversationId) return null;
+  const existing = await pool.query(
+    `SELECT id
+     FROM notifications
+     WHERE user_id = $1
+       AND type = 'chat_message'
+       AND read_at IS NULL
+       AND metadata->>'conversationId' = $2
+     ORDER BY id DESC
+     LIMIT 1`,
+    [notice.user_id, String(conversationId)],
+  );
+  const current = existing.rows[0];
+  if (current) {
+    const updated = await pool.query(
+      `UPDATE notifications
+       SET title = $2, body = $3, metadata = $4, created_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [current.id, notice.title, notice.body, notice.metadata],
+    );
+    await pool.query(
+      `DELETE FROM notifications
+       WHERE user_id = $1
+         AND type = 'chat_message'
+         AND read_at IS NULL
+         AND metadata->>'conversationId' = $2
+         AND id <> $3`,
+      [notice.user_id, String(conversationId), current.id],
+    );
+    return updated.rows[0];
+  }
+  return createNotification(notice);
+};
+
+const clearChatDigest = async (user_id, conversationId) => {
+  if (!user_id || !conversationId) return;
+  await pool.query(
+    `UPDATE notifications
+     SET read_at = NOW()
+     WHERE user_id = $1
+       AND type = 'chat_message'
+       AND read_at IS NULL
+       AND metadata->>'conversationId' = $2`,
+    [user_id, String(conversationId)],
+  );
+};
+
 const createNotification = async ({ user_id, type, title, body, metadata }) => {
   if (SELF_PROFILE_NOISE_TYPES.includes(type)) {
     return null;
@@ -31,6 +81,18 @@ const createNotification = async ({ user_id, type, title, body, metadata }) => {
 
 const listByUser = async (user_id, { limit = 30, offset = 0 }) => {
   await purgeSelfProfileNoise(user_id);
+  await pool.query(
+    `DELETE FROM notifications older
+     USING notifications newer
+     WHERE older.user_id = $1
+       AND older.type = 'chat_message'
+       AND newer.user_id = older.user_id
+       AND newer.type = 'chat_message'
+       AND newer.metadata->>'conversationId' IS NOT NULL
+       AND newer.metadata->>'conversationId' = older.metadata->>'conversationId'
+       AND newer.id > older.id`,
+    [user_id],
+  );
   const result = await pool.query(
     `SELECT id, type, title, body, read_at, metadata, created_at
      FROM notifications
@@ -92,6 +154,8 @@ const deleteMany = async (user_id, ids) => {
 
 module.exports = {
   createNotification,
+  upsertChatDigest,
+  clearChatDigest,
   listByUser,
   countUnread,
   markRead,

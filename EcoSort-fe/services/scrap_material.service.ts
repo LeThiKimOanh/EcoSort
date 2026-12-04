@@ -15,6 +15,68 @@ export type ScrapMaterialPrice = {
   image_url?: string | null;
   description?: string | null;
   is_recyclable?: boolean | null;
+  ai_label?: string | null;
+};
+
+export const normalizePriceText = (value: unknown) =>
+  String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .toLocaleLowerCase("vi")
+    .trim();
+
+// Catalog names are Vietnamese ("Rác thải điện tử", nhóm "Chất thải nguy hại"),
+// while the post form stores a short key such as "electronic".
+const PRICE_CATEGORY_ALIASES: Record<string, string[]> = {
+  plastic: ["plastic", "nhua"],
+  paper: ["paper", "giay", "carton", "cardboard"],
+  metal: [
+    "metal",
+    "kim loai",
+    "aluminum",
+    "aluminium",
+    "steel",
+    "iron",
+    "copper",
+  ],
+  glass: ["glass", "thuy tinh"],
+  organic: ["organic", "huu co", "food waste", "rac huu co"],
+  hazardous: ["hazardous", "nguy hai", "chat thai nguy hai", "battery", "pin"],
+  electronic: [
+    "electronic",
+    "dien tu",
+    "rac thai dien tu",
+    "electronic waste",
+    "e waste",
+  ],
+  general: ["other", "khac", "general", "mixed trash", "rac khac", "rac hon hop"],
+  other: ["other", "khac", "general", "mixed trash", "rac khac", "rac hon hop"],
+};
+
+const textMatchesAlias = (text: string, alias: string) => {
+  if (!text || !alias) return false;
+  if (text === alias) return true;
+  // A phrase can sit inside a longer catalog name ("dien tu" in "rac thai dien tu")
+  // without treating a short word like "giay" as a match for "giay bac nhom".
+  return alias.includes(" ") && text.includes(alias);
+};
+
+export const scrapPriceMatchesWasteType = (
+  item: ScrapMaterialPrice,
+  wasteType: unknown,
+) => {
+  const type = normalizePriceText(wasteType);
+  const aliases = PRICE_CATEGORY_ALIASES[type] || [type];
+  const fields = [
+    normalizePriceText(item.category_name),
+    normalizePriceText(item.name),
+    normalizePriceText(item.ai_label),
+  ];
+  return fields.some((text) =>
+    aliases.some((alias) => textMatchesAlias(text, alias)),
+  );
 };
 
 type ScrapMaterialPriceResponse = {

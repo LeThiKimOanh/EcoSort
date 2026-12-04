@@ -51,6 +51,7 @@ import { uploadImage } from "../services/upload.service";
 import {
   getScrapMaterialPrices,
   ScrapMaterialPrice,
+  scrapPriceMatchesWasteType,
 } from "../services/scrap_material.service";
 
 export default function CreatePostScreen() {
@@ -162,6 +163,7 @@ export default function CreatePostScreen() {
     };
   }, []);
 
+
   const normalizePriceText = (value: unknown) =>
     String(value ?? "")
       .normalize("NFD")
@@ -255,7 +257,12 @@ export default function CreatePostScreen() {
     );
     setMaterialSelectionTouched(true);
   };
-  const selectedPriceItems = selectedMaterials;
+
+
+  const selectedPriceItems = scrapPrices.filter((item) =>
+    scrapPriceMatchesWasteType(item, wasteType),
+  );
+
   const selectedUnit =
     selectedPriceItems.find((item) => item.unit)?.unit || "kg";
   const sameUnitPriceItems = selectedPriceItems.filter(

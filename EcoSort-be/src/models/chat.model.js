@@ -422,6 +422,36 @@ const createMessage = async ({
   }
 };
 
+const countUnreadForUser = async (conversationId, userId) => {
+  const result = await pool.query(
+    `SELECT COUNT(*)::int AS c
+     FROM chat_messages
+     WHERE conversation_id = $1::uuid
+       AND sender_id <> $2::uuid
+       AND read_at IS NULL
+       AND recalled_at IS NULL`,
+    [conversationId, userId],
+  );
+  return result.rows[0]?.c || 0;
+};
+
+const countUnreadByPost = async (userId) => {
+  const result = await pool.query(
+    `SELECT cp.id AS post_id, COUNT(*)::int AS unread_count
+     FROM chat_messages m
+     JOIN chat_conversations c ON c.id = m.conversation_id
+     JOIN collection_post_offers o ON o.id = c.offer_id
+     JOIN collection_posts cp ON cp.id = o.post_id
+     WHERE m.sender_id <> $1::uuid
+       AND m.read_at IS NULL
+       AND m.recalled_at IS NULL
+       AND (cp.user_id = $1::uuid OR o.collector_id = $1::uuid)
+     GROUP BY cp.id`,
+    [userId],
+  );
+  return result.rows;
+};
+
 const markMessagesRead = async (conversationId, userId) => {
   const result = await pool.query(
     `
@@ -512,6 +542,8 @@ module.exports = {
   assertCanCreateConversation,
   assertCanSend,
   closeConversationsForPost,
+  countUnreadByPost,
+  countUnreadForUser,
   createChatError,
   createMessage,
   ensureConversationForPost,
