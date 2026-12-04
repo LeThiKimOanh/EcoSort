@@ -53,6 +53,7 @@ import { uploadImage } from "../services/upload.service";
 import {
   getScrapMaterialPrices,
   ScrapMaterialPrice,
+  scrapPriceMatchesWasteType,
 } from "../services/scrap_material.service";
 
 export default function CreatePostScreen() {
@@ -151,43 +152,9 @@ export default function CreatePostScreen() {
     };
   }, []);
 
-  const normalizePriceText = (value: unknown) =>
-    String(value ?? "")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLocaleLowerCase("vi")
-      .trim();
-
-  const categoryNameByType: Record<string, string[]> = {
-    plastic: ["plastic", "nhua"],
-    paper: ["paper", "giay", "carton", "cardboard"],
-    metal: [
-      "metal",
-      "kim loai",
-      "aluminum",
-      "aluminium",
-      "steel",
-      "iron",
-      "copper",
-    ],
-    glass: ["glass", "thuy tinh"],
-    organic: ["organic", "huu co", "food waste"],
-    hazardous: ["hazardous", "nguy hai", "electronic", "dien tu", "battery"],
-    electronic: ["electronic", "dien tu"],
-    other: ["other", "khac", "general", "mixed trash"],
-  };
-  const selectedAliases = categoryNameByType[normalizePriceText(wasteType)] || [
-    normalizePriceText(wasteType),
-  ];
-  const selectedPriceItems = scrapPrices.filter((item) => {
-    const categoryName = normalizePriceText(item.category_name);
-    const materialName = normalizePriceText(item.name);
-    // Ưu tiên đúng nhóm rác đã chọn, không gom theo tên vật liệu gần giống.
-    return (
-      selectedAliases.some((alias) => categoryName === alias) ||
-      selectedAliases.some((alias) => materialName === alias)
-    );
-  });
+  const selectedPriceItems = scrapPrices.filter((item) =>
+    scrapPriceMatchesWasteType(item, wasteType),
+  );
   const selectedUnit =
     selectedPriceItems.find((item) => item.unit)?.unit || "kg";
   const sameUnitPriceItems = selectedPriceItems.filter(

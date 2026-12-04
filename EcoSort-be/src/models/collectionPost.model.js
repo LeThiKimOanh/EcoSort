@@ -944,10 +944,19 @@ const getOfferById = async (offerId) => {
                cp.created_at AS post_created_at,
                u.full_name AS collector_full_name,
                u.avatar_url AS collector_avatar_url,
-               u.phone AS collector_phone
+               u.phone AS collector_phone,
+               ca.vehicle_type AS collector_vehicle_type,
+               ca.service_area AS collector_service_area
         FROM collection_post_offers o
         JOIN collection_posts cp ON cp.id = o.post_id
         JOIN users u ON u.id = o.collector_id
+        LEFT JOIN LATERAL (
+          SELECT vehicle_type, service_area
+          FROM collector_applications
+          WHERE user_id = u.id AND status = 'approved'
+          ORDER BY id DESC
+          LIMIT 1
+        ) ca ON true
         WHERE o.id = $1::uuid
         `,
       [offerId],
@@ -975,10 +984,19 @@ const getOfferById = async (offerId) => {
                cp.created_at AS post_created_at,
                u.full_name AS collector_full_name,
                u.avatar_url AS collector_avatar_url,
-               u.phone AS collector_phone
+               u.phone AS collector_phone,
+               ca.vehicle_type AS collector_vehicle_type,
+               ca.service_area AS collector_service_area
         FROM collection_post_offers o
         JOIN collection_posts cp ON cp.id = o.post_id
         JOIN users u ON u.id = o.collector_id
+        LEFT JOIN LATERAL (
+          SELECT vehicle_type, service_area
+          FROM collector_applications
+          WHERE user_id = u.id AND status = 'approved'
+          ORDER BY id DESC
+          LIMIT 1
+        ) ca ON true
         WHERE o.id = $1::uuid
         `,
       [offerId],
@@ -1465,9 +1483,37 @@ const listOwnerTransactions = async (ownerId, { limit = 30, offset = 0 }) => {
              EXISTS (
                SELECT 1 FROM collection_post_offers o
                WHERE o.post_id = cp.id AND o.status = 'pending'
-             ) AS has_pending_offer
+             ) AS has_pending_offer,
+             pending.pending_offer_id,
+             pending.pending_collector_id,
+             pending.pending_collector_name,
+             pending.pending_collector_phone,
+             pending.pending_collector_avatar,
+             pending.pending_vehicle_type,
+             pending.pending_service_area
       FROM collection_posts cp
       LEFT JOIN users collector ON collector.id = cp.collector_id
+      LEFT JOIN LATERAL (
+        SELECT o.id AS pending_offer_id,
+               u.id AS pending_collector_id,
+               u.full_name AS pending_collector_name,
+               u.phone AS pending_collector_phone,
+               u.avatar_url AS pending_collector_avatar,
+               ca.vehicle_type AS pending_vehicle_type,
+               ca.service_area AS pending_service_area
+        FROM collection_post_offers o
+        JOIN users u ON u.id = o.collector_id
+        LEFT JOIN LATERAL (
+          SELECT vehicle_type, service_area
+          FROM collector_applications
+          WHERE user_id = u.id AND status = 'approved'
+          ORDER BY id DESC
+          LIMIT 1
+        ) ca ON true
+        WHERE o.post_id = cp.id AND o.status = 'pending'
+        ORDER BY o.created_at DESC
+        LIMIT 1
+      ) pending ON true
       WHERE cp.user_id = $1::uuid
         AND cp.deleted_at IS NULL
         ${hiddenFilter}
@@ -1697,6 +1743,7 @@ const getCollectorSummary = async (collectorId) => {
     collecting: Number(row.collecting || 0),
 
     ratingCount: 0,
+    ratingAverage: null,
   };
 };
 

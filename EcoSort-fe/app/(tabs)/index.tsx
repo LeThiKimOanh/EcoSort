@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   RefreshControl,
@@ -17,7 +17,6 @@ import { getWasteCategoriesAPI } from "@/services/waste.service";
 import { getNearbyCollectionPosts } from "@/services/collection_post.service";
 
 import HeaderGreeting from "@/components/home/HeaderGreeting";
-import SearchBar from "@/components/home/SearchBar";
 import ActionCards from "@/components/home/ActionCards";
 import UserStats from "@/components/home/UserStats";
 import WasteCategories from "@/components/home/WasteCategories";
@@ -25,8 +24,9 @@ import NearbyTrash from "@/components/home/NearbyTrash";
 import ScrapPriceSection from "@/components/home/ScrapPriceSection";
 import NearbyMapPreview from "@/components/home/NearbyMapPreview";
 import EcoTips from "@/components/home/EcoTips";
-import GreenVietnamBanner from "@/components/home/GreenVietnamBanner";
 import EcoSortCTA from "@/components/home/EcoSortCTA";
+import { useProfileContext } from "@/contexts/profile-context";
+import { openCollectorRegister } from "@/utils/collector-register-gate";
 import styles from "@/styles/home.styles";
 
 type WasteCategory = {
@@ -54,13 +54,13 @@ function unwrapArray(response: any): any[] {
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { profile, remoteLoaded } = useProfileContext();
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [homeData, setHomeData] = useState<any>(null);
   const [categories, setCategories] = useState<WasteCategory[]>([]);
   const [nearbyPosts, setNearbyPosts] = useState<any[]>([]);
-  const [searchQuery, setSearchQuery] = useState("");
   const [locationMessage, setLocationMessage] = useState<string | null>(null);
 
   const fetchHomeData = useCallback(async () => {
@@ -143,42 +143,6 @@ export default function HomeScreen() {
     }
   }, [loadHome]);
 
-  const normalizedQuery = searchQuery.trim().toLocaleLowerCase("vi-VN");
-
-  const visibleCategories = useMemo(() => {
-    if (!normalizedQuery) return categories;
-
-    return categories.filter((category) => {
-      const categoryName =
-        category.category_name_vi ||
-        category.display_name ||
-        category.name_vi ||
-        category.name ||
-        "";
-      const categoryMatch = categoryName
-        .toLocaleLowerCase("vi-VN")
-        .includes(normalizedQuery);
-
-      const itemMatch = category.items?.some((item) =>
-        item.name?.toLocaleLowerCase("vi-VN").includes(normalizedQuery),
-      );
-
-      return categoryMatch || itemMatch;
-    });
-  }, [categories, normalizedQuery]);
-
-  const visiblePosts = useMemo(() => {
-    if (!normalizedQuery) return nearbyPosts;
-
-    return nearbyPosts.filter((post) =>
-      [post.title, post.waste_type, post.address, post.description]
-        .filter(Boolean)
-        .some((value) =>
-          String(value).toLocaleLowerCase("vi-VN").includes(normalizedQuery),
-        ),
-    );
-  }, [nearbyPosts, normalizedQuery]);
-
   if (loading) {
     return (
       <SafeAreaView style={[styles.container, styles.loadingContainer]}>
@@ -202,13 +166,16 @@ export default function HomeScreen() {
         }
       >
         <HeaderGreeting user={homeData?.user} />
-        <SearchBar value={searchQuery} onChangeText={setSearchQuery} />
         <ActionCards />
-        <GreenVietnamBanner />
+        {profile.collectorStatus === "approved" ? null : (
+          <EcoSortCTA
+            onPress={() => openCollectorRegister(router, profile, remoteLoaded)}
+          />
+        )}
 
         {/* Danh mục rác dạng lưới */}
         <WasteCategories
-          categories={visibleCategories}
+          categories={categories}
           onSeeAll={() => router.push("/(tabs)/scan_home")}
           onCategoryPress={(category) =>
             router.push({
@@ -219,7 +186,7 @@ export default function HomeScreen() {
         />
 
         <NearbyTrash
-          bins={visiblePosts}
+          bins={nearbyPosts}
           locationMessage={locationMessage}
           categories={categories}
         />
@@ -229,12 +196,6 @@ export default function HomeScreen() {
         <ScrapPriceSection />
         <NearbyMapPreview />
         <EcoTips tips={Array.isArray(homeData?.tips) ? homeData.tips : []} />
-
-        {/* Banner cuối trang */}
-        <EcoSortCTA
-          backgroundImage={require("@/assets/images/phongcanh.jpg")}
-          onPress={() => router.push("/collection_post")}
-        />
 
         <View style={styles.bottomNote}>
           <Ionicons name="leaf-outline" size={15} color="#71816E" />

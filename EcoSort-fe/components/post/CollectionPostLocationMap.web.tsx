@@ -1,13 +1,12 @@
 import {
   Alert,
   Linking,
-  Share,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import { MapPin, Navigation, Share2 } from "lucide-react-native";
+import { MapPin, Navigation } from "lucide-react-native";
 
 type CollectionPostLocationMapProps = {
   coordinate: {
@@ -39,15 +38,6 @@ export default function CollectionPostLocationMap({
     }
   };
 
-  const shareAddress = async () => {
-    try {
-      await Share.share({ message: address });
-    } catch (shareError) {
-      console.error("SHARE COLLECTION POST ADDRESS ERROR:", shareError);
-      Alert.alert("Không thể chia sẻ địa chỉ", "Vui lòng thử lại sau.");
-    }
-  };
-
   return (
     <View style={styles.card}>
       <View style={styles.mapFrame}>
@@ -70,14 +60,6 @@ export default function CollectionPostLocationMap({
           <Text style={styles.address}>{address}</Text>
         </View>
         <View style={styles.actions}>
-          <TouchableOpacity
-            style={styles.shareButton}
-            onPress={shareAddress}
-            accessibilityRole="button"
-            accessibilityLabel="Chia sẻ địa chỉ thu gom"
-          >
-            <Share2 size={19} color="#173D2B" />
-          </TouchableOpacity>
           <TouchableOpacity
             style={styles.directionsButton}
             onPress={openDirections}

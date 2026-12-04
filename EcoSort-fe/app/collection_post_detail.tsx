@@ -17,7 +17,6 @@ import * as Location from "expo-location";
 import {
   Heart,
   MessageCircle,
-  Share2,
   MapPin,
   Package,
   Truck,
@@ -46,7 +45,6 @@ import {
   commentCollectionPost,
   getCollectionPostById,
   getCollectionPostComments,
-  shareCollectionPost,
   createCollectionOffer,
   cancelMyCollectionOffer,
   deleteCollectionPostComment,
@@ -56,6 +54,8 @@ import { getWasteCategoriesAPI } from "@/services/waste.service";
 import {
   getScrapMaterialPrices,
   ScrapMaterialPrice,
+  normalizePriceText,
+  scrapPriceMatchesWasteType,
 } from "../services/scrap_material.service";
 
 type WasteCategory = {
@@ -133,13 +133,16 @@ export default function CollectionPostDetailScreen() {
   const { profile, remoteLoaded } = useProfileContext();
   const { width } = useWindowDimensions();
 
-  const { id, fromHistory } = useLocalSearchParams<{
+  const { id, fromHistory, notice } = useLocalSearchParams<{
     id?: string | string[];
     fromHistory?: string | string[];
+    notice?: string | string[];
   }>();
   const postId = Array.isArray(id) ? id[0] : id;
   const openedFromHistory =
     (Array.isArray(fromHistory) ? fromHistory[0] : fromHistory) === "1";
+  const openedFromNewNotice =
+    (Array.isArray(notice) ? notice[0] : notice) === "new";
   const [postState, setPostState] = useState<{
     requestedId: string;
     post: any | null;
@@ -163,7 +166,6 @@ export default function CollectionPostDetailScreen() {
 
   const [commentsCount, setCommentsCount] = useState(0);
 
-  const [sharesCount, setSharesCount] = useState(0);
   const [priceMaterial, setPriceMaterial] = useState<ScrapMaterialPrice | null>(
     null,
   );
@@ -235,7 +237,6 @@ export default function CollectionPostDetailScreen() {
         setLiked(Boolean(data.is_liked));
         setLikesCount(Number(data.likes_count) || 0);
         setCommentsCount(Number(data.comments_count) || 0);
-        setSharesCount(Number(data.shares_count) || 0);
         setComments([]);
         setPriceMaterial(null);
         setPriceLoading(true);
@@ -336,33 +337,18 @@ export default function CollectionPostDetailScreen() {
       .then((prices) => {
         if (!isActive) return;
 
-        const normalize = (value: unknown) =>
-          String(value || "")
-            .normalize("NFD")
-            .replace(/[\u0300-\u036f]/g, "")
-            .toLocaleLowerCase("vi");
-        const wasteType = normalize(post.waste_type);
-        const title = normalize(post.title);
+        const wasteType = normalizePriceText(post.waste_type);
+        const title = normalizePriceText(post.title);
         const exactMatch = prices.find((item) => {
-          const materialName = normalize(item.name);
+          const materialName = normalizePriceText(item.name);
           return materialName === wasteType || materialName === title;
         });
         const relatedMatch = prices.find((item) => {
-          const materialName = normalize(item.name);
+          const materialName = normalizePriceText(item.name);
           return materialName.length > 1 && title.includes(materialName);
         });
-        const categoryByType: Record<string, string> = {
-          plastic: "nhua",
-          paper: "giay",
-          metal: "kim loai",
-          glass: "thuy tinh",
-          organic: "huu co",
-          electronic: "dien tu",
-          general: "khac",
-        };
-        const categoryName = categoryByType[wasteType] || wasteType;
-        const categoryPrices = prices.filter(
-          (item) => normalize(item.category_name) === categoryName,
+        const categoryPrices = prices.filter((item) =>
+          scrapPriceMatchesWasteType(item, post.waste_type),
         );
 
         if (exactMatch || relatedMatch) {
@@ -484,18 +470,6 @@ export default function CollectionPostDetailScreen() {
       setCommentsCount((prev: number) => prev + 1);
 
       setComment("");
-    } catch (err) {
-      console.log(err);
-    }
-  };
-
-  const handleShare = async () => {
-    try {
-      await shareCollectionPost(post.id);
-
-      setSharesCount((prev: number) => prev + 1);
-
-      showAppDialog("Chia sẻ", "Đã chia sẻ bài đăng");
     } catch (err) {
       console.log(err);
     }
@@ -676,7 +650,7 @@ export default function CollectionPostDetailScreen() {
     const numericValue = Number(value);
 
     return Number.isFinite(numericValue)
-      ? `${Math.round(numericValue * 1000).toLocaleString("vi-VN")} VND`
+      ? `${Math.round(numericValue).toLocaleString("vi-VN")} VND`
       : null;
   };
   const formatDate = (value: string) => {
@@ -724,7 +698,11 @@ export default function CollectionPostDetailScreen() {
           ? "Có người đang nhận đơn này"
           : "Chưa có người nhận"
       : detailStatus === "COLLECTING" || detailStatus === "IN_PROGRESS"
-        ? "Đã có người nhận · Đang thu gom"
+        ? isApprovedCollector &&
+          (String(post?.viewer_offer_status || "").toLowerCase() === "accepted" ||
+            String(post?.collector_id || "") === String(profile.userId || ""))
+          ? "Bạn đang tiến hành thu gom bài đăng này"
+          : "Đã có người nhận · Đang thu gom"
         : detailStatus === "COMPLETED"
           ? "Đã hoàn tất"
           : detailStatus === "CANCELLED"
@@ -804,12 +782,18 @@ export default function CollectionPostDetailScreen() {
           <ChevronLeft size={24} color={COLORS.textDark} />
         </TouchableOpacity>
         <View style={styles.headerSpacer} />
+        {openedFromNewNotice ? (
+          <View style={styles.newBadge}>
+            <Text style={styles.newBadgeText}>Mới</Text>
+          </View>
+        ) : null}
       </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
+          isOwner && { paddingBottom: 72 },
           post?.viewer_offer_status === "pending" && { paddingBottom: 220 },
         ]}
       >
@@ -991,7 +975,7 @@ export default function CollectionPostDetailScreen() {
                     : "Không có"}
                 </Text>
               </View>
-              {!!post.contact_phone && !hidePickupActions && (
+              {!!post.contact_phone && !hidePickupActions && !isOwner && (
                 <TouchableOpacity
                   style={styles.callChip}
                   onPress={openPhone}
@@ -1089,12 +1073,6 @@ export default function CollectionPostDetailScreen() {
 
             <Text style={styles.actionText}>Bình luận</Text>
           </TouchableOpacity>
-
-          <TouchableOpacity style={styles.actionButton} onPress={handleShare}>
-            <Share2 size={22} color={COLORS.textDark} />
-
-            <Text style={styles.actionText}>Chia sẻ</Text>
-          </TouchableOpacity>
         </View>
 
         {/* SOCIAL COUNT */}
@@ -1102,8 +1080,6 @@ export default function CollectionPostDetailScreen() {
           <Text style={styles.socialText}>❤️ {likesCount}</Text>
 
           <Text style={styles.socialText}>💬 {commentsCount}</Text>
-
-          <Text style={styles.socialText}>↗️ {sharesCount}</Text>
         </View>
 
         {/* COMMENTS */}
@@ -1176,7 +1152,18 @@ export default function CollectionPostDetailScreen() {
             <Text style={styles.acceptText}>Đăng lại</Text>
           </TouchableOpacity>
         </View>
-      ) : hidePickupActions ? null : post?.viewer_offer_status === "pending" ? (
+      ) : hidePickupActions ? null : isOwner ? (
+        <View style={[styles.bottomBar, styles.ownerBottomBar]}>
+          <TouchableOpacity
+            style={styles.backChip}
+            onPress={() => router.back()}
+            accessibilityLabel="Quay lại"
+          >
+            <ChevronLeft size={16} color="#087653" />
+            <Text style={styles.backChipText}>Quay lại</Text>
+          </TouchableOpacity>
+        </View>
+      ) : post?.viewer_offer_status === "pending" ? (
         <View style={styles.pendingActionBar}>
           <TouchableOpacity
             style={[styles.callButton, styles.pendingCallButton]}
@@ -1254,6 +1241,17 @@ const styles = StyleSheet.create({
 
   headerSpacer: {
     flex: 1,
+  },
+  newBadge: {
+    backgroundColor: "#087653",
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  newBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "800",
   },
 
   avatar: {
@@ -1674,7 +1672,7 @@ const styles = StyleSheet.create({
   commentInputRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 24,
+    marginBottom: 12,
   },
 
   commentInput: {
@@ -1806,17 +1804,25 @@ const styles = StyleSheet.create({
     gap: 8,
   },
 
-  acceptButton: {
-    flex: 1.4,
-    backgroundColor: COLORS.primary,
-    borderRadius: 24,
-    paddingVertical: 19,
-    alignItems: "center",
-    justifyContent: "center",
-    flexDirection: "row",
-    gap: 10,
+  ownerBottomBar: {
+    paddingTop: 8,
+    paddingBottom: 16,
   },
-
+  backChip: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: "#E7F6EF",
+  },
+  backChipText: {
+    color: "#087653",
+    fontWeight: "800",
+    fontSize: 13,
+  },
   acceptText: {
     color: "#FFF",
     fontWeight: "800",

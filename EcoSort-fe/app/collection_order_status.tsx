@@ -18,12 +18,14 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import CollectionLiveMap from "@/components/post/CollectionLiveMap";
-import { ensureChatConversation } from "@/services/chat.service";
+import { ensureChatConversation, getUnreadChatCounts } from "@/services/chat.service";
 import { COLLECTION } from "@/styles/collection.theme";
 import {
   getCollectionPostById,
+  getCollectorRatingSummary,
   updateOwnerContact,
 } from "@/services/collection_post.service";
+import { ServiceStars } from "@/components/collection/ServiceStars";
 
 function mapPoint(lat: unknown, lng: unknown) {
   const latitude = Number(lat);
@@ -75,6 +77,8 @@ export default function CollectionOrderStatusScreen() {
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatOpening, setChatOpening] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [serviceScore, setServiceScore] = useState("Chưa có đánh giá");
 
   useEffect(() => {
     if (!postId) {
@@ -87,6 +91,19 @@ export default function CollectionOrderStatusScreen() {
         .then((data) => {
           if (!active) return;
           setPost(data);
+          const collectorId = data?.collector_id;
+          if (collectorId) {
+            getCollectorRatingSummary(String(collectorId))
+              .then((res) => {
+                if (!active) return;
+                setServiceScore(
+                  formatServiceScore(res?.data?.average, res?.data?.count),
+                );
+              })
+              .catch(() => {
+                if (active) setServiceScore("Chưa có đánh giá");
+              });
+          }
           if (first) {
             setAddress(String(data?.address || ""));
             setPhone(String(data?.contact_phone || ""));
@@ -100,7 +117,17 @@ export default function CollectionOrderStatusScreen() {
         });
     };
     load(true);
-    const timer = setInterval(() => load(false), 8000);
+    const refreshUnread = () => {
+      if (!postId) return;
+      getUnreadChatCounts()
+        .then((counts) => setUnreadCount(Number(counts[postId]) || 0))
+        .catch(() => setUnreadCount(0));
+    };
+    refreshUnread();
+    const timer = setInterval(() => {
+      load(false);
+      refreshUnread();
+    }, 8000);
     return () => {
       active = false;
       clearInterval(timer);
@@ -172,10 +199,12 @@ export default function CollectionOrderStatusScreen() {
   const collector = mapPoint(post?.collector_latitude, post?.collector_longitude);
   const meters = pickup && collector ? distanceMeters(collector, pickup) : null;
   const arrived = !!post?.collector_arrived_at || (meters != null && meters <= 200);
+  const moving = !arrived && collector != null;
+  const waitingToStart = !arrived && !moving;
   const trackText = arrived
     ? "Người thu gom đã đến gần chỗ hẹn."
-    : meters != null
-      ? `Còn khoảng ${formatDistance(meters)}. Chấm cam là người thu gom, chấm xanh là chỗ hẹn.`
+    : moving
+      ? `Còn khoảng ${formatDistance(meters as number)}. Chấm cam là người thu gom, chấm xanh là chỗ hẹn.`
       : "Bản đồ nằm trong app. Đường xanh hiện khi người thu gom bấm Bắt đầu thu gom.";
 
   const startEdit = () => {
@@ -208,13 +237,19 @@ export default function CollectionOrderStatusScreen() {
               <View style={styles.statusTop}>
                 <View style={[styles.liveDot, arrived && styles.liveDotDone]} />
                 <Text style={styles.statusTitle}>
-                  {arrived ? "Đã đến gần" : "Đang diễn ra"}
+                  {arrived
+                    ? "Đã đến gần"
+                    : waitingToStart
+                      ? "Chưa xuất phát"
+                      : "Đang diễn ra"}
                 </Text>
               </View>
               <Text style={styles.statusBody}>
                 {arrived
                   ? "Người thu gom đã đến gần vị trí thu gom của bạn. Hãy chuẩn bị đồ và chú ý điện thoại."
-                  : "Người thu gom đang đến vị trí thu gom của bạn. Vui lòng chú ý thông báo khi họ tới gần chỗ hẹn."}
+                  : waitingToStart
+                    ? "Người thu gom đã nhận đơn nhưng chưa bấm Bắt đầu thu gom. Vị trí sẽ hiện khi họ bắt đầu di chuyển."
+                    : "Người thu gom đang đến vị trí thu gom của bạn. Vui lòng chú ý thông báo khi họ tới gần chỗ hẹn."}
               </Text>
             </View>
 
@@ -246,11 +281,17 @@ export default function CollectionOrderStatusScreen() {
 
             <View style={styles.card}>
               <Text style={styles.kicker}>Người thu gom</Text>
-              <Text style={styles.title}>{collectorName || "Đang cập nhật"}</Text>
+              <Text style={styles.title}>{collectorName || post?.collector_full_name || "Đang cập nhật"}</Text>
+              <Text style={styles.line}>Điểm dịch vụ: {serviceScore}</Text>
               <Text style={styles.line}>
                 {post?.title || "Đơn thu gom"}
                 {post?.waste_type ? ` · ${post.waste_type}` : ""}
-              </Text>
+              <Text style={styles.line}>Điểm dịch vụ</Text>
+              <ServiceStars
+                average={serviceScore.average}
+                count={serviceScore.count}
+                size={18}
+              />
               <Text style={styles.line}>Số điện thoại: {collectorPhone || "Chưa có"}</Text>
               <View style={styles.iconRow}>
                 <Pressable style={styles.actionChip} onPress={callCollector}>
@@ -268,7 +309,11 @@ export default function CollectionOrderStatusScreen() {
                     color={COLLECTION.green}
                   />
                   <Text style={styles.actionText}>
-                    {chatOpening ? "Đang mở..." : "Chat"}
+                    {chatOpening
+                      ? "Đang mở..."
+                      : unreadCount
+                        ? `Chat +${unreadCount > 99 ? 99 : unreadCount}`
+                        : "Chat"}
                   </Text>
                 </Pressable>
               </View>
@@ -281,9 +326,19 @@ export default function CollectionOrderStatusScreen() {
                 <Text style={styles.step}>Đã có người nhận đơn</Text>
               </View>
               <View style={styles.stepRow}>
-                <View style={[styles.stepDotDone, arrived ? null : styles.stepDotNow]} />
-                <Text style={styles.stepOn}>
-                  {arrived ? "Đã đến gần chỗ hẹn" : "Đang trên đường đến chỗ bạn"}
+                <View
+                  style={
+                    waitingToStart
+                      ? styles.stepDot
+                      : [styles.stepDotDone, arrived ? null : styles.stepDotNow]
+                  }
+                />
+                <Text style={waitingToStart ? styles.step : styles.stepOn}>
+                  {waitingToStart
+                    ? "Chờ người thu gom bắt đầu di chuyển"
+                    : arrived
+                      ? "Đã đến gần chỗ hẹn"
+                      : "Đang trên đường đến chỗ bạn"}
                 </Text>
               </View>
               <View style={styles.stepRow}>

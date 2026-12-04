@@ -145,9 +145,7 @@ function formatVND(val: number | string | null | undefined): string | null {
   if (val === null || val === undefined || val === "") return null;
   const n = Number(val);
   if (!Number.isFinite(n) || n <= 0) return null;
-  return new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 3 }).format(
-    n * 1000,
-  );
+  return new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(n);
 }
 
 // ─── Animated Card Component ─────────────────────────────────────────────────

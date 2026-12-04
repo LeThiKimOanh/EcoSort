@@ -124,20 +124,31 @@ const updateTransactionStatus = async (req, res) => {
       status.toLowerCase(),
     );
 
+    const statusLabel =
+      {
+        WAITING_COLLECTOR: "Chờ người thu gom",
+        COLLECTING: "Đang thu gom",
+        COMPLETED: "Đã hoàn tất",
+        CANCELLED: "Đã hủy",
+      }[status] || status;
+    const orderCode = String(postId || "")
+      .replace(/-/g, "")
+      .slice(0, 8)
+      .toUpperCase();
     await notificationModel.createNotification({
       user_id: updated.user_id,
       type: "admin_transaction_updated",
-      title: "Admin đã cập nhật giao dịch thu gom",
-      body: `Trạng thái mới: ${status}`,
-      metadata: { postId, status },
+      title: "Admin đã cập nhật trạng thái đơn",
+      body: `Trạng thái mới: ${statusLabel}. Mã đơn ${orderCode}.`,
+      metadata: { postId, status, action: "view_owner_transactions" },
     });
     if (updated.collector_id) {
       await notificationModel.createNotification({
         user_id: updated.collector_id,
         type: "admin_transaction_updated",
-        title: "Admin đã cập nhật giao dịch thu gom",
-        body: `Trạng thái mới: ${status}`,
-        metadata: { postId, status },
+        title: "Admin đã cập nhật trạng thái đơn",
+        body: `Trạng thái mới: ${statusLabel}. Mã đơn ${orderCode}.`,
+        metadata: { postId, status, action: "view_assigned_post" },
       });
     }
 

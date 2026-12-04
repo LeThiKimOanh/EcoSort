@@ -21,6 +21,18 @@ const handleError = (res, error, context) => {
   });
 };
 
+exports.unreadCounts = async (req, res) => {
+  try {
+    const rows = await chatModel.countUnreadByPost(req.user.id);
+    const counts = {};
+    for (const row of rows) counts[String(row.post_id)] = Number(row.unread_count) || 0;
+    return res.json({ success: true, data: counts });
+  } catch (error) {
+    if (error.code === "42P01") return res.json({ success: true, data: {} });
+    return handleError(res, error, "CHAT UNREAD COUNTS ERROR");
+  }
+};
+
 exports.listConversations = async (req, res) => {
   try {
     const conversations = await chatModel.listConversationsForUser(req.user.id);

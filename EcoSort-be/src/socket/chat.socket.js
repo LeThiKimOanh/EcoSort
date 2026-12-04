@@ -164,26 +164,49 @@ const errorPayload = (error, eventName) => {
   };
 };
 
-const buildMessageNotification = (conversation, message, recipientId) => {
-  const isImage = message.message_type === "image";
-  const isLocation = message.message_type === "location";
+const orderCode = (postId) =>
+  String(postId || "")
+    .replace(/-/g, "")
+    .slice(0, 8)
+    .toUpperCase();
+
+const buildMessageNotification = (conversation, recipientId, unreadCount) => {
+  const recipientIsOwner = conversation.owner_id === recipientId;
+  const senderName = recipientIsOwner
+    ? conversation.collector_name || "người thu gom"
+    : conversation.owner_name || "người dân";
+  const senderRole = recipientIsOwner ? "người thu gom" : "người dân";
+  const count = Math.max(1, Number(unreadCount) || 1);
+  const code = orderCode(conversation.post_id);
   return {
     user_id: recipientId,
     type: "chat_message",
-    title: `Tin nhắn mới · ${conversation.post_title || "Đơn thu gom"}`,
-    body: isImage
-      ? "Bạn nhận được tin nhắn hình ảnh mới trong đơn này."
-      : isLocation
-        ? "Bạn nhận được vị trí mới trong đơn này."
-        : "Bạn nhận được tin nhắn mới trong đơn này.",
+    title: "Tin nhắn chưa đọc",
+    body: `Bạn có +${count} tin nhắn mới từ ${senderRole} ${senderName} chưa đọc.${
+      code ? ` Mã đơn ${code}.` : ""
+    }`,
     metadata: {
       action: "view_chat",
       conversationId: conversation.id,
       offerId: conversation.offer_id,
       postId: conversation.post_id,
       postTitle: conversation.post_title,
+      unreadCount: count,
+      senderName,
+      senderRole,
     },
   };
+};
+
+const syncChatDigest = async (conversation, recipientId) => {
+  const unread = await chatModel.countUnreadForUser(conversation.id, recipientId);
+  if (!unread) {
+    await notificationModel.clearChatDigest(recipientId, conversation.id);
+    return;
+  }
+  await notificationModel.upsertChatDigest(
+    buildMessageNotification(conversation, recipientId, unread),
+  );
 };
 
 const registerChatSocket = (io) => {
@@ -234,6 +257,11 @@ const registerChatSocket = (io) => {
           conversationId,
           userId,
         );
+        try {
+          await notificationModel.clearChatDigest(userId, conversationId);
+        } catch (error) {
+          console.error("CHAT DIGEST READ ERROR:", error);
+        }
         if (readMessages.length) {
           io.to(conversationRoom(conversationId)).emit("chat:messages_read", {
             readerId: userId,
@@ -304,13 +332,6 @@ const registerChatSocket = (io) => {
           conversation.owner_id === userId
             ? conversation.collector_id
             : conversation.owner_id;
-        try {
-          await notificationModel.createNotification(
-            buildMessageNotification(conversation, message, recipientId),
-          );
-        } catch (error) {
-          console.error("CHAT MESSAGE NOTIFICATION ERROR:", error);
-        }
         io.to(conversationRoom(conversationId)).emit("chat:message", message);
         try {
           const roomSockets = await io
@@ -334,6 +355,11 @@ const registerChatSocket = (io) => {
           }
         } catch (error) {
           console.error("CHAT AUTO READ ERROR:", error);
+        }
+        try {
+          await syncChatDigest(conversation, recipientId);
+        } catch (error) {
+          console.error("CHAT MESSAGE NOTIFICATION ERROR:", error);
         }
         acknowledge(socket, callback, { success: true, data: message });
       } catch (error) {

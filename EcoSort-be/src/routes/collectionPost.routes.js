@@ -91,16 +91,37 @@ router.post(
   authRequired,
   collectionPostController.shareCollectorLocation,
 );
+const uploadProof = (req, res, next) => {
+  upload.single("image")(req, res, (err) => {
+    if (!err) return next();
+    console.error("PROOF UPLOAD ERROR:", err?.message || err);
+    return res.status(400).json({
+      message:
+        "Không tải được ảnh minh chứng. Hãy chụp hoặc chọn lại ảnh rồi bấm Đã giao dịch.",
+    });
+  });
+};
+
 router.post(
   "/:id/collector-complete",
   authRequired,
-  upload.single("image"),
+  uploadProof,
   collectionPostController.collectorCompletePost,
 );
 router.get(
   "/:id/receipt",
   authRequired,
   collectionPostController.getCollectionReceipt,
+);
+router.post(
+  "/:id/rating",
+  authRequired,
+  collectionPostController.createCollectionRating,
+);
+router.get(
+  "/collectors/:collectorId/rating",
+  authRequired,
+  collectionPostController.getCollectorRatingSummary,
 );
 router.post(
   "/:id/collector-cancel",

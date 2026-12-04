@@ -25,6 +25,7 @@ import UserAvatar from "@/components/UserAvatar";
 import { useProfileContext } from "@/contexts/profile-context";
 import { removeToken } from "@/utils/storage";
 import { getMyStats } from "@/services/profile.service";
+import { formatServiceScore } from "@/utils/service-score";
 import { COLLECTION } from "@/styles/collection.theme";
 
 export default function ProfileScreen() {
@@ -55,6 +56,7 @@ export default function ProfileScreen() {
     totalAssigned: number;
     totalCompleted: number;
     ratingCount: number;
+    ratingAverage?: number | null;
   } | null>(null);
   const {
     profile,
@@ -148,8 +150,11 @@ export default function ProfileScreen() {
           },
           {
             key: "rating",
-            label: "Đánh giá",
-            value: String(collectorSummary.ratingCount ?? 0),
+            label: "Điểm dịch vụ",
+            value: formatServiceScore(
+              collectorSummary.ratingAverage,
+              collectorSummary.ratingCount,
+            ),
           },
         ]
       : stats;

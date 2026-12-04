@@ -217,6 +217,19 @@ export const getCollectionReceipt = async (postId: string) => {
   return res.data;
 };
 
+export const submitCollectionRating = async (
+  postId: string,
+  payload: { stars: number; comment?: string },
+) => {
+  const res = await api.post(`/collection-posts/${postId}/rating`, payload);
+  return res.data;
+};
+
+export const getCollectorRatingSummary = async (collectorId: string) => {
+  const res = await api.get(`/collection-posts/collectors/${collectorId}/rating`);
+  return res.data;
+};
+
 export const collectorCancelTransaction = async (
   postId: string,
   reason: string,
