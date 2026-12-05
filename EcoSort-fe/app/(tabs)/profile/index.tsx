@@ -25,6 +25,7 @@ import UserAvatar from "@/components/UserAvatar";
 import { useProfileContext } from "@/contexts/profile-context";
 import { removeToken } from "@/utils/storage";
 import { getMyStats } from "@/services/profile.service";
+import { ScoreStars } from "@/components/collection/ServiceStars";
 import { formatServiceScore } from "@/utils/service-score";
 import { COLLECTION } from "@/styles/collection.theme";
 
@@ -150,11 +151,15 @@ export default function ProfileScreen() {
           },
           {
             key: "rating",
-            label: "Điểm dịch vụ",
-            value: formatServiceScore(
-              collectorSummary.ratingAverage,
-              collectorSummary.ratingCount,
-            ),
+            label: "",
+            value: Number(collectorSummary.ratingCount)
+              ? formatServiceScore(
+                  collectorSummary.ratingAverage,
+                  collectorSummary.ratingCount,
+                )
+              : "—",
+            average: collectorSummary.ratingAverage,
+            count: collectorSummary.ratingCount ?? 0,
           },
         ]
       : stats;
@@ -231,7 +236,17 @@ export default function ProfileScreen() {
             {displayStats.map((stat) => (
               <View key={stat.key} style={styles.statItem}>
                 <Text style={styles.statValue}>{stat.value}</Text>
-                <Text style={styles.statLabel}>{stat.label}</Text>
+                {"count" in stat ? (
+                  <View style={styles.statStars}>
+                    <ScoreStars
+                      average={stat.average}
+                      count={stat.count}
+                      size={12}
+                    />
+                  </View>
+                ) : (
+                  <Text style={styles.statLabel}>{stat.label}</Text>
+                )}
               </View>
             ))}
           </View>
@@ -558,6 +573,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#0A704F",
   },
+  statStars: { marginTop: 6 },
   statLabel: {
     marginTop: 4,
     fontSize: 11,

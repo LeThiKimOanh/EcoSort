@@ -28,6 +28,7 @@ import {
 } from "@/services/collection_post.service";
 import { useProfileContext } from "@/contexts/profile-context";
 import { openCollectorRegister } from "@/utils/collector-register-gate";
+import { wasteTypeLabelVi } from "@/utils/collection-status";
 
 type NearbyPost = {
   id: string;
@@ -274,7 +275,7 @@ export default function CollectorNearbyScreen() {
             <View style={styles.metaRow}>
               <Ionicons name="leaf-outline" size={12} color={COLLECTION.accent} />
               <Text style={styles.metaText} numberOfLines={1}>
-                {item.waste_type}
+                {wasteTypeLabelVi(item.waste_type)}
                 {item.quantity_value != null
                   ? ` · ${item.quantity_value} ${item.quantity_unit || ""}`
                   : ""}

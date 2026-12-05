@@ -36,3 +36,10 @@ CREATE INDEX IF NOT EXISTS idx_collector_payments_status_created
 CREATE UNIQUE INDEX IF NOT EXISTS uq_collector_payment_pending_per_user
   ON collector_payments(user_id)
   WHERE status = 'PENDING_CONFIRMATION';
+
+-- Người thu gom đã được duyệt trước khi có gói dịch vụ vẫn nhận 1 tháng dùng thử.
+INSERT INTO collector_subscriptions (user_id, status, starts_at, ends_at)
+SELECT id, 'TRIAL', NOW(), NOW() + INTERVAL '1 month'
+FROM users
+WHERE role = 'collector' AND collector_status = 'approved'
+ON CONFLICT (user_id) DO NOTHING;

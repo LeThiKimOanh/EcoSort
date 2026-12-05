@@ -385,7 +385,6 @@ const API = {
       }),
     LIST_COLLECTORS: (params = "") =>
       adminRequest(`/collectors${params ? `?${params}` : ""}`),
-
     GET_COLLECTOR_SUBSCRIPTION: (userId) =>
       adminRequest(`/collectors/${encodeURIComponent(userId)}/subscription`),
     ADJUST_COLLECTOR_SUBSCRIPTION: (userId, body) =>
@@ -393,7 +392,6 @@ const API = {
         method: "PATCH",
         body: JSON.stringify(body),
       }),
-
     RATINGS: (userId) => adminRequest(`/collectors/${userId}/ratings`),
     DIRECT_REVOKE: (userId, reason, violations) =>
       adminRequest(`/collectors/${userId}/revoke`, {

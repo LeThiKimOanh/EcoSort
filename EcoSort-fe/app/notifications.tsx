@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -59,6 +59,83 @@ function pickupTabForNotification(
   return null;
 }
 
+type NoticeTab = "ALL" | "POST" | "ORDER" | "CHAT" | "ACCOUNT";
+
+const NOTICE_TABS: { key: NoticeTab; label: string }[] = [
+  { key: "ALL", label: "Tất cả" },
+  { key: "POST", label: "Bài đăng" },
+  { key: "ORDER", label: "Đơn thu gom" },
+  { key: "CHAT", label: "Tin nhắn" },
+  { key: "ACCOUNT", label: "Tài khoản" },
+];
+
+const POST_TYPES = new Set([
+  "post_approved",
+  "post_rejected",
+  "post_deleted",
+  "post_liked",
+  "post_commented",
+]);
+
+const ORDER_TYPES = new Set([
+  "collector_offer_received",
+  "collector_offer_cancelled",
+  "collector_offer_rejected",
+  "collector_offer_accepted",
+  "collector_post_cancelled",
+  "collector_marked_completed",
+  "resident_confirmed_completed",
+  "collector_transaction_cancelled",
+  "admin_transaction_updated",
+  "collection_rated",
+]);
+
+const ACCOUNT_TYPES = new Set([
+  "collector_request_submitted",
+  "collector_approved",
+  "collector_rejected",
+  "collector_revoke_submitted",
+  "collector_revoke_approved",
+  "collector_revoke_rejected",
+  "collector_revoked_by_admin",
+  "collector_revoke_locked",
+  "collector_payment_submitted",
+  "collector_payment_confirmed",
+  "collector_payment_rejected",
+  "collector_subscription_expired",
+  "collector_subscription_expiring",
+]);
+
+function noticeTabOf(type: string): NoticeTab | null {
+  if (type === "collector_arrived") return null;
+  if (POST_TYPES.has(type)) return "POST";
+  if (ORDER_TYPES.has(type)) return "ORDER";
+  if (type === "chat_message") return "CHAT";
+  if (ACCOUNT_TYPES.has(type)) return "ACCOUNT";
+  return "ALL";
+}
+
+function noticeIcon(type: string): keyof typeof Ionicons.glyphMap {
+  if (type === "post_liked") return "heart-outline";
+  if (type === "post_commented") return "chatbubble-outline";
+  if (POST_TYPES.has(type)) return "document-text-outline";
+  if (type === "collection_rated") return "star-outline";
+  if (type === "chat_message") return "chatbubbles-outline";
+  if (
+    type.startsWith("collector_payment_") ||
+    type.startsWith("collector_subscription_")
+  ) {
+    return "card-outline";
+  }
+  if (ACCOUNT_TYPES.has(type)) return "person-circle-outline";
+  if (ORDER_TYPES.has(type)) return "cube-outline";
+  return "notifications-outline";
+}
+
+function tabLabel(tab: NoticeTab) {
+  return NOTICE_TABS.find((item) => item.key === tab)?.label || "Thông báo";
+}
+
 export default function NotificationsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -71,6 +148,11 @@ export default function NotificationsScreen() {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [itemSheet, setItemSheet] = useState<NotificationItem | null>(null);
+  const [tab, setTab] = useState<NoticeTab>("ALL");
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
+  const loadingMoreRef = useRef(false);
+  const PAGE_SIZE = 40;
 
   const handleMetadataNavigation = (item: NotificationItem) => {
     const metadata =
@@ -79,7 +161,14 @@ export default function NotificationsScreen() {
         : null;
     const action = typeof metadata?.action === "string" ? metadata.action : "";
 
-    if (action === "view_collector_subscription") {
+    if (
+      action === "view_collector_subscription" ||
+      item.type === "collector_payment_submitted" ||
+      item.type === "collector_payment_confirmed" ||
+      item.type === "collector_payment_rejected" ||
+      item.type === "collector_subscription_expired" ||
+      item.type === "collector_subscription_expiring"
+    ) {
       router.push("/collector-subscription");
       return;
     }
@@ -120,6 +209,15 @@ export default function NotificationsScreen() {
 
     const notice = item.read ? "seen" : "new";
     const orderTab = pickupTabForNotification(notifType, action, metadata);
+    if (action === "view_collection_rating" || notifType === "collection_rated") {
+      router.push({
+        pathname: "/collection_rating_received",
+        params: {
+          postId: metadata?.postId ? String(metadata.postId) : "",
+        },
+      });
+      return;
+    }
     if (notifType === "collector_arrived" || action === "view_collector_arrival") {
       router.push({
         pathname: "/collection_order_status",
@@ -200,7 +298,14 @@ export default function NotificationsScreen() {
       pickupTabForNotification(item.type, action, metadata) != null ||
       action === "view_chat" ||
       action === "view_collector_subscription" ||
+      item.type === "collector_payment_submitted" ||
+      item.type === "collector_payment_confirmed" ||
+      item.type === "collector_payment_rejected" ||
+      item.type === "collector_subscription_expired" ||
+      item.type === "collector_subscription_expiring" ||
+      action === "view_collection_rating" ||
       action === "view_collection_post" ||
+      item.type === "collection_rated" ||
       action === "view_revoke_detail" ||
       action === "view_revoke_decree" ||
       item.type === "post_approved" ||
@@ -210,15 +315,22 @@ export default function NotificationsScreen() {
     );
   };
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (offset = 0) => {
     try {
-      const data = await fetchNotifications({ limit: 50 });
-      setItems(data);
+      const data = await fetchNotifications({ limit: PAGE_SIZE, offset });
+      setHasMore(data.length === PAGE_SIZE);
+      setItems((prev) => {
+        if (offset === 0) return data;
+        const seen = new Set(prev.map((item) => item.id));
+        return [...prev, ...data.filter((item) => !seen.has(item.id))];
+      });
     } catch {
-      setItems([]);
+      if (offset === 0) setItems([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
+      setLoadingMore(false);
+      loadingMoreRef.current = false;
     }
   }, []);
 
@@ -231,8 +343,42 @@ export default function NotificationsScreen() {
 
   const onRefresh = () => {
     setRefreshing(true);
-    load();
+    void load(0);
   };
+
+  const loadMore = () => {
+    if (loading || refreshing || !hasMore || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    void load(items.length);
+  };
+
+  const inboxItems = useMemo(
+    () => items.filter((item) => item.type !== "collector_arrived"),
+    [items],
+  );
+
+  const visibleItems = useMemo(() => {
+    if (tab === "ALL") return inboxItems;
+    return inboxItems.filter((item) => noticeTabOf(item.type) === tab);
+  }, [inboxItems, tab]);
+
+  const unreadByTab = useMemo(() => {
+    const counts: Record<NoticeTab, number> = {
+      ALL: 0,
+      POST: 0,
+      ORDER: 0,
+      CHAT: 0,
+      ACCOUNT: 0,
+    };
+    for (const item of inboxItems) {
+      if (item.read) continue;
+      counts.ALL += 1;
+      const group = noticeTabOf(item.type);
+      if (group && group !== "ALL") counts[group] += 1;
+    }
+    return counts;
+  }, [inboxItems]);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -404,13 +550,47 @@ export default function NotificationsScreen() {
         </View>
       )}
 
+      <View style={styles.tabs}>
+        {NOTICE_TABS.map((item) => {
+          const active = tab === item.key;
+          const unread = unreadByTab[item.key];
+          return (
+            <Pressable
+              key={item.key}
+              style={[styles.tab, active && styles.tabOn]}
+              onPress={() => {
+                setTab(item.key);
+                setSelectedIds([]);
+              }}
+            >
+              <Text
+                style={[styles.tabText, active && styles.tabTextOn]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+              >
+                {item.label}
+              </Text>
+              {unread > 0 ? (
+                <View style={[styles.tabBadge, active && styles.tabBadgeOn]}>
+                  <Text style={[styles.tabBadgeText, active && styles.tabBadgeTextOn]}>
+                    {unread > 9 ? "9+" : unread}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </View>
+
       {loading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color="#0A704F" />
         </View>
       ) : (
         <FlatList
-          data={items}
+          style={styles.list}
+          data={visibleItems}
           keyExtractor={(item) => String(item.id)}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
@@ -419,8 +599,19 @@ export default function NotificationsScreen() {
             styles.listContent,
             { paddingBottom: insets.bottom + 28 },
           ]}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            loadingMore ? (
+              <ActivityIndicator color="#0A704F" style={styles.moreSpinner} />
+            ) : null
+          }
           ListEmptyComponent={
-            <Text style={styles.empty}>Chưa có thông báo nào.</Text>
+            <Text style={styles.empty}>
+              {tab === "ALL"
+                ? "Chưa có thông báo nào."
+                : `Chưa có thông báo trong mục ${tabLabel(tab)}.`}
+            </Text>
           }
           renderItem={({ item }) => (
             <View
@@ -449,14 +640,19 @@ export default function NotificationsScreen() {
                 style={styles.rowMain}
                 onPress={() => onPressRow(item)}
               >
-                <View style={styles.iconWrap}>
+                <View style={[styles.iconWrap, !item.read && styles.iconWrapNew]}>
                   <Ionicons
-                    name="notifications"
+                    name={noticeIcon(item.type)}
                     size={20}
                     color={item.read ? "#94A3B8" : "#0A704F"}
                   />
                 </View>
                 <View style={styles.textWrap}>
+                  {tab === "ALL" &&
+                  noticeTabOf(item.type) &&
+                  noticeTabOf(item.type) !== "ALL" ? (
+                    <Text style={styles.kind}>{tabLabel(noticeTabOf(item.type) as NoticeTab)}</Text>
+                  ) : null}
                   <View style={styles.titleRow}>
                     <Text style={styles.rowTitle} numberOfLines={2}>
                       {item.title}
@@ -602,9 +798,48 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 14,
+    marginBottom: 12,
     columnGap: 10,
   },
+  tabs: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingTop: 8,
+    marginBottom: 12,
+  },
+  tab: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    height: 36,
+    paddingHorizontal: 4,
+    borderRadius: 999,
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  tabOn: {
+    backgroundColor: "#0A704F",
+    borderColor: "#0A704F",
+  },
+  tabText: { flexShrink: 1, color: "#334155", fontSize: 12, fontWeight: "700", textAlign: "center" },
+  tabTextOn: { color: "#fff" },
+  tabBadge: {
+    position: "absolute",
+    top: -6,
+    right: -2,
+    minWidth: 16,
+    height: 16,
+    paddingHorizontal: 3,
+    borderRadius: 8,
+    backgroundColor: "#DCFCE7",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tabBadgeOn: { backgroundColor: "#fff" },
+  tabBadgeText: { color: "#0A704F", fontSize: 11, fontWeight: "800" },
+  tabBadgeTextOn: { color: "#0A704F" },
   backButton: {
     width: 36,
     height: 36,
@@ -676,10 +911,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+  list: { flex: 1 },
   listContent: {
     paddingTop: 4,
     gap: 12,
   },
+  moreSpinner: { marginVertical: 16 },
   empty: {
     textAlign: "center",
     color: "#64748B",
@@ -734,6 +971,13 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     columnGap: 8,
   },
+  kind: {
+    color: "#0A704F",
+    fontSize: 11,
+    fontWeight: "800",
+    marginBottom: 2,
+  },
+  iconWrapNew: { backgroundColor: "#E7F6EF" },
   rowTitle: {
     flex: 1,
     fontSize: 15,

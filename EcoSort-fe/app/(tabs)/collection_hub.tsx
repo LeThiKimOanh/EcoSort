@@ -23,9 +23,31 @@ import {
   REVOKE_LOCK_MESSAGE,
 } from "@/services/collector.service";
 import { COLLECTION } from "@/styles/collection.theme";
+import { ScoreStars } from "@/components/collection/ServiceStars";
 import { formatServiceScore } from "@/utils/service-score";
 import { showAppDialog } from "@/components/ui/AppDialog";
 import { openCollectorRegister } from "@/utils/collector-register-gate";
+import {
+  getCollectorSubscription,
+  type CollectorSubscription,
+} from "@/services/collector_subscription.service";
+
+const SUBSCRIPTION_STATUS: Record<
+  CollectorSubscription["status"],
+  { label: string; color: string; background: string }
+> = {
+  TRIAL: { label: "Đang dùng thử", color: "#15803D", background: "#DCFCE7" },
+  ACTIVE: { label: "Đang hoạt động", color: "#15803D", background: "#DCFCE7" },
+  EXPIRED: { label: "Đã hết hạn", color: "#B91C1C", background: "#FEE2E2" },
+  CANCELLED: { label: "Đã hủy", color: "#64748B", background: "#E2E8F0" },
+};
+
+function formatSubscriptionDate(value: string) {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? "—"
+    : parsed.toLocaleDateString("vi-VN");
+}
 
 import {
   getCollectorSubscription,
@@ -288,8 +310,13 @@ export default function CollectionHubScreen() {
                 value={String(summary.totalCompleted ?? 0)}
               />
               <MiniStat
-                label="Điểm dịch vụ"
-                value={formatServiceScore(summary.ratingAverage, summary.ratingCount)}
+                value={
+                  Number(summary.ratingCount)
+                    ? formatServiceScore(summary.ratingAverage, summary.ratingCount)
+                    : "—"
+                }
+                average={summary.ratingAverage}
+                count={summary.ratingCount}
               />
             </View>
           </FadeIn>
@@ -490,11 +517,27 @@ function CollectorSubscriptionCard({
   );
 }
 
-function MiniStat({ label, value }: { label: string; value: string }) {
+function MiniStat({
+  label,
+  value,
+  average,
+  count,
+}: {
+  label?: string;
+  value: string;
+  average?: number | null;
+  count?: number;
+}) {
   return (
     <View style={styles.miniStat}>
       <Text style={styles.miniValue}>{value}</Text>
-      <Text style={styles.miniLabel}>{label}</Text>
+      {count != null ? (
+        <View style={styles.miniStars}>
+          <ScoreStars average={average} count={count} size={12} />
+        </View>
+      ) : (
+        <Text style={styles.miniLabel}>{label}</Text>
+      )}
     </View>
   );
 }
@@ -715,6 +758,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: COLLECTION.green,
   },
+  miniStars: { marginTop: 6 },
   miniLabel: {
     marginTop: 2,
     fontSize: 11,

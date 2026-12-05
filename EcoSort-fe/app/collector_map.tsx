@@ -27,6 +27,7 @@ import {
 } from "@/components/map/collector-map.types";
 import { useProfileContext } from "@/contexts/profile-context";
 import { getMapCollectionPosts } from "@/services/collection_post.service";
+import { wasteTypeLabelVi } from "@/utils/collection-status";
 
 type LoadState = "locating" | "loading" | "ready" | "denied" | "error";
 
@@ -265,7 +266,7 @@ export default function CollectorMapScreen() {
                         wasteFilter === t && styles.chipTextActive,
                       ]}
                     >
-                      {t}
+                      {wasteTypeLabelVi(t)}
                     </Text>
                   </TouchableOpacity>
                 ))}

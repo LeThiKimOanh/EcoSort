@@ -106,7 +106,11 @@ router.post(
 // Danh sách collector hiện tại + revoke trực tiếp
 router.get("/collectors", adminJwtRequired, revokeController.listCollectors);
 router.get(
-<<<<<<< HEAD
+  "/collectors/:userId/ratings",
+  adminJwtRequired,
+  revokeController.listCollectorRatings,
+);
+router.get(
   "/collectors/:userId/subscription",
   adminJwtRequired,
   adminCollectorSubscriptionController.getSubscription,
@@ -115,11 +119,6 @@ router.patch(
   "/collectors/:userId/subscription",
   adminJwtRequired,
   adminCollectorSubscriptionController.adjustDates,
-=======
-  "/collectors/:userId/ratings",
-  adminJwtRequired,
-  revokeController.listCollectorRatings,
->>>>>>> ca6fb18b2ac0a28a77ee689899fac6e17fb732c7
 );
 router.post(
   "/collectors/:userId/revoke",

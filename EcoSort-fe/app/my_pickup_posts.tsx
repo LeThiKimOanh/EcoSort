@@ -37,7 +37,6 @@ import {
   COLLECTION_FLOW_STATUS_LABELS,
   CollectionFlowStatus,
   normalizeCollectionFlowStatus,
-  wasteTypeLabelVi,
 } from "@/utils/collection-status";
 
 type FilterKey =
@@ -73,9 +72,6 @@ type OwnerTransaction = {
   title: string;
   status?: string;
   collection_status?: string;
-  waste_type?: string;
-  quantity_value?: number;
-  quantity_unit?: string;
   address?: string;
   collector_id?: string;
   collector_full_name?: string;
@@ -92,12 +88,33 @@ type OwnerTransaction = {
   collector_completed_at?: string | null;
   resident_confirmed_at?: string | null;
   updated_at?: string;
+  created_at?: string;
+  post_updated_at?: string;
   post_id?: string;
   offer_status?: string;
   owner_full_name?: string;
   owner_phone?: string;
   has_pending_offer?: boolean;
 };
+
+function newestStamp(item: OwnerTransaction) {
+  const stamps = [
+    item.updated_at,
+    item.created_at,
+    item.post_updated_at,
+    item.collector_completed_at,
+  ];
+  let best = 0;
+  for (const value of stamps) {
+    const time = value ? new Date(value).getTime() : 0;
+    if (Number.isFinite(time) && time > best) best = time;
+  }
+  return best;
+}
+
+function byNewest(a: OwnerTransaction, b: OwnerTransaction) {
+  return newestStamp(b) - newestStamp(a);
+}
 
 function resolveRequestedFilter(
   requestedTab: string | undefined,
@@ -202,12 +219,12 @@ export default function MyPickupPostsScreen() {
             title: row.title,
             offer_status: row.status,
             collection_status: row.collection_status,
-            waste_type: row.waste_type,
-            quantity_value: row.quantity_value,
-            quantity_unit: row.quantity_unit,
             address: row.address,
             owner_full_name: row.owner_full_name,
             owner_phone: row.owner_phone,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+            post_updated_at: row.post_updated_at,
           })),
         );
       } else {
@@ -243,38 +260,33 @@ export default function MyPickupPostsScreen() {
     !!focusPostId &&
     (item.id === focusPostId || String(item.post_id || "") === focusPostId);
 
-  const sortedItems = useMemo(() => {
-    if (!focusPostId) return items;
-    return [...items].sort((a, b) =>
-      isFocusedItem(a) ? -1 : isFocusedItem(b) ? 1 : 0,
-    );
-  }, [focusPostId, items]);
-
   const displayedItems = useMemo(() => {
     if (openedFromNotice && focusPostId) {
-      return sortedItems.filter((item) => isFocusedItem(item));
+      return items.filter((item) => isFocusedItem(item));
     }
-    if (!isCollector) {
-      if (filterKey === "ALL") return sortedItems;
-      return sortedItems.filter((item) => getPostStatus(item) === filterKey);
-    }
-    if (filterKey === "ALL") return sortedItems;
-    return sortedItems.filter((item) => {
-      const offerStatus = item.offer_status;
-      const postStatus = getPostStatus(item);
-      if (filterKey === "PENDING") return offerStatus === "pending";
-      if (filterKey === "REJECTED") {
-        return offerStatus === "rejected" || offerStatus === "cancelled";
-      }
-      if (filterKey === "COLLECTING") {
-        return offerStatus === "accepted" && postStatus === "COLLECTING";
-      }
-      if (filterKey === "COMPLETED") {
-        return offerStatus === "accepted" && postStatus === "COMPLETED";
-      }
-      return false;
-    });
-  }, [sortedItems, filterKey, isCollector, openedFromNotice, focusPostId]);
+    const rows = !isCollector
+      ? filterKey === "ALL"
+        ? items
+        : items.filter((item) => getPostStatus(item) === filterKey)
+      : filterKey === "ALL"
+        ? items
+        : items.filter((item) => {
+            const offerStatus = item.offer_status;
+            const postStatus = getPostStatus(item);
+            if (filterKey === "PENDING") return offerStatus === "pending";
+            if (filterKey === "REJECTED") {
+              return offerStatus === "rejected" || offerStatus === "cancelled";
+            }
+            if (filterKey === "COLLECTING") {
+              return offerStatus === "accepted" && postStatus === "COLLECTING";
+            }
+            if (filterKey === "COMPLETED") {
+              return offerStatus === "accepted" && postStatus === "COMPLETED";
+            }
+            return false;
+          });
+    return [...rows].sort(byNewest);
+  }, [items, filterKey, isCollector, openedFromNotice, focusPostId]);
 
   useEffect(() => {
     if (!focusPostId || !displayedItems.some(isFocusedItem)) return;
@@ -635,14 +647,11 @@ export default function MyPickupPostsScreen() {
                           label="Số điện thoại"
                           value={item.pending_collector_phone || "Chưa có số"}
                         />
-                        <View style={styles.infoRow}>
-                          <Ionicons name="star-outline" size={15} color={COLLECTION.muted} />
-                          <Text style={styles.infoLabel}>Điểm dịch vụ</Text>
+                        <View style={styles.scoreRow}>
                           <ServiceStars
                             average={item.pending_rating_average}
                             count={item.pending_rating_count}
-                            size={14}
-                            align="end"
+                            size={16}
                           />
                         </View>
                         <InfoRow
@@ -677,14 +686,11 @@ export default function MyPickupPostsScreen() {
                       {!isCollector &&
                       item.collector_id &&
                       (status === "COLLECTING" || status === "COMPLETED") ? (
-                        <View style={styles.infoRow}>
-                          <Ionicons name="star-outline" size={15} color={COLLECTION.muted} />
-                          <Text style={styles.infoLabel}>Điểm dịch vụ</Text>
+                        <View style={styles.scoreRow}>
                           <ServiceStars
                             average={item.collector_rating_average}
                             count={item.collector_rating_count}
-                            size={14}
-                            align="end"
+                            size={16}
                           />
                         </View>
                       ) : null}
@@ -701,16 +707,6 @@ export default function MyPickupPostsScreen() {
                       />
                     </>
                   )}
-                  <InfoRow
-                    icon="leaf-outline"
-                    label="Loại phế liệu"
-                    value={
-                      item.waste_type
-                        ? `${wasteTypeLabelVi(item.waste_type)}${item.quantity_value != null ? ` · ${item.quantity_value} ${item.quantity_unit || ""}` : ""}`
-                        : "—"
-                    }
-                  />
-
                   <View style={styles.addressRow}>
                     <Ionicons name="location-outline" size={15} color={COLLECTION.muted} />
                     <View style={styles.addressContent}>
@@ -1157,6 +1153,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLLECTION.border,
     marginVertical: 13,
   },
+  scoreRow: { marginBottom: 9 },
   infoRow: {
     flexDirection: "row",
     alignItems: "center",

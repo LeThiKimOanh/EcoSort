@@ -78,7 +78,10 @@ export default function CollectionOrderStatusScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatOpening, setChatOpening] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [serviceScore, setServiceScore] = useState("Chưa có đánh giá");
+  const [serviceScore, setServiceScore] = useState<{
+    average: number | null;
+    count: number;
+  }>({ average: null, count: 0 });
 
   useEffect(() => {
     if (!postId) {
@@ -96,12 +99,14 @@ export default function CollectionOrderStatusScreen() {
             getCollectorRatingSummary(String(collectorId))
               .then((res) => {
                 if (!active) return;
-                setServiceScore(
-                  formatServiceScore(res?.data?.average, res?.data?.count),
-                );
+                const average = Number(res?.data?.average);
+                setServiceScore({
+                  average: Number.isFinite(average) ? average : null,
+                  count: Number(res?.data?.count || 0),
+                });
               })
               .catch(() => {
-                if (active) setServiceScore("Chưa có đánh giá");
+                if (active) setServiceScore({ average: null, count: 0 });
               });
           }
           if (first) {
@@ -282,11 +287,7 @@ export default function CollectionOrderStatusScreen() {
             <View style={styles.card}>
               <Text style={styles.kicker}>Người thu gom</Text>
               <Text style={styles.title}>{collectorName || post?.collector_full_name || "Đang cập nhật"}</Text>
-              <Text style={styles.line}>Điểm dịch vụ: {serviceScore}</Text>
-              <Text style={styles.line}>
-                {post?.title || "Đơn thu gom"}
-                {post?.waste_type ? ` · ${post.waste_type}` : ""}
-              <Text style={styles.line}>Điểm dịch vụ</Text>
+              <Text style={styles.line}>{post?.title || "Đơn thu gom"}</Text>
               <ServiceStars
                 average={serviceScore.average}
                 count={serviceScore.count}
