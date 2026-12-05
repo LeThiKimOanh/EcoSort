@@ -1816,6 +1816,26 @@ exports.createCollectionRating = async (req, res) => {
     const collectorRating = await ratingModel.summaryForCollector(
       found.transaction.collector_id,
     );
+    try {
+      const resident = await userBrief(residentId);
+      const preview = comment.replace(/\s+/g, " ").trim();
+      const shortPreview = preview.length > 80 ? `${preview.slice(0, 80)}…` : preview;
+      await notificationModel.createNotification({
+        user_id: found.transaction.collector_id,
+        type: "collection_rated",
+        title: "Bạn nhận được đánh giá mới",
+        body: shortPreview
+          ? `${resident.full_name || "Người dân"} đánh giá ${stars} sao: ${shortPreview} ${orderNote(postId)}`
+          : `${resident.full_name || "Người dân"} đánh giá ${stars} sao. ${orderNote(postId)}`,
+        metadata: {
+          action: "view_collection_rating",
+          postId,
+          stars,
+        },
+      });
+    } catch (notifyErr) {
+      console.error("NOTIFY COLLECTOR RATING ERROR:", notifyErr.message);
+    }
     return res.json({
       success: true,
       data: {

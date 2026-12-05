@@ -11,6 +11,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 
 import type { MapPost } from "./collector-map.types";
+import { wasteTypeLabelVi } from "@/utils/collection-status";
 
 type Props = {
   post: MapPost | null;
@@ -146,7 +147,7 @@ export default function PostMapDialog({ post, onClose, onOpenDetail }: Props) {
                   {!!post.waste_type && (
                     <View style={styles.badge}>
                       <Ionicons name="leaf" size={12} color="#059669" />
-                      <Text style={styles.badgeText}>{post.waste_type}</Text>
+                      <Text style={styles.badgeText}>{wasteTypeLabelVi(post.waste_type)}</Text>
                     </View>
                   )}
                   {post.quantity_value != null && (

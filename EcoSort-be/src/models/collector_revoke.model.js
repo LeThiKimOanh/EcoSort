@@ -226,6 +226,13 @@ const listActiveCollectors = async ({ limit = 50, offset = 0, search = "" }) => 
   const sqlAttempt1 = `
     SELECT u.id, u.full_name, u.email, u.phone, u.district, u.address,
            u.role, u.collector_status, u.avatar_url, u.created_at,
+           CASE
+             WHEN cs.status IN ('TRIAL', 'ACTIVE') AND cs.ends_at <= NOW()
+               THEN 'EXPIRED'
+             ELSE cs.status
+           END AS subscription_status,
+           cs.starts_at AS subscription_starts_at,
+           cs.ends_at AS subscription_ends_at,
            a.id AS app_id, a.vehicle_type, a.service_area,
            a.service_lat, a.service_lng, a.service_diameter_km,
            a.accepted_category_ids, a.notes AS app_notes,
@@ -248,6 +255,7 @@ const listActiveCollectors = async ({ limit = 50, offset = 0, search = "" }) => 
       WHERE ca.user_id = u.id AND ca.status = 'approved'
       ORDER BY ca.id DESC LIMIT 1
     ) a ON true
+    LEFT JOIN collector_subscriptions cs ON cs.user_id = u.id
     WHERE u.collector_status = 'approved'
       AND u.role = 'collector'
       AND (u.full_name ILIKE $1 OR u.email ILIKE $1 OR u.phone ILIKE $1)
@@ -258,6 +266,13 @@ const listActiveCollectors = async ({ limit = 50, offset = 0, search = "" }) => 
   const sqlFallback = `
     SELECT u.id, u.full_name, u.email, u.phone, u.district, u.address,
            u.role, u.collector_status, u.avatar_url, u.created_at,
+           CASE
+             WHEN cs.status IN ('TRIAL', 'ACTIVE') AND cs.ends_at <= NOW()
+               THEN 'EXPIRED'
+             ELSE cs.status
+           END AS subscription_status,
+           cs.starts_at AS subscription_starts_at,
+           cs.ends_at AS subscription_ends_at,
            a.id AS app_id, a.vehicle_type, a.service_area,
            a.service_lat, a.service_lng, a.service_diameter_km,
            a.accepted_category_ids, a.notes AS app_notes,
@@ -280,6 +295,7 @@ const listActiveCollectors = async ({ limit = 50, offset = 0, search = "" }) => 
       WHERE ca.user_id = u.id AND ca.status = 'approved'
       ORDER BY ca.id DESC LIMIT 1
     ) a ON true
+    LEFT JOIN collector_subscriptions cs ON cs.user_id = u.id
     WHERE u.collector_status = 'approved'
       AND u.role = 'collector'
       AND (u.full_name ILIKE $1 OR u.email ILIKE $1 OR u.phone ILIKE $1)

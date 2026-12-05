@@ -353,6 +353,23 @@ const API = {
         body: JSON.stringify({ reason }),
       }),
   },
+  ADMIN_COLLECTOR_PAYMENTS: {
+    LIST: (status = "ALL") =>
+      adminRequest(`/collector-payments?status=${encodeURIComponent(status)}`),
+    CONFIRM: (id, amountReceived) =>
+      adminRequest(`/collector-payments/${id}/confirm`, {
+        method: "POST",
+        body: JSON.stringify({ amountReceived }),
+      }),
+    REJECT: (id, reason) =>
+      adminRequest(`/collector-payments/${id}/reject`, {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      }),
+  },
+  ADMIN_COLLECTOR_SUBSCRIPTIONS: {
+    TRIALS: () => adminRequest("/collector-subscriptions/trials"),
+  },
   ADMIN_REVOKE: {
     LIST_REQUESTS: (params = "") =>
       adminRequest(`/collector-revoke-requests${params ? `?${params}` : ""}`),
@@ -368,6 +385,13 @@ const API = {
       }),
     LIST_COLLECTORS: (params = "") =>
       adminRequest(`/collectors${params ? `?${params}` : ""}`),
+    GET_COLLECTOR_SUBSCRIPTION: (userId) =>
+      adminRequest(`/collectors/${encodeURIComponent(userId)}/subscription`),
+    ADJUST_COLLECTOR_SUBSCRIPTION: (userId, body) =>
+      adminRequest(`/collectors/${encodeURIComponent(userId)}/subscription`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }),
     RATINGS: (userId) => adminRequest(`/collectors/${userId}/ratings`),
     DIRECT_REVOKE: (userId, reason, violations) =>
       adminRequest(`/collectors/${userId}/revoke`, {

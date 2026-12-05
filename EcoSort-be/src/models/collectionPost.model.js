@@ -1019,6 +1019,8 @@ const listOffersForCollector = async (collectorId) => {
              cp.quantity_unit,
              cp.address,
              COALESCE(cp.collection_status, cp.status) AS collection_status,
+             cp.created_at AS post_created_at,
+             cp.updated_at AS post_updated_at,
              owner.full_name AS owner_full_name,
              owner.phone AS owner_phone
       FROM collection_post_offers o
@@ -1026,7 +1028,10 @@ const listOffersForCollector = async (collectorId) => {
       JOIN users owner ON owner.id = cp.user_id
       WHERE o.collector_id = $1::uuid
         ${hiddenFilter}
-      ORDER BY o.created_at DESC
+      ORDER BY GREATEST(
+        COALESCE(o.updated_at, o.created_at),
+        COALESCE(cp.updated_at, cp.created_at)
+      ) DESC NULLS LAST
     `;
   try {
     const result = await pool.query(
@@ -1517,7 +1522,7 @@ const listOwnerTransactions = async (ownerId, { limit = 30, offset = 0 }) => {
       WHERE cp.user_id = $1::uuid
         AND cp.deleted_at IS NULL
         ${hiddenFilter}
-      ORDER BY cp.updated_at DESC
+      ORDER BY COALESCE(cp.updated_at, cp.created_at) DESC NULLS LAST
       LIMIT $2 OFFSET $3
       `;
 

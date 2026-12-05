@@ -24,6 +24,7 @@ import {
 import {
   collectionFlowStatusLabel,
   normalizeCollectionFlowStatus,
+  wasteTypeLabelVi,
 } from "@/utils/collection-status";
 import { showAppDialog } from "@/components/ui/AppDialog";
 
@@ -252,7 +253,7 @@ export default function PostHistoryScreen() {
               <InfoRow
                 icon="leaf-outline"
                 iconColor={C.accentGreen}
-                text={item.waste_type}
+                text={wasteTypeLabelVi(item.waste_type)}
               />
               <InfoRow
                 icon="location-outline"

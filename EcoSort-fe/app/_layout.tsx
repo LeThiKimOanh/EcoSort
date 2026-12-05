@@ -44,6 +44,8 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="notifications" options={{ headerShown: false }} />
             <Stack.Screen name="collector-register" options={{ headerShown: false }} />
+            <Stack.Screen name="collector-subscription" options={{ headerShown: false }} />
+            <Stack.Screen name="collector-payment" options={{ headerShown: false }} />
             <Stack.Screen name="offer_review" options={{ headerShown: false }} />
             <Stack.Screen name="my_pickup_posts" options={{ headerShown: false }} />
             <Stack.Screen name="chat" options={{ headerShown: false }} />
@@ -59,6 +61,7 @@ export default function RootLayout() {
             <Stack.Screen name="collection_order_status" options={{ headerShown: false }} />
             <Stack.Screen name="collection_receipt" options={{ headerShown: false }} />
             <Stack.Screen name="collection_rate" options={{ headerShown: false }} />
+            <Stack.Screen name="collection_rating_received" options={{ headerShown: false }} />
             <Stack.Screen name="chat_history" options={{ headerShown: false }} />
             <Stack.Screen name="support_hotline" options={{ headerShown: false }} />
             <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
