@@ -327,6 +327,16 @@
   background: #fff5f5;
   border-color: #fee2e2;
 }
+.row-action.pause {
+  color: #b45309;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+.row-action.resume {
+  color: #078b59;
+  background: #e8f8ef;
+  border-color: #bbf7d0;
+}
 .empty-state {
   text-align: center;
   color: #718096 !important;

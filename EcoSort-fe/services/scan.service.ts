@@ -7,6 +7,10 @@ export type ScanHistoryItem = {
   matchPercentage: number;
   itemName: string;
   category: string;
+  categoryDisplayName?: string;
+  categoryId?: number | null;
+  scrapMaterialId?: number | null;
+  wasteItemId?: number | null;
   type: string;
   action: string;
   co2Saved?: string;

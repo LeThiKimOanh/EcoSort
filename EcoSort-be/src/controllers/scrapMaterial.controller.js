@@ -57,7 +57,8 @@ const validatePayload = (body, { creating = false } = {}) => {
 
 const listSql = `
   SELECT sm.id, sm.name, sm.category_id, COALESCE(NULLIF(wc.name_vi, ''), wc.name) AS category_name,
-         sm.waste_item_id, wi.ai_label, wi.is_recyclable,
+         sm.waste_item_id, wi.name_vi AS name_vi, COALESCE(NULLIF(wi.name_vi, ''), sm.name) AS display_name,
+         wi.ai_label, wi.is_recyclable,
          COALESCE(sm.description, wi.description) AS description,
          sm.unit, sm.min_price, sm.max_price, sm.image_url,
          sm.is_active, sm.created_at, sm.updated_at,

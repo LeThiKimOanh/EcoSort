@@ -123,6 +123,10 @@ export default function ScanResultHistoryScreen() {
         itemData: JSON.stringify({
           name: item.itemName,
           category: item.category,
+          categoryDisplayName: item.categoryDisplayName,
+          categoryId: item.categoryId,
+          scrapMaterialId: item.scrapMaterialId,
+          wasteItemId: item.wasteItemId,
           type: item.type,
           action: item.action,
           matchPercentage: item.matchPercentage,

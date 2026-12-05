@@ -51,10 +51,14 @@ const listHistoryByUserId = async (userId, { limit = 50, offset = 0 } = {}) => {
       wi.co2_saved,
       wi.water_saved,
       wi.decompose_time,
+      wi.id AS waste_item_id,
+      sm.id AS scrap_material_id,
       sm.min_price,
       sm.max_price,
       sm.unit AS price_unit,
+      wc.id AS category_id,
       wc.name AS category_name,
+      COALESCE(NULLIF(wc.name_vi, ''), wc.name) AS category_display_name,
       wa.action_type,
       wa.status AS action_status
     FROM scan_history sh
@@ -85,10 +89,14 @@ const listHistoryByUserId = async (userId, { limit = 50, offset = 0 } = {}) => {
       wi.co2_saved,
       wi.water_saved,
       wi.decompose_time,
+      wi.id AS waste_item_id,
+      sm.id AS scrap_material_id,
       sm.min_price,
       sm.max_price,
       sm.unit AS price_unit,
+      wc.id AS category_id,
       wc.name AS category_name,
+      COALESCE(NULLIF(wc.name_vi, ''), wc.name) AS category_display_name,
       wa.action_type,
       wa.status AS action_status
     FROM scan_history sh

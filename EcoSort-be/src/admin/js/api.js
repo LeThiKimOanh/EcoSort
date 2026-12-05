@@ -427,8 +427,7 @@ const API = {
       }),
   },
   ADMIN_CHATS: {
-    LIST: (params = "") =>
-      adminRequest(`/chats${params ? `?${params}` : ""}`),
+    LIST: (params = "") => adminRequest(`/chats${params ? `?${params}` : ""}`),
     DETAIL: (id, cacheKey = Date.now()) =>
       adminRequest(`/chats/${encodeURIComponent(id)}?_=${cacheKey}`),
     MESSAGES: (id, params = "") =>

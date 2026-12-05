@@ -3,7 +3,11 @@ import api from "../constants/api";
 export type ScrapMaterialPrice = {
   id: number;
   name: string;
+  name_vi?: string | null;
+  display_name?: string | null;
+  category_id?: number | null;
   category_name?: string | null;
+  waste_item_id?: number | null;
   unit: string;
   min_price: number | string | null;
   max_price: number | string | null;

@@ -49,6 +49,28 @@ function formatSubscriptionDate(value: string) {
     : parsed.toLocaleDateString("vi-VN");
 }
 
+import {
+  getCollectorSubscription,
+  type CollectorSubscription,
+} from "@/services/collector_subscription.service";
+
+const SUBSCRIPTION_STATUS: Record<
+  CollectorSubscription["status"],
+  { label: string; color: string; background: string }
+> = {
+  TRIAL: { label: "Đang dùng thử", color: "#15803D", background: "#DCFCE7" },
+  ACTIVE: { label: "Đang hoạt động", color: "#15803D", background: "#DCFCE7" },
+  EXPIRED: { label: "Đã hết hạn", color: "#B91C1C", background: "#FEE2E2" },
+  CANCELLED: { label: "Đã hủy", color: "#64748B", background: "#E2E8F0" },
+};
+
+function formatSubscriptionDate(value: string) {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? "—"
+    : parsed.toLocaleDateString("vi-VN");
+}
+
 type HubItem = {
   key: string;
   title: string;
@@ -362,7 +384,9 @@ export default function CollectionHubScreen() {
                 registerCopy.pending && styles.ctaPending,
                 pressed && { opacity: 0.9 },
               ]}
-              onPress={() => openCollectorRegister(router, profile, remoteLoaded)}
+              onPress={() =>
+                openCollectorRegister(router, profile, remoteLoaded)
+              }
             >
               <View
                 style={[
@@ -543,12 +567,22 @@ function FeatureTile({ item, wide }: { item: HubItem; wide?: boolean }) {
       ]}
       onPress={item.onPress}
     >
-      <View style={[styles.tileIcon, { backgroundColor: item.bgColor }, wide && styles.tileIconWide]}>
+      <View
+        style={[
+          styles.tileIcon,
+          { backgroundColor: item.bgColor },
+          wide && styles.tileIconWide,
+        ]}
+      >
         <Ionicons name={item.icon} size={22} color={item.iconColor} />
       </View>
       <View style={wide ? styles.tileWideCopy : undefined}>
-        <Text style={[styles.tileTitle, wide && styles.tileTitleWide]}>{item.title}</Text>
-        <Text style={[styles.tileSub, wide && styles.tileSubWide]}>{item.subtitle}</Text>
+        <Text style={[styles.tileTitle, wide && styles.tileTitleWide]}>
+          {item.title}
+        </Text>
+        <Text style={[styles.tileSub, wide && styles.tileSubWide]}>
+          {item.subtitle}
+        </Text>
       </View>
     </Pressable>
   );

@@ -7,7 +7,9 @@ import COLORS from "../../constants/colors";
 export default function ContactSection({ contactPhone, setContactPhone }: any) {
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>Thông tin liên hệ</Text>
+      <Text style={styles.title}>
+        Thông tin liên hệ <Text style={styles.required}>(*)</Text>
+      </Text>
 
       <TextInput
         value={contactPhone}
@@ -37,6 +39,12 @@ const styles = StyleSheet.create({
     color: COLORS.textDark,
 
     marginBottom: 16,
+  },
+
+  required: {
+    color: "#D14343",
+    fontSize: 13,
+    fontWeight: "600",
   },
 
   input: {

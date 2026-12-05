@@ -28,7 +28,7 @@ import CreatePostHeader from "../components/post/CreatePostHeader";
 
 import CaptionSection from "../components/post/CaptionSection";
 
-import WasteTypeSelector from "../components/post/WasteTypeSelector";
+import ScrapMaterialSelector from "../components/post/ScrapMaterialSelector";
 
 import QuantitySection from "../components/post/QuantitySection";
 
@@ -43,8 +43,6 @@ import LocationMapPicker from "../components/post/LocationMapPicker";
 import DateRangeSection from "../components/post/DateRangeSection";
 
 import ContactSection from "../components/post/ContactSection";
-
-import DescriptionSection from "../components/post/DescriptionSection";
 
 import GreenImpactCard from "../components/post/GreenImpactCard";
 
@@ -64,16 +62,23 @@ export default function CreatePostScreen() {
   const itemData = params.itemData
     ? JSON.parse(params.itemData as string)
     : null;
+  const isScanFlow = Boolean(itemData || params.scanId);
+  const detectedMaterialId = Number(itemData?.scrapMaterialId);
+  const detectedWasteItemId = Number(itemData?.wasteItemId);
 
   const imageUri = params.imageUri as string;
-  const editPostId =
-    typeof params.postId === "string" ? params.postId : "";
+  const editPostId = typeof params.postId === "string" ? params.postId : "";
   const [savedTitle, setSavedTitle] = useState("");
+  const [storedWasteType, setStoredWasteType] = useState("");
 
   /* LOADING */
   const [loading, setLoading] = useState(false);
   const [scrapPrices, setScrapPrices] = useState<ScrapMaterialPrice[]>([]);
   const [pricesLoading, setPricesLoading] = useState(true);
+  const [scrapPricesError, setScrapPricesError] = useState("");
+  const [selectedMaterialIds, setSelectedMaterialIds] = useState<number[]>([]);
+  const [materialSelectionTouched, setMaterialSelectionTouched] =
+    useState(false);
 
   /* LOCATION */
   const [latitude, setLatitude] = useState<number | null>(null);
@@ -84,8 +89,6 @@ export default function CreatePostScreen() {
   const [caption, setCaption] = useState("");
 
   const [images, setImages] = useState<string[]>(imageUri ? [imageUri] : []);
-
-  const [wasteType, setWasteType] = useState(itemData?.category || "plastic");
 
   const [quantity, setQuantity] = useState("");
 
@@ -109,13 +112,15 @@ export default function CreatePostScreen() {
         if (!active || !post) return;
         setSavedTitle(String(post.title || ""));
         setCaption(post.caption || "");
-        setWasteType(post.waste_type || "other");
+        setStoredWasteType(String(post.waste_type || ""));
         const qty = post.quantity_value ?? post.quantity;
         setQuantity(qty != null && qty !== "" ? String(qty) : "");
         setAddress(post.address || "");
         setLatitude(post.latitude != null ? Number(post.latitude) : null);
         setLongitude(post.longitude != null ? Number(post.longitude) : null);
-        setStartDate(post.start_date ? String(post.start_date).slice(0, 10) : "");
+        setStartDate(
+          post.start_date ? String(post.start_date).slice(0, 10) : "",
+        );
         setEndDate(post.end_date ? String(post.end_date).slice(0, 10) : "");
         setContactPhone(post.contact_phone || "");
         setDescription(post.description || "");
@@ -139,11 +144,17 @@ export default function CreatePostScreen() {
     let active = true;
     getScrapMaterialPrices()
       .then((data) => {
-        if (active) setScrapPrices(Array.isArray(data) ? data : []);
+        if (active) {
+          setScrapPrices(Array.isArray(data) ? data : []);
+          setScrapPricesError("");
+        }
       })
-      .catch((error) =>
-        console.error("LOAD POST PRICE SUGGESTIONS ERROR:", error),
-      )
+      .catch((error) => {
+        console.error("LOAD POST PRICE SUGGESTIONS ERROR:", error);
+        if (active) {
+          setScrapPricesError("Không thể tải danh mục vật liệu phế liệu.");
+        }
+      })
       .finally(() => {
         if (active) setPricesLoading(false);
       });
@@ -152,9 +163,106 @@ export default function CreatePostScreen() {
     };
   }, []);
 
+
+  const normalizePriceText = (value: unknown) =>
+    String(value ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLocaleLowerCase("vi")
+      .trim();
+
+  const detectedMaterialName = normalizePriceText(itemData?.name);
+  const detectedMaterialById = scrapPrices.find(
+    (item) =>
+      Number.isInteger(detectedMaterialId) &&
+      detectedMaterialId > 0 &&
+      item.id === detectedMaterialId,
+  );
+  const detectedMaterialByWasteItemId = scrapPrices.find(
+    (item) =>
+      Number.isInteger(detectedWasteItemId) &&
+      detectedWasteItemId > 0 &&
+      Number(item.waste_item_id) === detectedWasteItemId,
+  );
+  const detectedMaterialIds = detectedMaterialById
+    ? [detectedMaterialById.id]
+    : detectedMaterialByWasteItemId
+      ? [detectedMaterialByWasteItemId.id]
+      : detectedMaterialName
+        ? scrapPrices
+            .filter((item) =>
+              [
+                item.name,
+                item.name_vi,
+                item.display_name,
+              ].some(
+                (name) =>
+                  normalizePriceText(name) === detectedMaterialName,
+              ),
+            )
+            .map((item) => item.id)
+        : [];
+
+  const categoryNameByType: Record<string, string[]> = {
+    plastic: ["plastic", "nhua"],
+    paper: ["paper", "giay", "carton", "cardboard"],
+    metal: [
+      "metal",
+      "kim loai",
+      "aluminum",
+      "aluminium",
+      "steel",
+      "iron",
+      "copper",
+    ],
+    glass: ["glass", "thuy tinh"],
+    organic: ["organic", "huu co", "food waste"],
+    hazardous: ["hazardous", "nguy hai", "electronic", "dien tu", "battery"],
+    electronic: ["electronic", "dien tu"],
+    other: ["other", "khac", "general", "mixed trash"],
+  };
+  const storedTypes = storedWasteType
+    .split(",")
+    .map(normalizePriceText)
+    .filter(Boolean);
+  const storedMaterialIds = scrapPrices
+    .filter((item) => {
+      const materialName = normalizePriceText(item.name);
+      const categoryName = normalizePriceText(item.category_name);
+      return (
+        storedTypes.includes(materialName) ||
+        storedTypes.some((type) =>
+          (categoryNameByType[type] || [type]).includes(categoryName),
+        )
+      );
+    })
+    .map((item) => item.id);
+  const defaultMaterialIds = editPostId
+    ? storedMaterialIds
+    : detectedMaterialIds;
+  const activeMaterialIds = materialSelectionTouched
+    ? selectedMaterialIds
+    : defaultMaterialIds;
+  const selectedMaterials = scrapPrices.filter((item) =>
+    activeMaterialIds.includes(item.id),
+  );
+  const toggleMaterial = (id: number) => {
+    const currentIds = materialSelectionTouched
+      ? selectedMaterialIds
+      : storedMaterialIds;
+    setSelectedMaterialIds(
+      currentIds.includes(id)
+        ? currentIds.filter((selectedId) => selectedId !== id)
+        : [...currentIds, id],
+    );
+    setMaterialSelectionTouched(true);
+  };
+
+
   const selectedPriceItems = scrapPrices.filter((item) =>
     scrapPriceMatchesWasteType(item, wasteType),
   );
+
   const selectedUnit =
     selectedPriceItems.find((item) => item.unit)?.unit || "kg";
   const sameUnitPriceItems = selectedPriceItems.filter(
@@ -216,7 +324,7 @@ ${place.city || ""}
     } catch (err) {
       console.log("LOCATION ERROR:", err);
     }
-  }, []);
+  }, [setLatitude, setLongitude, setAddress]);
 
   useEffect(() => {
     void Promise.resolve().then(getCurrentLocation);
@@ -225,13 +333,22 @@ ${place.city || ""}
   /* SUBMIT */
   const handleSubmit = async () => {
     try {
+      if (selectedMaterials.length === 0) {
+        showAppDialog(
+          "Thiếu thông tin",
+          "Vui lòng chọn ít nhất một loại vật liệu",
+        );
+
+        return;
+      }
+
       if (!address) {
         showAppDialog("Thiếu thông tin", "Vui lòng nhập địa chỉ");
 
         return;
       }
 
-      if (!contactPhone) {
+      if (!contactPhone.trim()) {
         showAppDialog("Thiếu thông tin", "Vui lòng nhập số điện thoại");
 
         return;
@@ -270,7 +387,7 @@ ${place.city || ""}
 
         description: normalizedDescription,
 
-        wasteType,
+        wasteType: selectedMaterials.map((item) => item.name).join(", "),
 
         quantityValue: Number(quantity || 0),
 
@@ -349,31 +466,25 @@ ${place.city || ""}
             },
           }}
         />
-        {/* Header theo luồng: chỉ hiện tiến trình 3 bước khi đi từ màn hình quét rác */}
-        {itemData || params.scanId ? (
-          <CreatePostHeader />
-        ) : (
-          <View style={styles.manualHeader}>
-            <View style={styles.manualHeaderIcon}>
-              <Text style={styles.manualHeaderEmoji}>♻</Text>
-            </View>
-            <View style={styles.manualHeaderCopy}>
-              <Text style={styles.manualHeaderTitle}>
-                {editPostId ? "Chỉnh sửa bài đăng" : "Tạo bài đăng thu gom"}
-              </Text>
-              <Text style={styles.manualHeaderSubtitle}>
-                Chia sẻ vật liệu cần thu gom để kết nối với người thu gom gần
-                bạn.
-              </Text>
-            </View>
-          </View>
-        )}
+        {/* Chỉ hiện tiến trình 3 bước khi đi từ màn hình quét rác */}
+        {itemData || params.scanId ? <CreatePostHeader /> : null}
 
-        {/* CAPTION */}
-        <CaptionSection caption={caption} setCaption={setCaption} />
+        {/* IMAGES */}
+        <MultiImageSection images={images} setImages={setImages} />
 
-        {/* WASTE TYPE */}
-        <WasteTypeSelector value={wasteType} onChange={setWasteType} />
+        {/* MATERIALS */}
+        <ScrapMaterialSelector
+          materials={scrapPrices}
+          selectedIds={selectedMaterials.map((item) => item.id)}
+          onToggle={toggleMaterial}
+          loading={pricesLoading}
+          error={scrapPricesError}
+          suggestedCategory={
+            isScanFlow
+              ? itemData?.categoryDisplayName || itemData?.category
+              : undefined
+          }
+        />
 
         {/* SCRAP PRICE SUGGESTION */}
         <View style={styles.priceSuggestion}>
@@ -416,9 +527,6 @@ ${place.city || ""}
           unit={unit}
         />
 
-        {/* IMAGES */}
-        <MultiImageSection images={images} setImages={setImages} />
-
         {/* LOCATION CARD */}
         <CurrentLocationCard address={address} onRefresh={getCurrentLocation} />
 
@@ -440,7 +548,7 @@ ${place.city || ""}
           }}
         />
 
-        {/* DATE RANGE */}
+        {/* COLLECTION TIME */}
         <DateRangeSection
           startDate={startDate}
           setStartDate={setStartDate}
@@ -454,11 +562,8 @@ ${place.city || ""}
           setContactPhone={setContactPhone}
         />
 
-        {/* DESCRIPTION */}
-        <DescriptionSection
-          description={description}
-          setDescription={setDescription}
-        />
+        {/* CAPTION */}
+        <CaptionSection caption={caption} setCaption={setCaption} />
 
         {/* GREEN IMPACT */}
         <GreenImpactCard />
@@ -477,40 +582,6 @@ ${place.city || ""}
 }
 
 const styles = StyleSheet.create({
-  manualHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 13,
-    padding: 17,
-    borderRadius: 20,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E2EDE7",
-  },
-  manualHeaderIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#E4F7EC",
-  },
-  manualHeaderEmoji: {
-    color: "#078653",
-    fontSize: 28,
-    fontWeight: "800",
-  },
-  manualHeaderCopy: { flex: 1, gap: 4 },
-  manualHeaderTitle: {
-    color: "#153B2D",
-    fontSize: 18,
-    fontWeight: "800",
-  },
-  manualHeaderSubtitle: {
-    color: "#64756B",
-    fontSize: 13,
-    lineHeight: 19,
-  },
   priceSuggestion: {
     backgroundColor: "#FFFFFF",
     borderColor: "#DCECE3",

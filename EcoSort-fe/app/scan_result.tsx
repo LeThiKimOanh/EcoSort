@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import { LinearGradient } from "expo-linear-gradient";
 
 import WasteBinSuggestion from "../components/scan/WasteBinSuggestion";
 import { binWaste } from "../services/waste_action.service";
+import { getScrapMaterialPrices } from "../services/scrap_material.service";
 
 const { width } = Dimensions.get("window");
 
@@ -94,6 +95,10 @@ const translateType = (value?: string) => {
 type ScanResult = {
   name: string;
   category: string;
+  categoryDisplayName?: string;
+  categoryId?: number | null;
+  scrapMaterialId?: number | null;
+  wasteItemId?: number | null;
   type: string;
   action: string;
   matchPercentage: number;
@@ -103,6 +108,7 @@ type ScanResult = {
 };
 
 type ActionState = "pending" | "done" | "posted";
+type ScrapCategoryStatus = "checking" | "available" | "unavailable" | "error";
 
 function paramFlag(value: string | string[] | undefined) {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -144,6 +150,39 @@ export default function ScanResultScreen() {
   );
   const [points, setPoints] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [scrapCategoryStatus, setScrapCategoryStatus] =
+    useState<ScrapCategoryStatus>("checking");
+
+  useEffect(() => {
+    if (!itemData) return;
+    let active = true;
+    getScrapMaterialPrices()
+      .then((materials) => {
+        if (!active) return;
+        const categoryId = Number(itemData.categoryId);
+        const scrapMaterialId = Number(itemData.scrapMaterialId);
+        const hasAvailableMaterial = materials.some(
+          (material) =>
+            (Number.isInteger(categoryId) &&
+              categoryId > 0 &&
+              Number(material.category_id) === categoryId) ||
+            (Number.isInteger(scrapMaterialId) &&
+              scrapMaterialId > 0 &&
+              material.id === scrapMaterialId),
+        );
+        setScrapCategoryStatus(
+          hasAvailableMaterial ? "available" : "unavailable",
+        );
+      })
+      .catch((error) => {
+        console.error("CHECK SCAN SCRAP CATEGORY ERROR:", error);
+        if (active) setScrapCategoryStatus("error");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [itemData]);
 
   const isProcessed = status === "done" || status === "posted";
 
@@ -316,7 +355,10 @@ export default function ScanResultScreen() {
                   <View style={[styles.tag, styles.tagCategory]}>
                     <Ionicons name="pricetag" size={14} color="#087A45" />
                     <Text style={styles.tagCategoryText}>
-                      Danh mục: {translateCategory(itemData.category) || "—"}
+                      Danh mục:{" "}
+                      {translateCategory(
+                        itemData.categoryDisplayName || itemData.category,
+                      ) || "—"}
                     </Text>
                   </View>
                   <View style={[styles.tag, styles.tagType]}>
@@ -412,6 +454,26 @@ export default function ScanResultScreen() {
             <Ionicons name="flash" size={23} color="#0B8A50" />
             <Text style={styles.actionsTitle}>Hành động tiếp theo</Text>
           </View>
+          {scrapCategoryStatus === "unavailable" ? (
+            <View style={styles.unsupportedNotice}>
+              <Ionicons
+                name="information-circle"
+                size={20}
+                color="#B45309"
+              />
+              <Text style={styles.unsupportedText}>
+                Vật liệu nhận diện được hiện chưa hỗ trợ đăng bán
+              </Text>
+            </View>
+          ) : scrapCategoryStatus === "checking" ? (
+            <Text style={styles.categoryCheckText}>
+              Đang kiểm tra danh mục phế liệu...
+            </Text>
+          ) : scrapCategoryStatus === "error" ? (
+            <Text style={styles.categoryCheckError}>
+              Không thể kiểm tra danh mục phế liệu. Vui lòng thử lại sau.
+            </Text>
+          ) : null}
           {status === "done" ? (
             <View style={styles.processedBox}>
               <Ionicons name="checkmark-circle" size={20} color="#047857" />
@@ -445,9 +507,20 @@ export default function ScanResultScreen() {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.actionButton, styles.postButton]}
+              style={[
+                styles.actionButton,
+                styles.postButton,
+                (loading ||
+                  status === "posted" ||
+                  scrapCategoryStatus !== "available") &&
+                  styles.disabledButton,
+              ]}
               onPress={goCreatePost}
-              disabled={loading || status === "posted"}
+              disabled={
+                loading ||
+                status === "posted" ||
+                scrapCategoryStatus !== "available"
+              }
             >
               <Ionicons name="cart" size={24} color="#087A45" />
               <Text style={[styles.actionButtonText, styles.postText]}>
@@ -741,6 +814,30 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 7,
     paddingHorizontal: 3,
+  },
+  unsupportedNotice: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    padding: 11,
+    borderRadius: 12,
+    backgroundColor: "#FEF3C7",
+  },
+  unsupportedText: {
+    flex: 1,
+    color: "#92400E",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  categoryCheckText: {
+    color: "#64748B",
+    fontSize: 12,
+    textAlign: "center",
+  },
+  categoryCheckError: {
+    color: "#B42318",
+    fontSize: 12,
+    textAlign: "center",
   },
   actionsTitle: { fontSize: 16, fontWeight: "900", color: "#14563B" },
   actionRow: { flexDirection: "row", gap: 7 },
