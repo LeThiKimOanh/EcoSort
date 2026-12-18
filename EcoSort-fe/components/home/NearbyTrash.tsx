@@ -15,6 +15,8 @@ import styles from "@/styles/home.styles";
 type Props = {
   bins?: any[];
   locationMessage?: string | null;
+  errorMessage?: string | null;
+  mode?: "latest" | "nearby";
   categories?: {
     items?: {
       name?: string | null;
@@ -65,6 +67,8 @@ function getMaterialNameVi(item: any, categories: Props["categories"] = []) {
 export default function NearbyTrash({
   bins = [],
   locationMessage,
+  errorMessage,
+  mode = "nearby",
   categories = [],
 }: Props) {
   const router = useRouter();
@@ -72,10 +76,13 @@ export default function NearbyTrash({
 
   const isApprovedCollector =
     profile.role === "collector" && profile.collectorStatus === "approved";
+  const isLatest = mode === "latest";
 
   const seeAll = () =>
     router.push(
-      isApprovedCollector ? "/collector_nearby" : "/(tabs)/collection_post",
+      isApprovedCollector && !isLatest
+        ? "/collector_nearby"
+        : "/(tabs)/collection_post",
     );
 
   const openPost = (id: string | number) =>
@@ -89,9 +96,13 @@ export default function NearbyTrash({
       <View style={styles.sectionHeadingRow}>
         <View style={styles.sectionHeadingText}>
           <Text style={styles.sectionEyebrow}>KẾT NỐI CỘNG ĐỒNG</Text>
-          <Text style={styles.sectionTitle}>Bài đăng thu gom gần bạn</Text>
+          <Text style={styles.sectionTitle}>
+            {isLatest ? "Bài đăng mới nhất" : "Bài đăng thu gom gần bạn"}
+          </Text>
           <Text style={styles.sectionSubtitle}>
-            Các yêu cầu thu gom trong khu vực
+            {isLatest
+              ? "Những bài đăng thu gom vừa được chia sẻ"
+              : "Các yêu cầu thu gom trong khu vực"}
           </Text>
         </View>
 
@@ -111,13 +122,20 @@ export default function NearbyTrash({
             <Ionicons name="location-outline" size={25} color="#71956D" />
           </View>
           <Text style={styles.emptyTitle}>
-            {locationMessage
+            {errorMessage
+              ? "Không thể tải bài đăng mới nhất"
+              : locationMessage
               ? "Chưa có dữ liệu vị trí"
-              : "Chưa có bài đăng gần bạn"}
+              : isLatest
+                ? "Chưa có bài đăng mới nhất"
+                : "Chưa có bài đăng gần bạn"}
           </Text>
           <Text style={styles.emptyDescription}>
-            {locationMessage ||
-              "Khi có yêu cầu thu gom phù hợp, bài đăng sẽ xuất hiện tại đây."}
+            {errorMessage ||
+              locationMessage ||
+              (isLatest
+                ? "Các bài đăng thu gom mới sẽ xuất hiện tại đây."
+                : "Khi có yêu cầu thu gom phù hợp, bài đăng sẽ xuất hiện tại đây.")}
           </Text>
           {locationMessage ? (
             <TouchableOpacity

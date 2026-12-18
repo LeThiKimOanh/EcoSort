@@ -133,13 +133,7 @@ exports.createMaterial = async (req, res) => {
         .status(400)
         .json({ success: false, message: "Danh mục không hợp lệ." });
     }
-    if (data.isAiSupported && !data.aiLabel) {
-      return res.status(400).json({
-        success: false,
-        message: "Vật liệu hỗ trợ AI cần có nhãn AI (ai_label).",
-      });
-    }
-    if (data.isAiSupported && !data.categoryId) {
+    if (data.isAiSupported && data.aiLabel && !data.categoryId) {
       return res.status(400).json({
         success: false,
         message: "Vật liệu hỗ trợ AI cần chọn danh mục rác.",
@@ -148,7 +142,7 @@ exports.createMaterial = async (req, res) => {
 
     await client.query("BEGIN");
     let wasteItemId = null;
-    if (data.isAiSupported) {
+    if (data.isAiSupported && data.aiLabel) {
       const item = await client.query(
         `INSERT INTO waste_items (name, category_id, is_recyclable, ai_label, description)
          VALUES ($1, $2, $3, $4, $5) RETURNING id`,
@@ -245,13 +239,11 @@ exports.updateMaterial = async (req, res) => {
       is_recyclable:
         req.body.is_recyclable ?? current.linked_is_recyclable ?? true,
     });
-    if (data.isAiSupported && !current.waste_item_id && !data.aiLabel) {
-      return res.status(400).json({
-        success: false,
-        message: "Vật liệu hỗ trợ AI cần có nhãn AI (ai_label).",
-      });
-    }
-    if (data.isAiSupported && !data.categoryId) {
+    if (
+      data.isAiSupported &&
+      (data.aiLabel || current.linked_ai_label) &&
+      !data.categoryId
+    ) {
       return res.status(400).json({
         success: false,
         message: "Vật liệu hỗ trợ AI cần chọn danh mục rác.",
@@ -281,7 +273,7 @@ exports.updateMaterial = async (req, res) => {
           wasteItemId,
         ],
       );
-    } else if (data.isAiSupported) {
+    } else if (data.isAiSupported && data.aiLabel) {
       const item = await client.query(
         `INSERT INTO waste_items (name, category_id, is_recyclable, ai_label, description)
          VALUES ($1,$2,$3,$4,$5) RETURNING id`,

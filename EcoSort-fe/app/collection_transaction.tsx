@@ -136,7 +136,7 @@ export default function CollectionTransactionScreen() {
   const params = useLocalSearchParams<{ postId?: string | string[] }>();
   const postId = Array.isArray(params.postId) ? params.postId[0] : params.postId;
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(postId));
   const [post, setPost] = useState<any>(null);
   const [catalog, setCatalog] = useState<ScrapMaterialPrice[]>([]);
   const [lines, setLines] = useState<WeighLine[]>([newLine()]);
@@ -153,10 +153,7 @@ export default function CollectionTransactionScreen() {
   const sharingThis = !!postId && sharingPostIds.includes(postId);
 
   useEffect(() => {
-    if (!postId) {
-      setLoading(false);
-      return;
-    }
+    if (!postId) return;
     let active = true;
     Promise.all([getCollectionPostById(postId), getScrapMaterialPrices()])
       .then(([postData, prices]) => {

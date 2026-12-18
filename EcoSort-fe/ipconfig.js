@@ -1,7 +1,6 @@
 import axios from "axios";
 
-// Thay 192.168.1.X bằng đúng địa chỉ IPv4
-const BASE_URL = "http://192.168.1.7:3000";
+const BASE_URL = "http://192.168.1.116:3000";
 
 const apiClient = axios.create({
   baseURL: BASE_URL,

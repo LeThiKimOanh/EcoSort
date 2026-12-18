@@ -1,5 +1,12 @@
 import React, { useRef, useState, useEffect, useCallback } from "react";
-import { View, StyleSheet, Alert, Platform } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Alert,
+  Platform,
+  LayoutChangeEvent,
+} from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -13,6 +20,29 @@ import Constants from "expo-constants";
 import { getWasteCategoriesAPI } from "../services/waste.service";
 import { uploadImage } from "../services/upload.service";
 import api from "@/constants/api";
+// Thêm dòng import này ở đầu file app/camera.tsx:
+import * as ImageManipulator from "expo-image-manipulator";
+// Ngưỡng tự tin tối ưu khớp với mô hình YOLO11n v3
+const MIN_CONFIDENCE = 0.4;
+
+// Bảng màu hiển thị khung Bounding Box theo từng nhóm rác
+const CATEGORY_COLORS: Record<string, string> = {
+  plastic: "#3B82F6", // Xanh dương
+  metal: "#F59E0B", // Vàng cam
+  paper: "#10B981", // Xanh lá
+  cardboard: "#8B5CF6", // Tím
+  glass: "#06B6D4", // Xanh ngọc
+  other: "#EF4444", // Đỏ
+};
+
+export interface DetectionItem {
+  bbox: [number, number, number, number]; // [x1, y1, x2, y2]
+  prediction: string;
+  category: string;
+  item_name: string;
+  item_name_en?: string;
+  confidence: number;
+}
 
 function resolveMlBaseUrl(): string {
   const strip = (s: string) => s.trim().replace(/\/$/, "");
@@ -41,7 +71,8 @@ function resolveMlBaseUrl(): string {
       return `${u.protocol}//${u.hostname}:5000`;
     } catch {}
   }
-  return "http://192.168.1.7:5000";
+
+  return "http://192.168.1.116:5000";
 }
 
 const mlBaseUrl = resolveMlBaseUrl();
@@ -54,6 +85,7 @@ const mlHealthTimeoutMs = Math.min(
   20000,
   Number(process.env.EXPO_PUBLIC_ML_HEALTH_TIMEOUT_MS) || 12000,
 );
+
 async function ensureMlReachable(): Promise<void> {
   try {
     await axios.get(`${mlBaseUrl}/health`, {
@@ -74,13 +106,12 @@ async function ensureMlReachable(): Promise<void> {
 
 async function postPredict(formData: FormData): Promise<any> {
   try {
-    const res = await axios.post<{ prediction?: string; confidence?: number }>(
-      `${mlBaseUrl}/predict`,
-      formData,
-      {
-        timeout: mlTimeoutMs,
+    const res = await axios.post(`${mlBaseUrl}/predict`, formData, {
+      timeout: mlTimeoutMs,
+      headers: {
+        "Content-Type": "multipart/form-data",
       },
-    );
+    });
     return res.data;
   } catch (e: unknown) {
     if (isAxiosError(e)) {
@@ -90,7 +121,7 @@ async function postPredict(formData: FormData): Promise<any> {
         /timed out/i.test(String(e.cause ?? ""));
       if (timedOut) {
         throw new Error(
-          `Hết thời gian chờ model (${mlTimeoutMs / 1000}s). Flask có chạy nhưng /predict không trả lời — xem terminal Flask có log "invoke xong" không; model có thể treo hoặc ảnh quá lớn.`,
+          `Hết thời gian chờ model (${mlTimeoutMs / 1000}s). Flask có chạy nhưng /predict không trả lời — xem terminal Flask có log lỗi hoặc ảnh quá lớn không.`,
         );
       }
       const status = e.response?.status;
@@ -108,7 +139,8 @@ async function postPredict(formData: FormData): Promise<any> {
     throw e;
   }
 }
-function normalizeDetectionsFromAi(aiData: any) {
+
+function normalizeDetectionsFromAi(aiData: any): DetectionItem[] {
   if (!aiData || typeof aiData !== "object") {
     throw new Error("AI trả về dữ liệu không hợp lệ");
   }
@@ -118,12 +150,26 @@ function normalizeDetectionsFromAi(aiData: any) {
   }
 
   if (Array.isArray(aiData.detections) && aiData.detections.length > 0) {
-    return aiData.detections;
+    return aiData.detections.map((item: any) => ({
+      bbox:
+        Array.isArray(item.bbox) && item.bbox.length === 4
+          ? item.bbox
+          : [0, 0, 0, 0],
+      prediction: item.prediction || "rac_sinh_hoat",
+      category: item.category || "other",
+      item_name: item.item_name || item.prediction || "Rác hỗn hợp",
+      item_name_en: item.item_name_en || item.prediction || "Other",
+      confidence: Number(item.confidence || 0),
+    }));
   }
+
   if (aiData.prediction) {
     return [
       {
+        bbox: [0, 0, 0, 0],
         prediction: aiData.prediction,
+        category: aiData.category || "other",
+        item_name: aiData.item_name || aiData.prediction,
         confidence: Number(aiData.confidence || 0),
       },
     ];
@@ -141,8 +187,13 @@ export default function CameraScreen() {
   const [isFlashOn, setIsFlashOn] = useState(false);
   const [isDetecting, setIsDetecting] = useState(false);
   const [detectedItem, setDetectedItem] = useState<any>(null);
-
   const [categories, setCategories] = useState<any[]>([]);
+
+  // Kích thước khung hiển thị Camera trên màn hình để scale Bounding Box
+  const [containerLayout, setContainerLayout] = useState({
+    width: 0,
+    height: 0,
+  });
 
   const router = useRouter();
 
@@ -189,76 +240,139 @@ export default function CameraScreen() {
     fetchCategories,
   ]);
 
+  const handleContainerLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setContainerLayout({ width, height });
+  };
+
+  /**
+   * Hàm xử lý chung kết quả từ AI cho cả chụp ảnh trực tiếp và chọn ảnh từ thư viện
+   */
+  const processAiResult = async (
+    aiData: any,
+    uploadedImageUrl: string,
+    imageWidth: number,
+    imageHeight: number,
+  ) => {
+    const detections = normalizeDetectionsFromAi(aiData);
+
+    // Lọc các vật thể đạt ngưỡng tự tin và sắp xếp từ cao xuống thấp
+    const validDetections = detections
+      .filter((d) => d.confidence >= MIN_CONFIDENCE)
+      .sort((a, b) => b.confidence - a.confidence);
+
+    if (validDetections.length === 0) {
+      Alert.alert(
+        "Độ chính xác thấp",
+        "Chưa nhận diện rõ vật thể. Vui lòng chụp gần hơn hoặc đảm bảo đủ ánh sáng.",
+      );
+      return;
+    }
+
+    const bestDetection = validDetections[0];
+
+    // Cập nhật state để vẽ preview Bounding Box ngay trên màn hình Camera
+    setDetectedItem({
+      label: bestDetection.prediction,
+      itemName: bestDetection.item_name,
+      category: bestDetection.category,
+      confidence: bestDetection.confidence,
+      count: validDetections.length,
+      detections: validDetections,
+      imageSize: { width: imageWidth, height: imageHeight },
+    });
+
+    // Gửi vật thể chính (và danh sách detections) lên Backend lưu lịch sử quét
+    const scanRes = await api.post("/scan", {
+      imageUrl: uploadedImageUrl,
+      label: bestDetection.prediction,
+      itemName: bestDetection.item_name,
+      category: bestDetection.category,
+      confidence: bestDetection.confidence,
+      detections: validDetections,
+    });
+
+    const scanData = scanRes.data.data;
+    const scanId = scanRes.data.scanId;
+
+    // Đợi 450ms để người dùng kịp nhìn thấy khung Bounding Box hiện lên trên vật thể trước khi chuyển trang
+    await new Promise((resolve) => setTimeout(resolve, 450));
+
+    router.push({
+      pathname: "/scan_result",
+      params: {
+        scanId: String(scanId),
+        itemData: JSON.stringify(scanData),
+        imageUri: uploadedImageUrl,
+        detections: JSON.stringify(validDetections),
+        imageSize: JSON.stringify({ width: imageWidth, height: imageHeight }),
+      },
+    });
+  };
+
   const takePicture = async () => {
-    if (!cameraRef.current) return;
+    if (!cameraRef.current || isDetecting) return;
 
     try {
       setIsDetecting(true);
+      setDetectedItem(null);
 
       const photo = await cameraRef.current.takePictureAsync({
-        quality: 0.7,
+        quality: 0.8,
+        exif: false,
       });
 
-      console.log("Captured:", photo.uri);
-      console.log("Uploading image...");
+      if (!photo?.uri) {
+        throw new Error("Không chụp được ảnh từ camera");
+      }
 
-      const uploadedImageUrl = await uploadImage(photo.uri);
+      // Tính toán vùng cắt gọn khớp với khung quét trung tâm trên màn hình
+      // Đồng thời chạy qua ImageManipulator để chuẩn hóa hướng xoay ảnh (hết lỗi lệch Bounding Box)
+      const imgW = photo.width || 1080;
+      const imgH = photo.height || 1920;
 
-      console.log("Uploaded URL:", uploadedImageUrl);
+      const cropW = Math.round(imgW * 0.76);
+      const cropH = Math.round(imgH * 0.62);
+      const originX = Math.max(0, Math.round((imgW - cropW) / 2));
+      const originY = Math.max(0, Math.round((imgH - cropH) / 2.2));
+
+      const processedPhoto = await ImageManipulator.manipulateAsync(
+        photo.uri,
+        [
+          {
+            crop: {
+              originX,
+              originY,
+              width: cropW,
+              height: cropH,
+            },
+          },
+        ],
+        {
+          compress: 0.85,
+          format: ImageManipulator.SaveFormat.JPEG,
+        },
+      );
+
+      // Dùng ảnh đã cắt gọn (processedPhoto) cho cả upload và AI predict để tọa độ bbox khớp 100%
+      const uploadedImageUrl = await uploadImage(processedPhoto.uri);
 
       const formData = new FormData();
-
       formData.append("file", {
-        uri: photo.uri,
+        uri: processedPhoto.uri,
         name: "image.jpg",
         type: "image/jpeg",
       } as any);
 
       await ensureMlReachable();
-
       const aiData = await postPredict(formData);
 
-      console.log("AI result:", aiData);
-
-      /* DETECTIONS */
-      const detections = normalizeDetectionsFromAi(aiData);
-
-      /* BEST CONFIDENCE */
-      const bestDetection = detections.reduce(
-        (best: any, current: any) =>
-          current.confidence > best.confidence ? current : best,
-        detections[0],
+      await processAiResult(
+        aiData,
+        uploadedImageUrl,
+        processedPhoto.width,
+        processedPhoto.height,
       );
-
-      const prediction = bestDetection.prediction;
-
-      const confidence = bestDetection.confidence;
-
-      console.log("BEST DETECTION:", bestDetection);
-      setDetectedItem({
-        label: prediction,
-
-        confidence: confidence,
-
-        detections,
-      });
-      const scanRes = await api.post("/scan", {
-        imageUrl: uploadedImageUrl,
-        label: prediction,
-        confidence: confidence,
-      });
-      const { scanId } = scanRes.data;
-      console.log("SCAN RAW:", scanRes.data);
-      const scanData = scanRes.data.data;
-
-      router.push({
-        pathname: "/scan_result",
-        params: {
-          scanId: String(scanId),
-          itemData: JSON.stringify(scanData),
-          imageUri: uploadedImageUrl,
-        },
-      });
     } catch (error: any) {
       const msg =
         error?.response?.data?.message ||
@@ -270,94 +384,47 @@ export default function CameraScreen() {
       setIsDetecting(false);
     }
   };
+
   const pickImage = async () => {
+    if (isDetecting) return;
+
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
-
-        allowsEditing: true,
-
-        aspect: [4, 3],
-
-        quality: 1,
+        allowsEditing: false, // Tắt cắt ảnh để giữ trọn khung hình khi chụp nhiều vật thể
+        quality: 0.85,
       });
-      if (result.canceled) return;
+
+      if (result.canceled || !result.assets?.[0]) return;
+
       setIsDetecting(true);
-      const imageUri = result.assets[0].uri;
-      console.log("Picked:", imageUri);
-      const uploadedImageUrl = await uploadImage(imageUri);
+      setDetectedItem(null);
 
-      console.log("Uploaded URL:", uploadedImageUrl);
+      const asset = result.assets[0];
+      const uploadedImageUrl = await uploadImage(asset.uri);
+
       const formData = new FormData();
-
       formData.append("file", {
-        uri: imageUri,
+        uri: asset.uri,
         name: "gallery.jpg",
         type: "image/jpeg",
       } as any);
+
       await ensureMlReachable();
       const aiData = await postPredict(formData);
 
-      console.log("AI result:", aiData);
-
-      const detections = normalizeDetectionsFromAi(aiData);
-      const bestDetection = detections.reduce(
-        (best: any, current: any) =>
-          current.confidence > best.confidence ? current : best,
-        detections[0],
+      await processAiResult(
+        aiData,
+        uploadedImageUrl,
+        asset.width || 1080,
+        asset.height || 1080,
       );
-      if (bestDetection.confidence < 0.6) {
-        Alert.alert(
-          "Độ chính xác thấp",
-          "Ảnh chưa rõ. Vui lòng chọn ảnh khác hoặc chụp gần vật thể hơn.",
-        );
-
-        return;
-      }
-
-      const prediction = bestDetection.prediction;
-
-      const confidence = bestDetection.confidence;
-
-      console.log("BEST DETECTION:", bestDetection);
-
-      setDetectedItem({
-        label: prediction,
-
-        confidence,
-
-        detections,
-      });
-      const scanRes = await api.post("/scan", {
-        imageUrl: uploadedImageUrl,
-
-        label: prediction,
-
-        confidence,
-      });
-
-      const scanData = scanRes.data.data;
-
-      const scanId = scanRes.data.scanId;
-      router.push({
-        pathname: "/scan_result",
-
-        params: {
-          scanId: String(scanId),
-
-          itemData: JSON.stringify(scanData),
-
-          imageUri: uploadedImageUrl,
-        },
-      });
     } catch (error: any) {
       const msg =
         error?.response?.data?.message ||
         error?.message ||
         "Không thể nhận diện ảnh";
-
       console.error("PICK IMAGE ERROR:", error);
-
       Alert.alert("Lỗi", msg);
     } finally {
       setIsDetecting(false);
@@ -365,17 +432,78 @@ export default function CameraScreen() {
   };
 
   const toggleFlash = () => {
-    setIsFlashOn(!isFlashOn);
+    setIsFlashOn((prev) => !prev);
   };
 
   const handleClose = () => {
     router.back();
   };
 
-  const handleInfoPress = () => {};
+  const handleInfoPress = () => {
+    Alert.alert(
+      "Hướng dẫn quét rác",
+      "Đưa từng món rác vào giữa khung hình. Nếu chụp nhiều món cùng lúc, hãy xếp gọn các món cùng loại thay vì chụp một đống rác lớn chồng chất.",
+    );
+  };
 
   const handleActionButtonPress = (action: string) => {
     Alert.alert("Action", `You pressed ${action}`);
+  };
+
+  /**
+   * Tính toán tọa độ vẽ Bounding Box tương ứng với kích thước màn hình điện thoại
+   */
+  const renderBoundingBoxes = () => {
+    if (
+      !detectedItem?.detections ||
+      !detectedItem?.imageSize ||
+      containerLayout.width === 0 ||
+      containerLayout.height === 0
+    ) {
+      return null;
+    }
+
+    const { width: imgW, height: imgH } = detectedItem.imageSize;
+    const scaleX = containerLayout.width / imgW;
+    const scaleY = containerLayout.height / imgH;
+
+    return (
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        {detectedItem.detections.map((det: DetectionItem, index: number) => {
+          const [x1, y1, x2, y2] = det.bbox;
+          if (x2 <= x1 || y2 <= y1) return null;
+
+          const left = x1 * scaleX;
+          const top = y1 * scaleY;
+          const width = (x2 - x1) * scaleX;
+          const height = (y2 - y1) * scaleY;
+          const boxColor = CATEGORY_COLORS[det.category] || "#10B981";
+          const percent = Math.round(det.confidence * 100);
+
+          return (
+            <View
+              key={`${det.prediction}-${index}`}
+              style={[
+                styles.boundingBox,
+                {
+                  left,
+                  top,
+                  width,
+                  height,
+                  borderColor: boxColor,
+                },
+              ]}
+            >
+              <View style={[styles.labelBadge, { backgroundColor: boxColor }]}>
+                <Text style={styles.labelText} numberOfLines={1}>
+                  {det.item_name} ({percent}%)
+                </Text>
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    );
   };
 
   if (!permission) return <View style={styles.container} />;
@@ -383,7 +511,7 @@ export default function CameraScreen() {
     return <CameraPermission onRequestPermission={requestPermission} />;
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} onLayout={handleContainerLayout}>
       <Stack.Screen
         options={{
           headerShown: false,
@@ -397,6 +525,10 @@ export default function CameraScreen() {
         ref={cameraRef}
         flash={isFlashOn ? "on" : "off"}
       />
+
+      {/* Lớp vẽ Bounding Box cho tất cả các vật thể nhận diện được */}
+      {renderBoundingBoxes()}
+
       <SafeAreaView style={styles.overlay}>
         <CameraHeader onClose={handleClose} onInfo={handleInfoPress} />
         <ScannerFrame
@@ -417,6 +549,7 @@ export default function CameraScreen() {
     </View>
   );
 }
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -433,7 +566,30 @@ const styles = StyleSheet.create({
     left: 0,
     flex: 1,
     justifyContent: "space-between",
-    backgroundColor: "rgba(0,0,0,0.3)",
+    backgroundColor: "rgba(0,0,0,0.25)",
+    zIndex: 2,
+  },
+  boundingBox: {
+    position: "absolute",
+    borderWidth: 2.5,
+    borderRadius: 8,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
     zIndex: 1,
+  },
+  labelBadge: {
+    position: "absolute",
+    top: -24,
+    left: -2,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderTopLeftRadius: 6,
+    borderTopRightRadius: 6,
+    borderBottomRightRadius: 6,
+    maxWidth: 220,
+  },
+  labelText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "700",
   },
 });

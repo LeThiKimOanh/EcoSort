@@ -120,6 +120,11 @@ router.patch(
   adminJwtRequired,
   adminCollectorSubscriptionController.adjustDates,
 );
+router.get(
+  "/collectors/:userId/ratings",
+  adminJwtRequired,
+  revokeController.listCollectorRatings,
+);
 router.post(
   "/collectors/:userId/revoke",
   adminJwtRequired,

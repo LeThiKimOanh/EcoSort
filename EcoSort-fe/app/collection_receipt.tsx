@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -339,15 +339,18 @@ function RatingDetailModal({
   const [avatarFailed, setAvatarFailed] = useState(false);
   const stars = rating?.stars || 0;
 
-  useEffect(() => {
-    if (visible) setAvatarFailed(false);
-  }, [visible, collectorAvatar]);
   const { chips, body } = splitRatingNote(rating?.comment);
   const avatarUrl = collectorAvatar ? resolveAvatarDisplayUrl(collectorAvatar) : "";
   const when = rating?.createdAt ? new Date(rating.createdAt).toLocaleString("vi-VN") : "";
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+      onShow={() => setAvatarFailed(false)}
+    >
       <View style={styles.detailBackdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={styles.detailCard}>

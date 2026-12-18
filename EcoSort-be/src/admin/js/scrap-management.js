@@ -252,7 +252,7 @@ function syncAiFields() {
     $("materialAiSupported").checked ||
     editingMaterialIsAi;
   $("aiLabelField").hidden = !enabled;
-  $("materialAiLabel").required = enabled;
+  $("materialAiLabel").required = false;
   $("aiSupportRow").hidden = activeScope === "ai";
   if (activeScope === "ai") $("materialAiSupported").checked = true;
 }
@@ -289,15 +289,13 @@ async function saveMaterial(event) {
     errorEl.textContent = "Giá tối thiểu không được lớn hơn giá tối đa.";
     return;
   }
-  const isAiSupported =
+  const wantsAiSupport =
     activeScope === "ai" ||
     $("materialAiSupported").checked ||
     editingMaterialIsAi;
-  if (isAiSupported && !$("materialAiLabel").value.trim()) {
-    errorEl.textContent =
-      "Vui lòng nhập nhãn AI tương ứng với mô hình nhận diện.";
-    return;
-  }
+  const hasAiLabel = Boolean($("materialAiLabel").value.trim());
+  const isAiSupported =
+    editingMaterialIsAi || (wantsAiSupport && hasAiLabel);
   const body = new FormData();
   body.append("name", $("materialName").value.trim());
   body.append("category_id", $("materialCategory").value);
@@ -317,6 +315,8 @@ async function saveMaterial(event) {
     return;
   }
   const wasEditing = Boolean(editingMaterialId);
+  const showAllScopeAfterCreate =
+    !wasEditing && activeScope === "ai" && !isAiSupported;
   const saveButton = $("saveMaterialBtn");
   saveButton.disabled = true;
   saveButton.innerHTML =
@@ -328,8 +328,15 @@ async function saveMaterial(event) {
     if (!response?.success)
       throw new Error(response?.message || "Không thể lưu vật liệu.");
     closeDrawer();
+    if (showAllScopeAfterCreate) switchMaterialScope("all", true);
     await loadMaterials();
-    showToast(wasEditing ? "Đã cập nhật vật liệu." : "Đã thêm vật liệu.");
+    showToast(
+      wasEditing
+        ? "Đã cập nhật vật liệu."
+        : showAllScopeAfterCreate
+          ? "Đã thêm phế liệu chưa liên kết nhãn AI."
+          : "Đã thêm vật liệu.",
+    );
   } catch (error) {
     console.error("SAVE SCRAP MATERIAL ERROR:", error);
     errorEl.textContent = error.message || "Lưu vật liệu thất bại.";

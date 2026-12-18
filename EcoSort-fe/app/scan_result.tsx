@@ -9,11 +9,11 @@ import {
   Dimensions,
   Alert,
   Pressable,
+  LayoutChangeEvent,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams, Stack } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 
 import WasteBinSuggestion from "../components/scan/WasteBinSuggestion";
 import { binWaste } from "../services/waste_action.service";
@@ -29,6 +29,15 @@ const COLORS = {
   textMuted: "#6B807A",
   cardBg: "#FFFFFF",
   border: "#E1E8E6",
+};
+
+const CATEGORY_BOX_COLORS: Record<string, string> = {
+  plastic: "#2563EB", // Xanh dương
+  metal: "#D97706", // Vàng cam
+  paper: "#059669", // Xanh lá
+  cardboard: "#7C3AED", // Tím
+  glass: "#0891B2", // Xanh ngọc
+  other: "#DC2626", // Đỏ
 };
 
 const ITEM_NAME_VI: Record<string, string> = {
@@ -54,6 +63,21 @@ const ITEM_NAME_VI: Record<string, string> = {
   food: "Thức ăn thừa",
   "food waste": "Rác thực phẩm",
   can: "Lon kim loại",
+  // 14 lớp model YOLO11 mới
+  thung_carton: "Thùng carton",
+  hop_bia_mong: "Hộp bìa mỏng",
+  chai_thuy_tinh: "Chai thủy tinh",
+  hu_ly_thuy_tinh: "Hũ / Ly thủy tinh",
+  lon_nhom: "Lon nhôm",
+  hop_thiec: "Hộp thiếc",
+  kim_loai_khac: "Kim loại khác",
+  giay_van_phong: "Giấy văn phòng",
+  bao_tap_chi: "Báo / Tạp chí",
+  ly_tui_giay: "Ly / Túi giấy",
+  chai_nhua: "Chai nhựa",
+  tui_nilon: "Túi nilon",
+  hop_binh_nhua: "Hộp / Bình nhựa",
+  rac_sinh_hoat: "Rác sinh hoạt",
 };
 
 const CATEGORY_NAME_VI: Record<string, string> = {
@@ -90,6 +114,20 @@ const translateCategory = (value?: string) => {
 const translateType = (value?: string) => {
   if (!value) return "";
   return TYPE_NAME_VI[value.toLowerCase()] || value;
+};
+
+type DetectionItem = {
+  bbox: [number, number, number, number];
+  prediction: string;
+  category: string;
+  item_name: string;
+  item_name_en?: string;
+  confidence: number;
+};
+
+type ImageSize = {
+  width: number;
+  height: number;
 };
 
 type ScanResult = {
@@ -143,7 +181,32 @@ export default function ScanResultScreen() {
     }
   }, [params.itemData]);
 
+  // Danh sách toàn bộ vật thể từ YOLO11
+  const detections: DetectionItem[] = useMemo(() => {
+    try {
+      const raw = paramString(params.detections);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }, [params.detections]);
+
+  // Kích thước ảnh gốc để quy đổi tọa độ Bounding Box
+  const imageSize: ImageSize | null = useMemo(() => {
+    try {
+      const raw = paramString(params.imageSize);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, [params.imageSize]);
+
   const imageUri = paramString(params.imageUri) ?? "";
+
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [imageBoxLayout, setImageBoxLayout] = useState({ width: 0, height: 0 });
+  const [showBoxes, setShowBoxes] = useState(true);
 
   const [status, setStatus] = useState<ActionState>(() =>
     resolveInitialStatus(priorActionType),
@@ -153,14 +216,30 @@ export default function ScanResultScreen() {
   const [scrapCategoryStatus, setScrapCategoryStatus] =
     useState<ScrapCategoryStatus>("checking");
 
+  // Vật thể đang được chọn để hiển thị chi tiết
+  const activeDetection = detections[selectedIndex] || null;
+
+  const displayData: ScanResult | null = useMemo(() => {
+    if (!itemData) return null;
+    if (!activeDetection || selectedIndex === 0) return itemData;
+
+    return {
+      ...itemData,
+      name: activeDetection.item_name || activeDetection.prediction,
+      category: activeDetection.category || itemData.category,
+      categoryDisplayName: undefined,
+      matchPercentage: Math.round((activeDetection.confidence || 0) * 100),
+    };
+  }, [itemData, activeDetection, selectedIndex]);
+
   useEffect(() => {
-    if (!itemData) return;
+    if (!displayData) return;
     let active = true;
     getScrapMaterialPrices()
       .then((materials) => {
         if (!active) return;
-        const categoryId = Number(itemData.categoryId);
-        const scrapMaterialId = Number(itemData.scrapMaterialId);
+        const categoryId = Number(displayData.categoryId);
+        const scrapMaterialId = Number(displayData.scrapMaterialId);
         const hasAvailableMaterial = materials.some(
           (material) =>
             (Number.isInteger(categoryId) &&
@@ -182,11 +261,11 @@ export default function ScanResultScreen() {
     return () => {
       active = false;
     };
-  }, [itemData]);
+  }, [displayData]);
 
   const isProcessed = status === "done" || status === "posted";
 
-  if (!itemData) {
+  if (!displayData) {
     return (
       <>
         <Stack.Screen options={{ headerShown: false }} />
@@ -198,6 +277,107 @@ export default function ScanResultScreen() {
       </>
     );
   }
+
+  const handleImageBoxLayout = (e: LayoutChangeEvent) => {
+    const { width: boxW, height: boxH } = e.nativeEvent.layout;
+    setImageBoxLayout({ width: boxW, height: boxH });
+  };
+
+  /**
+   * Tính toán chính xác khung hình thực tế của ảnh khi dùng resizeMode="contain"
+   * để vẽ Bounding Box khớp 100% lên từng vật thể trên ảnh
+   */
+  const renderBoundingBoxes = () => {
+    if (
+      !showBoxes ||
+      detections.length === 0 ||
+      !imageSize ||
+      imageSize.width <= 0 ||
+      imageSize.height <= 0 ||
+      imageBoxLayout.width <= 0 ||
+      imageBoxLayout.height <= 0
+    ) {
+      return null;
+    }
+
+    const containerW = imageBoxLayout.width;
+    const containerH = imageBoxLayout.height;
+    const imgRatio = imageSize.width / imageSize.height;
+    const containerRatio = containerW / containerH;
+
+    let renderedW = containerW;
+    let renderedH = containerH;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    if (imgRatio > containerRatio) {
+      renderedW = containerW;
+      renderedH = containerW / imgRatio;
+      offsetY = (containerH - renderedH) / 2;
+    } else {
+      renderedH = containerH;
+      renderedW = containerH * imgRatio;
+      offsetX = (containerW - renderedW) / 2;
+    }
+
+    const scaleX = renderedW / imageSize.width;
+    const scaleY = renderedH / imageSize.height;
+
+    return (
+      <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+        {detections.map((det, idx) => {
+          const [x1, y1, x2, y2] = det.bbox || [0, 0, 0, 0];
+          if (x2 <= x1 || y2 <= y1) return null;
+
+          const left = offsetX + x1 * scaleX;
+          const top = offsetY + y1 * scaleY;
+          const boxW = (x2 - x1) * scaleX;
+          const boxH = (y2 - y1) * scaleY;
+
+          const isSelected = idx === selectedIndex;
+          const color = CATEGORY_BOX_COLORS[det.category] || "#08A35B";
+          const percent = Math.round((det.confidence || 0) * 100);
+
+          return (
+            <Pressable
+              key={`${det.prediction}-${idx}`}
+              onPress={() => setSelectedIndex(idx)}
+              style={[
+                styles.boundingBox,
+                {
+                  left,
+                  top,
+                  width: boxW,
+                  height: boxH,
+                  borderColor: color,
+                  borderWidth: isSelected ? 3 : 1.8,
+                  backgroundColor: isSelected
+                    ? "rgba(255, 255, 255, 0.14)"
+                    : "transparent",
+                  zIndex: isSelected ? 10 : 5,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.boxLabelBadge,
+                  {
+                    backgroundColor: color,
+                    top: top < 24 ? 2 : -22,
+                  },
+                ]}
+              >
+                <Text style={styles.boxLabelText} numberOfLines={1}>
+                  #{idx + 1} {translateItem(det.item_name || det.prediction)}{" "}
+                  {percent}%
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  };
 
   const handleBin = async () => {
     if (isProcessed || loading) return;
@@ -223,52 +403,10 @@ export default function ScanResultScreen() {
       pathname: "/create_post",
       params: {
         scanId: String(scanId),
-        itemData: JSON.stringify(itemData),
+        itemData: JSON.stringify(displayData),
         imageUri,
       },
     });
-  };
-
-  const renderPrimaryAction = () => {
-    if (status === "done") {
-      return (
-        <View style={styles.processedBox}>
-          <Ionicons name="checkmark-circle" size={22} color="#047857" />
-          <Text style={styles.processedTitle}>Đã xử lý</Text>
-          <Text style={styles.processedSub}>
-            {fromHistory
-              ? "Rác đã được bỏ vào thùng đúng cách"
-              : points > 0
-                ? `+${points} điểm xanh 🌱`
-                : "Rác đã được bỏ vào thùng đúng cách"}
-          </Text>
-        </View>
-      );
-    }
-
-    if (status === "posted") {
-      return (
-        <View style={[styles.processedBox, styles.processedBoxPosted]}>
-          <Ionicons name="newspaper" size={22} color="#1D4ED8" />
-          <Text style={[styles.processedTitle, styles.processedTitlePosted]}>
-            Đã xử lý
-          </Text>
-          <Text style={styles.processedSub}>Đã tạo bài đăng thu gom</Text>
-        </View>
-      );
-    }
-
-    return (
-      <TouchableOpacity
-        style={[styles.primaryButton, loading && styles.disabledButton]}
-        onPress={handleBin}
-        disabled={loading}
-      >
-        <Text style={styles.primaryButtonText}>
-          {loading ? "Đang xử lý..." : "🗑️ Bỏ vào thùng"}
-        </Text>
-      </TouchableOpacity>
-    );
   };
 
   return (
@@ -289,7 +427,9 @@ export default function ScanResultScreen() {
               {fromHistory ? "Chi tiết phân loại" : "Kết quả nhận diện"}
             </Text>
             <Text style={styles.headerSub}>
-              🌱 AI giúp bạn phân loại rác chính xác hơn
+              {detections.length > 1
+                ? `🌱 Phát hiện ${detections.length} vật thể trong ảnh`
+                : "🌱 AI giúp bạn phân loại rác chính xác hơn"}
             </Text>
           </View>
 
@@ -300,28 +440,115 @@ export default function ScanResultScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
+          {/* Khung hiển thị ảnh kèm Bounding Box */}
           <View style={styles.imageContainer}>
-            {imageUri ? (
-              <Image
-                source={{ uri: imageUri }}
-                style={styles.mainImage}
-                resizeMode="cover"
-              />
-            ) : (
-              <View style={[styles.mainImage, styles.imagePlaceholder]}>
-                <Ionicons name="image-outline" size={42} color="#8AA497" />
-                <Text style={styles.imagePlaceholderText}>
-                  Không có ảnh minh họa
-                </Text>
-              </View>
-            )}
-            <View style={styles.imageOverlay}>
-              <Ionicons name="search-outline" size={16} color="#FFFFFF" />
-              <Text style={styles.imageOverlayText}>Ảnh vừa quét</Text>
+            <View
+              style={styles.imageInnerWrapper}
+              onLayout={handleImageBoxLayout}
+            >
+              {imageUri ? (
+                <Image
+                  source={{ uri: imageUri }}
+                  style={styles.mainImage}
+                  resizeMode="contain"
+                />
+              ) : (
+                <View style={[styles.mainImage, styles.imagePlaceholder]}>
+                  <Ionicons name="image-outline" size={42} color="#8AA497" />
+                  <Text style={styles.imagePlaceholderText}>
+                    Không có ảnh minh họa
+                  </Text>
+                </View>
+              )}
+
+              {/* Vẽ khung Bounding Box lên trên ảnh */}
+              {renderBoundingBoxes()}
+
+              {/* Nút bật/tắt khung Bounding Box */}
+              {detections.some(
+                ({ bbox }) =>
+                  Boolean(
+                    bbox &&
+                      bbox[2] > bbox[0] &&
+                      bbox[3] > bbox[1],
+                  ),
+              ) && (
+                <TouchableOpacity
+                  style={styles.toggleBoxBtn}
+                  onPress={() => setShowBoxes((prev) => !prev)}
+                >
+                  <Ionicons
+                    name={showBoxes ? "eye" : "eye-off"}
+                    size={15}
+                    color="#FFFFFF"
+                  />
+                  <Text style={styles.imageOverlayText}>
+                    {showBoxes
+                      ? `Khung nhận diện (${detections.length})`
+                      : "Hiện khung"}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
 
           <View style={styles.contentWrapper}>
+            {/* Thanh chọn nhanh khi phát hiện nhiều vật thể trong 1 ảnh */}
+            {detections.length > 1 && (
+              <View style={styles.multiObjectCard}>
+                <View style={styles.multiObjectHeader}>
+                  <Ionicons name="apps" size={18} color="#087A45" />
+                  <Text style={styles.multiObjectTitle}>
+                    Danh sách vật thể phát hiện ({detections.length} món)
+                  </Text>
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.multiObjectList}
+                >
+                  {detections.map((det, idx) => {
+                    const isSelected = idx === selectedIndex;
+                    const badgeColor =
+                      CATEGORY_BOX_COLORS[det.category] || "#08A35B";
+                    const pct = Math.round((det.confidence || 0) * 100);
+
+                    return (
+                      <TouchableOpacity
+                        key={`${det.prediction}-chip-${idx}`}
+                        onPress={() => setSelectedIndex(idx)}
+                        style={[
+                          styles.objectChip,
+                          isSelected && {
+                            backgroundColor: "#E7F6EE",
+                            borderColor: badgeColor,
+                            borderWidth: 2,
+                          },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.chipDot,
+                            { backgroundColor: badgeColor },
+                          ]}
+                        />
+                        <Text
+                          style={[
+                            styles.objectChipText,
+                            isSelected && styles.objectChipTextActive,
+                          ]}
+                        >
+                          #{idx + 1}{" "}
+                          {translateItem(det.item_name || det.prediction)} (
+                          {pct}%)
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            )}
+
             <View style={[styles.section, styles.resultCard]}>
               <View style={styles.materialIconBox}>
                 <Ionicons name="water-outline" size={54} color="#168BE1" />
@@ -330,41 +557,49 @@ export default function ScanResultScreen() {
                 <View style={styles.recyclableBadge}>
                   <Ionicons name="sync-circle" size={16} color="#FFFFFF" />
                   <Text style={styles.recyclableText}>
-                    {itemData.type?.toLowerCase() === "recyclable"
+                    {displayData.type?.toLowerCase() === "recyclable"
                       ? "Có thể tái chế"
-                      : translateType(itemData.type) || "Đã nhận diện"}
+                      : translateType(displayData.type) || "Đã nhận diện"}
                   </Text>
                 </View>
                 <Text style={styles.title} numberOfLines={2}>
-                  {translateItem(itemData.name)}
+                  {translateItem(displayData.name)}
                 </Text>
                 <Text style={styles.confidenceText}>
-                  Độ tin cậy: {itemData.matchPercentage}%
+                  Độ tin cậy: {displayData.matchPercentage}%
                 </Text>
                 <View style={styles.progressTrack}>
                   <View
                     style={[
                       styles.progressFill,
                       {
-                        width: `${Math.max(0, Math.min(100, Number(itemData.matchPercentage) || 0))}%`,
+                        width: `${Math.max(0, Math.min(100, Number(displayData.matchPercentage) || 0))}%`,
                       },
                     ]}
                   />
                 </View>
+                <Text style={styles.classificationNote}>
+                  Lưu ý: AI đang phân loại theo vật thể chính ở trung tâm. Nếu
+                  ảnh có nhiều loại rác lẫn lộn, hãy bấm{" "}
+                  <Text style={styles.classificationNoteEmphasis}>
+                    Quét lại
+                  </Text>{" "}
+                  và chụp riêng từng món.
+                </Text>
                 <View style={styles.tagsContainer}>
                   <View style={[styles.tag, styles.tagCategory]}>
                     <Ionicons name="pricetag" size={14} color="#087A45" />
                     <Text style={styles.tagCategoryText}>
                       Danh mục:{" "}
                       {translateCategory(
-                        itemData.categoryDisplayName || itemData.category,
+                        displayData.categoryDisplayName || displayData.category,
                       ) || "—"}
                     </Text>
                   </View>
                   <View style={[styles.tag, styles.tagType]}>
                     <Ionicons name="layers" size={14} color="#087A45" />
                     <Text style={styles.tagTypeText}>
-                      Loại vật liệu: {translateType(itemData.type) || "—"}
+                      Loại vật liệu: {translateType(displayData.type) || "—"}
                     </Text>
                   </View>
                 </View>
@@ -394,7 +629,7 @@ export default function ScanResultScreen() {
                   <View style={styles.impactTextWrap}>
                     <Text style={styles.impactLabel}>Giảm CO₂</Text>
                     <Text style={styles.impactValue}>
-                      {itemData.co2Saved || "—"}
+                      {displayData.co2Saved || "—"}
                     </Text>
                   </View>
                 </View>
@@ -406,7 +641,7 @@ export default function ScanResultScreen() {
                   <View style={styles.impactTextWrap}>
                     <Text style={styles.impactLabel}>Tiết kiệm nước</Text>
                     <Text style={styles.impactValue}>
-                      {itemData.waterSaved || "—"}
+                      {displayData.waterSaved || "—"}
                     </Text>
                   </View>
                 </View>
@@ -418,7 +653,7 @@ export default function ScanResultScreen() {
                   <View style={styles.impactTextWrap}>
                     <Text style={styles.impactLabel}>Thời gian phân hủy</Text>
                     <Text style={styles.impactValue}>
-                      {itemData.decomposeTime || "—"}
+                      {displayData.decomposeTime || "—"}
                     </Text>
                   </View>
                 </View>
@@ -431,7 +666,7 @@ export default function ScanResultScreen() {
                 <Text style={styles.sectionTitle}>Hướng dẫn xử lý</Text>
               </View>
               <View style={styles.instructionBody}>
-                {itemData.action
+                {displayData.action
                   ?.split(/\r?\n/)
                   .filter((line) => line.trim() !== "")
                   .map((line: string, i: number) => (
@@ -445,22 +680,22 @@ export default function ScanResultScreen() {
               </View>
             </View>
 
-            <WasteBinSuggestion category={itemData.category} />
+            <WasteBinSuggestion category={displayData.category} />
           </View>
         </ScrollView>
 
         <View style={styles.bottomBar}>
+          <Text style={styles.actionReviewNote}>
+            Kiểm tra lại phân loại vật liệu trước khi tạo bài đăng hoặc tích
+            điểm.
+          </Text>
           <View style={styles.actionsHeading}>
             <Ionicons name="flash" size={23} color="#0B8A50" />
             <Text style={styles.actionsTitle}>Hành động tiếp theo</Text>
           </View>
           {scrapCategoryStatus === "unavailable" ? (
             <View style={styles.unsupportedNotice}>
-              <Ionicons
-                name="information-circle"
-                size={20}
-                color="#B45309"
-              />
+              <Ionicons name="information-circle" size={20} color="#B45309" />
               <Text style={styles.unsupportedText}>
                 Vật liệu nhận diện được hiện chưa hỗ trợ đăng bán
               </Text>
@@ -585,10 +820,17 @@ const styles = StyleSheet.create({
   scrollContent: { paddingBottom: 230 },
   imageContainer: {
     width: "100%",
-    height: width * 0.48,
-    position: "relative",
+    height: width * 0.62,
     paddingHorizontal: 16,
     paddingTop: 4,
+  },
+  imageInnerWrapper: {
+    width: "100%",
+    height: "100%",
+    borderRadius: 24,
+    backgroundColor: "#10231C",
+    overflow: "hidden",
+    position: "relative",
   },
   imagePlaceholder: {
     backgroundColor: "#E8F0E8",
@@ -600,33 +842,86 @@ const styles = StyleSheet.create({
   mainImage: {
     width: "100%",
     height: "100%",
-    borderRadius: 24,
-    backgroundColor: "#E5F1EA",
   },
-  imageOverlay: {
+  boundingBox: {
     position: "absolute",
-    right: 26,
-    bottom: 14,
+    borderRadius: 6,
+  },
+  boxLabelBadge: {
+    position: "absolute",
+    left: -2,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
+    maxWidth: 180,
+  },
+  boxLabelText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  toggleBoxBtn: {
+    position: "absolute",
+    right: 12,
+    bottom: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: "rgba(20,38,33,0.58)",
+    backgroundColor: "rgba(20,38,33,0.72)",
     borderRadius: 20,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  imageOverlayText: { color: "#FFFFFF", fontSize: 12, fontWeight: "700" },
-  matchBadge: {
-    position: "absolute",
-    bottom: -12,
-    right: 26,
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: 18,
-    elevation: 4,
+    zIndex: 20,
   },
-  matchText: { fontSize: 12, color: COLORS.primary, fontWeight: "800" },
+  imageOverlayText: { color: "#FFFFFF", fontSize: 11, fontWeight: "700" },
+  multiObjectCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: "#E7F1EA",
+    elevation: 2,
+    gap: 8,
+  },
+  multiObjectHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  multiObjectTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#14563B",
+  },
+  multiObjectList: {
+    gap: 8,
+    paddingRight: 8,
+  },
+  objectChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#F4F8F6",
+    borderWidth: 1,
+    borderColor: "#DCE8E2",
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  chipDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+  },
+  objectChipText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#2C4A3E",
+  },
+  objectChipTextActive: {
+    color: "#087A45",
+    fontWeight: "800",
+  },
   contentWrapper: { paddingHorizontal: 14, paddingTop: 12, gap: 12 },
   section: { marginBottom: 0 },
   resultCard: {
@@ -665,6 +960,13 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     marginBottom: 10,
   },
+  classificationNote: {
+    color: "#74877E",
+    fontSize: 11,
+    lineHeight: 16,
+    marginBottom: 10,
+  },
+  classificationNoteEmphasis: { fontWeight: "800" },
   progressFill: { height: "100%", borderRadius: 8, backgroundColor: "#08A35B" },
   recyclableBadge: {
     alignSelf: "flex-start",
@@ -730,7 +1032,6 @@ const styles = StyleSheet.create({
     color: "#14563B",
     flexShrink: 1,
   },
-  impactSubtitle: { fontSize: 12, color: COLORS.primary, fontWeight: "500" },
   impactGrid: { flexDirection: "row", gap: 7 },
   impactItem: {
     flex: 1,
@@ -754,7 +1055,6 @@ const styles = StyleSheet.create({
   co2Circle: { backgroundColor: "#24A66A" },
   waterCircle: { backgroundColor: "#2498EC" },
   timeCircle: { backgroundColor: "#2FA66B" },
-  impactIcon: { fontSize: 22, marginRight: 12 },
   impactTextWrap: { alignItems: "center", flex: 1, width: "100%" },
   impactLabel: {
     fontSize: 10,
@@ -787,14 +1087,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   stepNumberText: { color: "#FFFFFF", fontSize: 12, fontWeight: "900" },
-  bulletPoint: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.primary,
-    marginTop: 7,
-    marginRight: 10,
-  },
   instructionText: { flex: 1, fontSize: 13, lineHeight: 20, color: "#243D35" },
   bottomBar: {
     position: "absolute",
@@ -808,6 +1100,12 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderColor: "#E0ECE4",
     gap: 8,
+  },
+  actionReviewNote: {
+    color: "#74877E",
+    fontSize: 11,
+    lineHeight: 15,
+    paddingHorizontal: 3,
   },
   actionsHeading: {
     flexDirection: "row",
@@ -868,15 +1166,7 @@ const styles = StyleSheet.create({
   rescanText: { color: "#087A45" },
   postText: { color: "#087A45" },
   binText: { color: "#FFFFFF" },
-  primaryButton: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: 16,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   disabledButton: { opacity: 0.6 },
-  primaryButtonText: { color: "#FFF", fontSize: 15, fontWeight: "800" },
   processedBox: {
     backgroundColor: "#ECFDF5",
     borderRadius: 14,
@@ -895,30 +1185,5 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "600",
     textAlign: "center",
-  },
-  secondaryRow: { flexDirection: "row", gap: 10 },
-  secondaryButton: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    paddingVertical: 15,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  secondaryButtonFull: {
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    paddingVertical: 15,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  secondaryButtonText: {
-    color: COLORS.textDark,
-    fontSize: 13,
-    fontWeight: "700",
   },
 });

@@ -61,7 +61,7 @@ function FlyingRibbon({
   delay,
   duration,
 }: (typeof CONFETTI)[number]) {
-  const progress = useRef(new Animated.Value(0)).current;
+  const [progress] = useState(() => new Animated.Value(0));
   const { height: screenHeight } = useWindowDimensions();
 
   useEffect(() => {
@@ -118,7 +118,7 @@ function FlyingRibbon({
 }
 
 function Twinkle({ x, y, size, delay }: (typeof SPARKLES)[number]) {
-  const pulse = useRef(new Animated.Value(0)).current;
+  const [pulse] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -146,10 +146,10 @@ function Twinkle({ x, y, size, delay }: (typeof SPARKLES)[number]) {
 }
 
 function CelebrationOverlay({ onClose }: { onClose: () => void }) {
-  const cardScale = useRef(new Animated.Value(0.68)).current;
-  const cardOpacity = useRef(new Animated.Value(0)).current;
-  const cardRise = useRef(new Animated.Value(84)).current;
-  const ring = useRef(new Animated.Value(0.7)).current;
+  const [cardScale] = useState(() => new Animated.Value(0.68));
+  const [cardOpacity] = useState(() => new Animated.Value(0));
+  const [cardRise] = useState(() => new Animated.Value(84));
+  const [ring] = useState(() => new Animated.Value(0.7));
 
   useEffect(() => {
     const entrance = Animated.parallel([

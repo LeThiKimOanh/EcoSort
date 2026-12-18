@@ -1733,6 +1733,18 @@ const styles = StyleSheet.create({
     gap: 10,
   },
 
+  acceptButton: {
+    flex: 1.1,
+    backgroundColor: "#16A34A",
+    borderRadius: 24,
+    paddingVertical: 19,
+    paddingHorizontal: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
+
   deletedHint: {
     textAlign: "center",
     color: "#B91C1C",

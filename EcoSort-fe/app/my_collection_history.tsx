@@ -5,7 +5,7 @@
  * Navigate here from collection_hub so Tab Cá nhân stack is never touched.
  */
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 
 import {
   ActivityIndicator,
@@ -26,7 +26,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback } from "react";
 import {
   AlertTriangle,
   ChevronRight,
@@ -130,7 +129,7 @@ function AnimatedCard({
   index: number;
   children: React.ReactNode;
 }) {
-  const anim = useRef(new Animated.Value(0)).current;
+  const [anim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     Animated.timing(anim, {
@@ -139,7 +138,7 @@ function AnimatedCard({
       delay: Math.min(index * 60, 600),
       useNativeDriver: true,
     }).start();
-  }, []);
+  }, [anim, index]);
 
   const translateY = anim.interpolate({
     inputRange: [0, 1],

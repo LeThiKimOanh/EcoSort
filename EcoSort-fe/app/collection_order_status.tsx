@@ -18,7 +18,10 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import CollectionLiveMap from "@/components/post/CollectionLiveMap";
-import { ensureChatConversation, getUnreadChatCounts } from "@/services/chat.service";
+import {
+  ensureChatConversation,
+  getUnreadChatCounts,
+} from "@/services/chat.service";
 import { COLLECTION } from "@/styles/collection.theme";
 import {
   getCollectionPostById,
@@ -45,7 +48,9 @@ function distanceMeters(
   const dLon = rad(to.longitude - from.longitude);
   const h =
     Math.sin(dLat / 2) ** 2 +
-    Math.cos(rad(from.latitude)) * Math.cos(rad(to.latitude)) * Math.sin(dLon / 2) ** 2;
+    Math.cos(rad(from.latitude)) *
+      Math.cos(rad(to.latitude)) *
+      Math.sin(dLon / 2) ** 2;
   return 2 * earth * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
@@ -61,7 +66,9 @@ export default function CollectionOrderStatusScreen() {
     collectorName?: string | string[];
     collectorPhone?: string | string[];
   }>();
-  const postId = Array.isArray(params.postId) ? params.postId[0] : params.postId;
+  const postId = Array.isArray(params.postId)
+    ? params.postId[0]
+    : params.postId;
   const collectorName = Array.isArray(params.collectorName)
     ? params.collectorName[0]
     : params.collectorName;
@@ -69,7 +76,7 @@ export default function CollectionOrderStatusScreen() {
     ? params.collectorPhone[0]
     : params.collectorPhone;
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(postId));
   const [saving, setSaving] = useState(false);
   const [post, setPost] = useState<any>(null);
   const [address, setAddress] = useState("");
@@ -84,10 +91,7 @@ export default function CollectionOrderStatusScreen() {
   }>({ average: null, count: 0 });
 
   useEffect(() => {
-    if (!postId) {
-      setLoading(false);
-      return;
-    }
+    if (!postId) return;
     let active = true;
     const load = (first: boolean) => {
       getCollectionPostById(postId)
@@ -100,13 +104,15 @@ export default function CollectionOrderStatusScreen() {
               .then((res) => {
                 if (!active) return;
                 const average = Number(res?.data?.average);
+
+                const count = Number(res?.data?.count);
                 setServiceScore({
-                  average: Number.isFinite(average) ? average : null,
-                  count: Number(res?.data?.count || 0),
+                  average: Number.isFinite(average) ? average : 0,
+                  count: Number.isFinite(count) ? count : 0,
                 });
               })
               .catch(() => {
-                if (active) setServiceScore({ average: null, count: 0 });
+                if (active) setServiceScore({ average: 0, count: 0 });
               });
           }
           if (first) {
@@ -115,7 +121,8 @@ export default function CollectionOrderStatusScreen() {
           }
         })
         .catch(() => {
-          if (active && first) showAppDialog("Lỗi", "Không tải được tình trạng đơn.");
+          if (active && first)
+            showAppDialog("Lỗi", "Không tải được tình trạng đơn.");
         })
         .finally(() => {
           if (active && first) setLoading(false);
@@ -152,7 +159,10 @@ export default function CollectionOrderStatusScreen() {
         address: address.trim(),
         contact_phone: phone.trim(),
       }));
-      showAppDialog("Đã cập nhật", "Người thu gom sẽ thấy địa chỉ và số điện thoại mới.");
+      showAppDialog(
+        "Đã cập nhật",
+        "Người thu gom sẽ thấy địa chỉ và số điện thoại mới.",
+      );
       setEditing(false);
     } catch (err: any) {
       showAppDialog(
@@ -193,7 +203,8 @@ export default function CollectionOrderStatusScreen() {
     } catch (err: any) {
       showAppDialog(
         "Không mở được chat",
-        err?.response?.data?.message || "Không tải được phòng chat của đơn này.",
+        err?.response?.data?.message ||
+          "Không tải được phòng chat của đơn này.",
       );
     } finally {
       setChatOpening(false);
@@ -201,9 +212,13 @@ export default function CollectionOrderStatusScreen() {
   };
 
   const pickup = mapPoint(post?.latitude, post?.longitude);
-  const collector = mapPoint(post?.collector_latitude, post?.collector_longitude);
+  const collector = mapPoint(
+    post?.collector_latitude,
+    post?.collector_longitude,
+  );
   const meters = pickup && collector ? distanceMeters(collector, pickup) : null;
-  const arrived = !!post?.collector_arrived_at || (meters != null && meters <= 200);
+  const arrived =
+    !!post?.collector_arrived_at || (meters != null && meters <= 200);
   const moving = !arrived && collector != null;
   const waitingToStart = !arrived && !moving;
   const trackText = arrived
@@ -223,7 +238,11 @@ export default function CollectionOrderStatusScreen() {
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.iconBtn}>
-          <Ionicons name="chevron-back" size={22} color={COLLECTION.greenDark} />
+          <Ionicons
+            name="chevron-back"
+            size={22}
+            color={COLLECTION.greenDark}
+          />
         </Pressable>
         <Text style={styles.headerTitle}>Tình trạng đơn</Text>
         <View style={styles.iconBtn} />
@@ -237,7 +256,10 @@ export default function CollectionOrderStatusScreen() {
           style={{ flex: 1 }}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            contentContainerStyle={styles.content}
+            showsVerticalScrollIndicator={false}
+          >
             <View style={[styles.statusHero, arrived && styles.statusHeroDone]}>
               <View style={styles.statusTop}>
                 <View style={[styles.liveDot, arrived && styles.liveDotDone]} />
@@ -264,43 +286,74 @@ export default function CollectionOrderStatusScreen() {
                 <CollectionLiveMap pickup={pickup} collector={collector} />
               ) : (
                 <View style={styles.mapEmpty}>
-                  <Ionicons name="map-outline" size={28} color={COLLECTION.green} />
-                  <Text style={styles.mapEmptyTitle}>Chưa có điểm trên bản đồ</Text>
+                  <Ionicons
+                    name="map-outline"
+                    size={28}
+                    color={COLLECTION.green}
+                  />
+                  <Text style={styles.mapEmptyTitle}>
+                    Chưa có điểm trên bản đồ
+                  </Text>
                   <Text style={styles.hint}>
-                    Đơn chưa có tọa độ chỗ hẹn. Bản đồ sẽ hiện khi có vị trí thu gom.
+                    Đơn chưa có tọa độ chỗ hẹn. Bản đồ sẽ hiện khi có vị trí thu
+                    gom.
                   </Text>
                 </View>
               )}
               <View style={styles.legendRow}>
                 <View style={styles.legendItem}>
-                  <View style={[styles.legendSwatch, { backgroundColor: "#C2410C" }]} />
+                  <View
+                    style={[
+                      styles.legendSwatch,
+                      { backgroundColor: "#C2410C" },
+                    ]}
+                  />
                   <Text style={styles.legendText}>Người thu gom</Text>
                 </View>
                 <View style={styles.legendItem}>
-                  <View style={[styles.legendSwatch, { backgroundColor: COLLECTION.green }]} />
+                  <View
+                    style={[
+                      styles.legendSwatch,
+                      { backgroundColor: COLLECTION.green },
+                    ]}
+                  />
                   <Text style={styles.legendText}>Chỗ hẹn</Text>
                 </View>
               </View>
-              <Text style={arrived ? styles.arrived : styles.hint}>{trackText}</Text>
+              <Text style={arrived ? styles.arrived : styles.hint}>
+                {trackText}
+              </Text>
             </View>
 
             <View style={styles.card}>
               <Text style={styles.kicker}>Người thu gom</Text>
-              <Text style={styles.title}>{collectorName || post?.collector_full_name || "Đang cập nhật"}</Text>
+              <Text style={styles.title}>
+                {collectorName || post?.collector_full_name || "Đang cập nhật"}
+              </Text>
               <Text style={styles.line}>{post?.title || "Đơn thu gom"}</Text>
+
               <ServiceStars
                 average={serviceScore.average}
                 count={serviceScore.count}
                 size={18}
               />
-              <Text style={styles.line}>Số điện thoại: {collectorPhone || "Chưa có"}</Text>
+              <Text style={styles.line}>
+                Số điện thoại: {collectorPhone || "Chưa có"}
+              </Text>
               <View style={styles.iconRow}>
                 <Pressable style={styles.actionChip} onPress={callCollector}>
-                  <Ionicons name="call-outline" size={16} color={COLLECTION.green} />
+                  <Ionicons
+                    name="call-outline"
+                    size={16}
+                    color={COLLECTION.green}
+                  />
                   <Text style={styles.actionText}>Gọi điện</Text>
                 </Pressable>
                 <Pressable
-                  style={[styles.actionChip, chatOpening && styles.actionChipDisabled]}
+                  style={[
+                    styles.actionChip,
+                    chatOpening && styles.actionChipDisabled,
+                  ]}
                   onPress={() => void openChat()}
                   disabled={chatOpening}
                 >
@@ -344,14 +397,19 @@ export default function CollectionOrderStatusScreen() {
               </View>
               <View style={styles.stepRow}>
                 <View style={styles.stepDot} />
-                <Text style={styles.step}>Cân xong, người thu gom xác nhận đã giao tiền</Text>
+                <Text style={styles.step}>
+                  Cân xong, người thu gom xác nhận đã giao tiền
+                </Text>
               </View>
             </View>
 
             <View style={styles.card}>
               <View style={styles.cardHead}>
                 <Text style={styles.section}>Thông tin liên hệ</Text>
-                <Pressable onPress={() => setMenuOpen(true)} style={styles.iconBtn}>
+                <Pressable
+                  onPress={() => setMenuOpen(true)}
+                  style={styles.iconBtn}
+                >
                   <Ionicons
                     name="ellipsis-horizontal"
                     size={20}
@@ -410,7 +468,8 @@ export default function CollectionOrderStatusScreen() {
                 </View>
               ) : (
                 <Text style={styles.hint}>
-                  Người thu gom dùng địa chỉ và số này để tìm bạn. Muốn đổi, bấm dấu ba chấm.
+                  Người thu gom dùng địa chỉ và số này để tìm bạn. Muốn đổi, bấm
+                  dấu ba chấm.
                 </Text>
               )}
             </View>
@@ -421,7 +480,11 @@ export default function CollectionOrderStatusScreen() {
         <Pressable style={styles.backdrop} onPress={() => setMenuOpen(false)}>
           <View style={styles.menuCard}>
             <Pressable style={styles.menuItem} onPress={startEdit}>
-              <Ionicons name="create-outline" size={18} color={COLLECTION.greenDark} />
+              <Ionicons
+                name="create-outline"
+                size={18}
+                color={COLLECTION.greenDark}
+              />
               <Text style={styles.menuText}>Chỉnh sửa thông tin liên hệ</Text>
             </Pressable>
           </View>
@@ -440,7 +503,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingBottom: 8,
   },
-  iconBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   headerTitle: {
     flex: 1,
     textAlign: "center",
@@ -489,7 +557,11 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 6,
   },
-  mapEmptyTitle: { color: COLLECTION.greenDark, fontWeight: "800", fontSize: 15 },
+  mapEmptyTitle: {
+    color: COLLECTION.greenDark,
+    fontWeight: "800",
+    fontSize: 15,
+  },
   legendRow: { flexDirection: "row", gap: 16 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   legendSwatch: { width: 10, height: 10, borderRadius: 5 },
@@ -515,7 +587,12 @@ const styles = StyleSheet.create({
   step: { color: COLLECTION.muted, fontSize: 14 },
   stepOn: { color: COLLECTION.green, fontWeight: "800", fontSize: 14 },
   hint: { color: COLLECTION.muted, fontSize: 13, lineHeight: 18 },
-  arrived: { color: COLLECTION.greenDark, fontSize: 14, lineHeight: 20, fontWeight: "800" },
+  arrived: {
+    color: COLLECTION.greenDark,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: "800",
+  },
   label: { color: COLLECTION.muted, fontSize: 12, fontWeight: "700" },
   input: {
     minHeight: 46,

@@ -20,7 +20,10 @@ import FadeIn from "@/components/collection/FadeIn";
 import RowActionMenu from "@/components/ui/RowActionMenu";
 import { showAppDialog } from "@/components/ui/AppDialog";
 import { useProfileContext } from "@/contexts/profile-context";
-import { useCollectorShareStatus, useSharingPostIds } from "@/hooks/useShareCollectorLocations";
+import {
+  useCollectorShareStatus,
+  useSharingPostIds,
+} from "@/hooks/useShareCollectorLocations";
 import { startCollectorShare } from "@/services/collector_location_share";
 import { COLLECTION, COLLECTION_STATUS } from "@/styles/collection.theme";
 import { ServiceStars } from "@/components/collection/ServiceStars";
@@ -32,18 +35,17 @@ import {
   hideCollectorHistoryItem,
   hideOwnerTransaction,
 } from "@/services/collection_post.service";
-import { ensureChatConversation, getUnreadChatCounts } from "@/services/chat.service";
+import {
+  ensureChatConversation,
+  getUnreadChatCounts,
+} from "@/services/chat.service";
 import {
   COLLECTION_FLOW_STATUS_LABELS,
   CollectionFlowStatus,
   normalizeCollectionFlowStatus,
 } from "@/utils/collection-status";
 
-type FilterKey =
-  | "ALL"
-  | CollectionFlowStatus
-  | "PENDING"
-  | "REJECTED";
+type FilterKey = "ALL" | CollectionFlowStatus | "PENDING" | "REJECTED";
 
 type FilterSelection = {
   requestedTab: string | undefined;
@@ -52,11 +54,11 @@ type FilterSelection = {
 };
 
 const FILTER_TABS: { key: FilterKey; label: string }[] = [
-  { key: "ALL",              label: "Tất cả" },
+  { key: "ALL", label: "Tất cả" },
   { key: "WAITING_COLLECTOR", label: "Đơn chờ nhận thu gom" },
-  { key: "COLLECTING",       label: "Đang gom" },
-  { key: "COMPLETED",        label: "Hoàn tất" },
-  { key: "CANCELLED",        label: "Đã hủy" },
+  { key: "COLLECTING", label: "Đang gom" },
+  { key: "COMPLETED", label: "Hoàn tất" },
+  { key: "CANCELLED", label: "Đã hủy" },
 ];
 
 const COLLECTOR_FILTER_TABS: { key: FilterKey; label: string }[] = [
@@ -143,7 +145,13 @@ function resolveRequestedFilter(
 }
 
 // ── Animated list item wrapper ──────────────────────────────────────────────
-function AnimatedListItem({ index, children }: { index: number; children: React.ReactNode }) {
+function AnimatedListItem({
+  index,
+  children,
+}: {
+  index: number;
+  children: React.ReactNode;
+}) {
   const anim = useMemo(() => new Animated.Value(0), []);
   useEffect(() => {
     const animation = Animated.timing(anim, {
@@ -160,7 +168,12 @@ function AnimatedListItem({ index, children }: { index: number; children: React.
       style={{
         opacity: anim,
         transform: [
-          { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) },
+          {
+            translateY: anim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [20, 0],
+            }),
+          },
         ],
       }}
     >
@@ -194,16 +207,18 @@ export default function MyPickupPostsScreen() {
   const [items, setItems] = useState<OwnerTransaction[]>([]);
   const [unreadByPost, setUnreadByPost] = useState<Record<string, number>>({});
   const listRef = useRef<FlatList<OwnerTransaction>>(null);
-  const [filterSelection, setFilterSelection] = useState<FilterSelection>(() => ({
-    requestedTab,
-    isCollector,
-    key: resolveRequestedFilter(requestedTab, isCollector) ?? "ALL",
-  }));
+  const [filterSelection, setFilterSelection] = useState<FilterSelection>(
+    () => ({
+      requestedTab,
+      isCollector,
+      key: resolveRequestedFilter(requestedTab, isCollector) ?? "ALL",
+    }),
+  );
   const filterKey =
     filterSelection.requestedTab === requestedTab &&
     filterSelection.isCollector === isCollector
       ? filterSelection.key
-      : resolveRequestedFilter(requestedTab, isCollector) ?? "ALL";
+      : (resolveRequestedFilter(requestedTab, isCollector) ?? "ALL");
   const shareStatus = useCollectorShareStatus();
   const sharingPostIds = useSharingPostIds();
 
@@ -256,9 +271,19 @@ export default function MyPickupPostsScreen() {
   const getPostStatus = (item: OwnerTransaction) =>
     normalizeCollectionFlowStatus(item.collection_status || item.status);
 
-  const isFocusedItem = (item: OwnerTransaction) =>
-    !!focusPostId &&
-    (item.id === focusPostId || String(item.post_id || "") === focusPostId);
+  const isFocusedItem = useCallback(
+    (item: OwnerTransaction) =>
+      !!focusPostId &&
+      (item.id === focusPostId || String(item.post_id || "") === focusPostId),
+    [focusPostId],
+  );
+
+  const sortedItems = useMemo(() => {
+    if (!focusPostId) return items;
+    return [...items].sort((a, b) =>
+      isFocusedItem(a) ? -1 : isFocusedItem(b) ? 1 : 0,
+    );
+  }, [focusPostId, items, isFocusedItem]);
 
   const displayedItems = useMemo(() => {
     if (openedFromNotice && focusPostId) {
@@ -294,7 +319,7 @@ export default function MyPickupPostsScreen() {
       listRef.current?.scrollToOffset({ offset: 0, animated: true });
     }, 250);
     return () => clearTimeout(timer);
-  }, [focusPostId, displayedItems]);
+  }, [focusPostId, displayedItems, isFocusedItem]);
 
   const collectorStatusLabel = (item: OwnerTransaction) => {
     if (item.offer_status === "pending") {
@@ -315,7 +340,9 @@ export default function MyPickupPostsScreen() {
     try {
       const res = await getPostOffersForOwner(item.id);
       const rows = Array.isArray(res.data) ? res.data : [];
-      const pending = rows.find((row: { status?: string }) => row.status === "pending");
+      const pending = rows.find(
+        (row: { status?: string }) => row.status === "pending",
+      );
       if (!pending?.id) {
         showAppDialog(
           "Chưa có người nhận",
@@ -356,7 +383,7 @@ export default function MyPickupPostsScreen() {
     });
   };
 
-  const callCollector = (phone?: string) => {
+  const callCollector = (phone?: string | null) => {
     const value = String(phone || "").trim();
     if (!value) {
       showAppDialog("Không có số", "Người thu gom chưa có số điện thoại.");
@@ -400,7 +427,8 @@ export default function MyPickupPostsScreen() {
     } catch (err: any) {
       showAppDialog(
         "Không mở được chat",
-        err?.response?.data?.message || "Không tải được phòng chat của đơn này.",
+        err?.response?.data?.message ||
+          "Không tải được phòng chat của đơn này.",
       );
     }
   };
@@ -449,36 +477,49 @@ export default function MyPickupPostsScreen() {
       {isCollector && shareStatus === "error" ? (
         <View style={styles.shareBanner}>
           <Text style={styles.shareWarn}>
-            Chưa gửi được vị trí. Khởi động lại server rồi bấm Bắt đầu thu gom lại.
+            Chưa gửi được vị trí. Khởi động lại server rồi bấm Bắt đầu thu gom
+            lại.
           </Text>
         </View>
       ) : null}
 
       <FadeIn>
         {openedFromNotice ? null : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.filterScroll}
-          contentContainerStyle={styles.filterContent}
-        >
-          {(isCollector ? COLLECTOR_FILTER_TABS : FILTER_TABS).map((tab) => {
-            const isActive = filterKey === tab.key;
-            return (
-              <Pressable
-                key={tab.key}
-                style={[styles.filterChip, isActive && styles.filterChipActive]}
-                onPress={() =>
-                  setFilterSelection({ requestedTab, isCollector, key: tab.key })
-                }
-              >
-                <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
-                  {tab.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.filterScroll}
+            contentContainerStyle={styles.filterContent}
+          >
+            {(isCollector ? COLLECTOR_FILTER_TABS : FILTER_TABS).map((tab) => {
+              const isActive = filterKey === tab.key;
+              return (
+                <Pressable
+                  key={tab.key}
+                  style={[
+                    styles.filterChip,
+                    isActive && styles.filterChipActive,
+                  ]}
+                  onPress={() =>
+                    setFilterSelection({
+                      requestedTab,
+                      isCollector,
+                      key: tab.key,
+                    })
+                  }
+                >
+                  <Text
+                    style={[
+                      styles.filterChipText,
+                      isActive && styles.filterChipTextActive,
+                    ]}
+                  >
+                    {tab.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         )}
       </FadeIn>
 
@@ -497,7 +538,11 @@ export default function MyPickupPostsScreen() {
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
               <View style={styles.emptyIcon}>
-                <Ionicons name="file-tray-outline" size={28} color={COLLECTION.green} />
+                <Ionicons
+                  name="file-tray-outline"
+                  size={28}
+                  color={COLLECTION.green}
+                />
               </View>
               <Text style={styles.emptyTitle}>
                 {openedFromNotice
@@ -510,12 +555,12 @@ export default function MyPickupPostsScreen() {
                 {openedFromNotice
                   ? "Đơn trong thông báo không còn trong danh sách của bạn."
                   : isCollector
-                  ? filterKey === "REJECTED"
-                    ? "Chưa có đơn nào bị người dân từ chối."
-                    : filterKey === "PENDING"
-                      ? "Chưa có yêu cầu nào đang chờ người dân xác nhận."
-                      : "Bạn chưa gửi yêu cầu thu gom nào."
-                  : "Bạn chưa có giao dịch thu gom nào."}
+                    ? filterKey === "REJECTED"
+                      ? "Chưa có đơn nào bị người dân từ chối."
+                      : filterKey === "PENDING"
+                        ? "Chưa có yêu cầu nào đang chờ người dân xác nhận."
+                        : "Bạn chưa gửi yêu cầu thu gom nào."
+                    : "Bạn chưa có giao dịch thu gom nào."}
               </Text>
             </View>
           }
@@ -528,7 +573,9 @@ export default function MyPickupPostsScreen() {
                 : isRejectedOffer(item)
                   ? "CANCELLED"
                   : status;
-            const st = COLLECTION_STATUS[badgeStatus] || COLLECTION_STATUS.WAITING_COLLECTOR;
+            const st =
+              COLLECTION_STATUS[badgeStatus] ||
+              COLLECTION_STATUS.WAITING_COLLECTOR;
             const rejectedOffer = isCollector && isRejectedOffer(item);
             const showOwnerPhone =
               isCollector && item.offer_status === "accepted";
@@ -542,7 +589,10 @@ export default function MyPickupPostsScreen() {
                 <View
                   style={[
                     styles.card,
-                    focused && (focusIsNew ? styles.cardFocused : styles.cardFocusedSoft),
+                    focused &&
+                      (focusIsNew
+                        ? styles.cardFocused
+                        : styles.cardFocusedSoft),
                   ]}
                 >
                   {focused && focusIsNew ? (
@@ -553,14 +603,25 @@ export default function MyPickupPostsScreen() {
                   {/* Card header */}
                   <View style={styles.cardHeader}>
                     <View style={styles.cardIcon}>
-                      <Ionicons name="cube-outline" size={20} color={COLLECTION.green} />
+                      <Ionicons
+                        name="cube-outline"
+                        size={20}
+                        color={COLLECTION.green}
+                      />
                     </View>
                     <View style={styles.cardTitleWrap}>
                       <Text style={styles.cardTitle} numberOfLines={1}>
                         {item.title || "Đơn thu gom"}
                       </Text>
-                      <View style={[styles.statusBadge, { backgroundColor: st.bg }]}>
-                        <View style={[styles.statusDot, { backgroundColor: st.dot }]} />
+                      <View
+                        style={[styles.statusBadge, { backgroundColor: st.bg }]}
+                      >
+                        <View
+                          style={[
+                            styles.statusDot,
+                            { backgroundColor: st.dot },
+                          ]}
+                        />
                         <Text style={[styles.statusText, { color: st.color }]}>
                           {isCollector
                             ? collectorStatusLabel(item)
@@ -581,7 +642,8 @@ export default function MyPickupPostsScreen() {
                           } catch (err: any) {
                             showAppDialog(
                               "Lỗi",
-                              err?.response?.data?.message || "Không thể xóa đơn",
+                              err?.response?.data?.message ||
+                                "Không thể xóa đơn",
                             );
                           }
                         }}
@@ -598,7 +660,8 @@ export default function MyPickupPostsScreen() {
                           } catch (err: any) {
                             showAppDialog(
                               "Lỗi",
-                              err?.response?.data?.message || "Không thể xóa bài",
+                              err?.response?.data?.message ||
+                                "Không thể xóa bài",
                             );
                           }
                         }}
@@ -616,7 +679,9 @@ export default function MyPickupPostsScreen() {
                           try {
                             if (isCollector) {
                               if (!item.post_id) return;
-                              await hideCollectorHistoryItem(String(item.post_id));
+                              await hideCollectorHistoryItem(
+                                String(item.post_id),
+                              );
                             } else {
                               await hideOwnerTransaction(item.id);
                             }
@@ -624,7 +689,8 @@ export default function MyPickupPostsScreen() {
                           } catch (err: any) {
                             showAppDialog(
                               "Không ẩn được",
-                              err?.response?.data?.message || "Không ẩn được đơn này.",
+                              err?.response?.data?.message ||
+                                "Không ẩn được đơn này.",
                             );
                           }
                         }}
@@ -708,10 +774,16 @@ export default function MyPickupPostsScreen() {
                     </>
                   )}
                   <View style={styles.addressRow}>
-                    <Ionicons name="location-outline" size={15} color={COLLECTION.muted} />
+                    <Ionicons
+                      name="location-outline"
+                      size={15}
+                      color={COLLECTION.muted}
+                    />
                     <View style={styles.addressContent}>
                       <Text style={styles.infoLabel}>Địa chỉ</Text>
-                      <Text style={styles.addressText}>{item.address || "—"}</Text>
+                      <Text style={styles.addressText}>
+                        {item.address || "—"}
+                      </Text>
                     </View>
                   </View>
 
@@ -729,14 +801,20 @@ export default function MyPickupPostsScreen() {
                           }
                           accessibilityLabel="Gọi điện"
                         >
-                          <Ionicons name="call-outline" size={18} color={COLLECTION.green} />
+                          <Ionicons
+                            name="call-outline"
+                            size={18}
+                            color={COLLECTION.green}
+                          />
                         </Pressable>
                         {status === "COLLECTING" || status === "CANCELLED" ? (
                           <Pressable
                             style={styles.roundIcon}
                             onPress={() => void openChat(item)}
                             accessibilityLabel={
-                              status === "COLLECTING" ? "Liên hệ" : "Xem lịch sử chat"
+                              status === "COLLECTING"
+                                ? "Liên hệ"
+                                : "Xem lịch sử chat"
                             }
                           >
                             <Ionicons
@@ -748,7 +826,8 @@ export default function MyPickupPostsScreen() {
                           </Pressable>
                         ) : null}
                       </View>
-                      {status === "WAITING_COLLECTOR" && item.has_pending_offer ? (
+                      {status === "WAITING_COLLECTOR" &&
+                      item.has_pending_offer ? (
                         <Pressable
                           style={({ pressed }) => [
                             styles.reviewBtn,
@@ -778,7 +857,8 @@ export default function MyPickupPostsScreen() {
                       {status === "COLLECTING" ? (
                         <>
                           <Text style={styles.residentNote}>
-                            Người thu gom đang đến. Bạn có thể gọi, nhắn tin, hoặc cập nhật địa chỉ và số điện thoại.
+                            Người thu gom đang đến. Bạn có thể gọi, nhắn tin,
+                            hoặc cập nhật địa chỉ và số điện thoại.
                           </Text>
                           <Pressable
                             style={styles.residentBtn}
@@ -793,10 +873,15 @@ export default function MyPickupPostsScreen() {
                       {status === "COMPLETED" ? (
                         <View style={styles.completedRow}>
                           <Pressable
-                            style={[styles.residentBtn, styles.completedReceipt]}
+                            style={[
+                              styles.residentBtn,
+                              styles.completedReceipt,
+                            ]}
                             onPress={() => openReceipt(item)}
                           >
-                            <Text style={styles.residentBtnText}>Xem giao dịch đã hoàn tất</Text>
+                            <Text style={styles.residentBtnText}>
+                              Xem giao dịch đã hoàn tất
+                            </Text>
                           </Pressable>
                           <ChatHistoryButton
                             count={unreadCount}
@@ -816,7 +901,11 @@ export default function MyPickupPostsScreen() {
                         ]}
                         onPress={() => openOfferPost(item)}
                       >
-                        <Ionicons name="eye-outline" size={16} color={COLLECTION.green} />
+                        <Ionicons
+                          name="eye-outline"
+                          size={16}
+                          color={COLLECTION.green}
+                        />
                         <Text style={styles.viewLinkText}>Xem bài đăng</Text>
                       </Pressable>
                     </View>
@@ -829,8 +918,14 @@ export default function MyPickupPostsScreen() {
                         ]}
                         onPress={() => openTransaction(item)}
                       >
-                        <Ionicons name="receipt-outline" size={16} color={COLLECTION.green} />
-                        <Text style={styles.viewLinkText}>Chi tiết giao dịch</Text>
+                        <Ionicons
+                          name="receipt-outline"
+                          size={16}
+                          color={COLLECTION.green}
+                        />
+                        <Text style={styles.viewLinkText}>
+                          Chi tiết giao dịch
+                        </Text>
                       </Pressable>
                       <View style={styles.trailingActions}>
                         <Pressable
@@ -850,7 +945,9 @@ export default function MyPickupPostsScreen() {
                         </Pressable>
                         {sharingPostIds.includes(String(item.post_id || "")) ? (
                           <View style={styles.sharingPill}>
-                            <Text style={styles.sharingPillText}>Đang chia sẻ</Text>
+                            <Text style={styles.sharingPillText}>
+                              Đang chia sẻ
+                            </Text>
                           </View>
                         ) : (
                           <Pressable
@@ -860,7 +957,9 @@ export default function MyPickupPostsScreen() {
                             ]}
                             onPress={() => beginShare(item)}
                           >
-                            <Text style={styles.startBtnText}>Bắt đầu thu gom</Text>
+                            <Text style={styles.startBtnText}>
+                              Bắt đầu thu gom
+                            </Text>
                           </Pressable>
                         )}
                       </View>
@@ -874,7 +973,11 @@ export default function MyPickupPostsScreen() {
                         ]}
                         onPress={() => openReceipt(item)}
                       >
-                        <Ionicons name="receipt-outline" size={16} color={COLLECTION.green} />
+                        <Ionicons
+                          name="receipt-outline"
+                          size={16}
+                          color={COLLECTION.green}
+                        />
                         <Text style={styles.viewLinkText}>Xem biên lai</Text>
                       </Pressable>
                       <ChatHistoryButton
@@ -891,7 +994,11 @@ export default function MyPickupPostsScreen() {
                         ]}
                         onPress={() => openOfferPost(item)}
                       >
-                        <Ionicons name="eye-outline" size={16} color={COLLECTION.green} />
+                        <Ionicons
+                          name="eye-outline"
+                          size={16}
+                          color={COLLECTION.green}
+                        />
                         <Text style={styles.viewLinkText}>Xem bài đăng</Text>
                       </Pressable>
                       <Pressable
@@ -902,16 +1009,15 @@ export default function MyPickupPostsScreen() {
                         onPress={() => void openChat(item)}
                         accessibilityLabel="Xem lịch sử chat"
                       >
-                          <Ionicons
-                            name="chatbubble-ellipses-outline"
-                            size={18}
-                            color={COLLECTION.muted}
-                          />
-                          <ChatCountBadge count={unreadCount} />
-                        </Pressable>
+                        <Ionicons
+                          name="chatbubble-ellipses-outline"
+                          size={18}
+                          color={COLLECTION.muted}
+                        />
+                        <ChatCountBadge count={unreadCount} />
+                      </Pressable>
                     </View>
                   ) : null}
-
                 </View>
               </AnimatedListItem>
             );
@@ -945,7 +1051,11 @@ function ChatHistoryButton({
       accessibilityLabel="Lịch sử chat"
     >
       <View>
-        <Ionicons name="chatbubble-ellipses-outline" size={22} color={COLLECTION.green} />
+        <Ionicons
+          name="chatbubble-ellipses-outline"
+          size={22}
+          color={COLLECTION.green}
+        />
         <ChatCountBadge count={count} />
       </View>
       <Text style={styles.chatHistoryLabel}>Lịch sử chat</Text>
@@ -966,7 +1076,9 @@ function InfoRow({
     <View style={styles.infoRow}>
       <Ionicons name={icon} size={15} color={COLLECTION.muted} />
       <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue} numberOfLines={1}>{value}</Text>
+      <Text style={styles.infoValue} numberOfLines={1}>
+        {value}
+      </Text>
     </View>
   );
 }
@@ -1002,7 +1114,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: COLLECTION.greenPale,
   },
-  shareText: { flex: 1, color: COLLECTION.greenDark, fontSize: 13, fontWeight: "700" },
+  shareText: {
+    flex: 1,
+    color: COLLECTION.greenDark,
+    fontSize: 13,
+    fontWeight: "700",
+  },
   shareWarn: { flex: 1, color: "#92400E", fontSize: 13, fontWeight: "700" },
   // Filter tabs
   filterScroll: {
@@ -1336,7 +1453,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: COLLECTION.greenPale,
   },
-  sharingPillText: { color: COLLECTION.greenDark, fontSize: 12, fontWeight: "800" },
+  sharingPillText: {
+    color: COLLECTION.greenDark,
+    fontSize: 12,
+    fontWeight: "800",
+  },
   confirmText: {
     color: "#FFFFFF",
     fontWeight: "700",

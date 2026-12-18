@@ -14,7 +14,10 @@ import { useRouter } from "expo-router";
 
 import api from "@/constants/api";
 import { getWasteCategoriesAPI } from "@/services/waste.service";
-import { getNearbyCollectionPosts } from "@/services/collection_post.service";
+import {
+  getCollectionPosts,
+  getNearbyCollectionPosts,
+} from "@/services/collection_post.service";
 
 import HeaderGreeting from "@/components/home/HeaderGreeting";
 import ActionCards from "@/components/home/ActionCards";
@@ -60,6 +63,8 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [homeData, setHomeData] = useState<any>(null);
   const [categories, setCategories] = useState<WasteCategory[]>([]);
+  const [latestPosts, setLatestPosts] = useState<any[]>([]);
+  const [latestPostsError, setLatestPostsError] = useState<string | null>(null);
   const [nearbyPosts, setNearbyPosts] = useState<any[]>([]);
   const [locationMessage, setLocationMessage] = useState<string | null>(null);
 
@@ -120,9 +125,28 @@ export default function HomeScreen() {
     }
   }, []);
 
+  const fetchLatestPosts = useCallback(async () => {
+    try {
+      const response = await getCollectionPosts();
+      setLatestPosts(unwrapArray(response));
+      setLatestPostsError(null);
+    } catch (error) {
+      console.warn("Không thể tải bài đăng mới nhất:", error);
+      setLatestPosts([]);
+      setLatestPostsError(
+        "Không thể tải bài đăng mới nhất. Vui lòng kéo xuống để thử lại.",
+      );
+    }
+  }, []);
+
   const loadHome = useCallback(async () => {
-    await Promise.all([fetchHomeData(), fetchCategories(), fetchNearbyPosts()]);
-  }, [fetchHomeData, fetchCategories, fetchNearbyPosts]);
+    await Promise.all([
+      fetchHomeData(),
+      fetchCategories(),
+      fetchLatestPosts(),
+      fetchNearbyPosts(),
+    ]);
+  }, [fetchHomeData, fetchCategories, fetchLatestPosts, fetchNearbyPosts]);
 
   useEffect(() => {
     void (async () => {
@@ -183,6 +207,13 @@ export default function HomeScreen() {
               params: { categoryId: String(category.id) },
             })
           }
+        />
+
+        <NearbyTrash
+          bins={latestPosts}
+          categories={categories}
+          errorMessage={latestPostsError}
+          mode="latest"
         />
 
         <NearbyTrash

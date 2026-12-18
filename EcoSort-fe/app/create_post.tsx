@@ -51,7 +51,6 @@ import { uploadImage } from "../services/upload.service";
 import {
   getScrapMaterialPrices,
   ScrapMaterialPrice,
-  scrapPriceMatchesWasteType,
 } from "../services/scrap_material.service";
 
 export default function CreatePostScreen() {
@@ -249,7 +248,7 @@ export default function CreatePostScreen() {
   const toggleMaterial = (id: number) => {
     const currentIds = materialSelectionTouched
       ? selectedMaterialIds
-      : storedMaterialIds;
+      : defaultMaterialIds;
     setSelectedMaterialIds(
       currentIds.includes(id)
         ? currentIds.filter((selectedId) => selectedId !== id)
@@ -258,10 +257,7 @@ export default function CreatePostScreen() {
     setMaterialSelectionTouched(true);
   };
 
-
-  const selectedPriceItems = scrapPrices.filter((item) =>
-    scrapPriceMatchesWasteType(item, wasteType),
-  );
+  const selectedPriceItems = selectedMaterials;
 
   const selectedUnit =
     selectedPriceItems.find((item) => item.unit)?.unit || "kg";
