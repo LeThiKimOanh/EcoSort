@@ -365,7 +365,7 @@ Làm lần lượt:
 1. Mở `https://BACKEND/health` thành công.
 2. Mở `https://ML/health` thành công.
 3. Mở `https://BACKEND/admin`, đăng ký / đăng nhập admin.
-4. Đăng ký user mới trên app, nhận OTP email.
+4. Đăng ký user mới trên app, rồi đăng nhập luôn. Bản demo hiện bỏ qua OTP email.
 5. Quét 1 tấm ảnh rác.
 6. Đăng 1 bài thu gom.
 7. Android: cài APK trên máy không cùng Wi-Fi với bạn, dùng 4G.

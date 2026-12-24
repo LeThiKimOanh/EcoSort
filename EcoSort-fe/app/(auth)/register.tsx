@@ -307,12 +307,9 @@ export default function RegisterScreen() {
 
       setLoading(false);
 
-      Alert.alert("Thành công", "Vui lòng nhập mã xác thực:");
+      Alert.alert("Thành công", "Đăng ký thành công. Bạn có thể đăng nhập.");
 
-      router.replace({
-        pathname: "/(auth)/verify-otp",
-        params: { email },
-      });
+      router.replace("/(auth)/login");
     } catch (err: any) {
       setLoading(false);
 

@@ -15,7 +15,7 @@ const register = async (req, res) => {
     });
 
     res.status(201).json({
-      message: "Đăng ký thành công, vui lòng nhập OTP",
+      message: "Đăng ký thành công",
       email,
     });
   } catch (error) {

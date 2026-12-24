@@ -2,8 +2,8 @@ const pool = require("../config/db");
 
 const createUser = async (full_name, email, phone, password) => {
   const result = await pool.query(
-    `INSERT INTO users (full_name, email, phone, password)
-     VALUES ($1, $2, $3, $4)
+    `INSERT INTO users (full_name, email, phone, password, is_verified)
+     VALUES ($1, $2, $3, $4, TRUE)
      RETURNING *`,
     [full_name, email, phone, password],
   );

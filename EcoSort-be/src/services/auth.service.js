@@ -6,6 +6,12 @@ const { createUser, findUserByEmail } = require("../models/user.model");
 const verifyModel = require("../models/verify.model");
 const { sendOTPEmail } = require("./mail.service");
 
+const markUserVerified = async (userId) => {
+  await pool.query(`UPDATE users SET is_verified = true WHERE id = $1`, [
+    userId,
+  ]);
+};
+
 const isValidEmail = (email) => {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 };
@@ -23,29 +29,11 @@ const register = async (data) => {
 
   const existingUser = await findUserByEmail(email);
   if (existingUser) {
-    if (!existingUser.is_verified) {
-      await resendOTP({ email });
-      return existingUser;
-    }
     throw new Error("Email đã tồn tại");
   }
 
   const hashedPassword = await bcrypt.hash(password, 10);
-
   const user = await createUser(full_name, email, phone, hashedPassword);
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
-  const expired = new Date(Date.now() + 5 * 60 * 1000);
-
-  await verifyModel.createVerify(user.id, otp, expired);
-
-  try {
-    await sendOTPEmail(email, otp);
-  } catch (error) {
-    throw new Error(
-      error.message ||
-        "Đã tạo tài khoản nhưng chưa gửi được OTP. Hãy bấm gửi lại OTP.",
-    );
-  }
 
   return user;
 };
@@ -63,7 +51,8 @@ const login = async (email, password) => {
   }
 
   if (!user.is_verified) {
-    throw new Error("Vui lòng xác thực OTP");
+    await markUserVerified(user.id);
+    user.is_verified = true;
   }
 
   const isMatch = await bcrypt.compare(password, user.password);
