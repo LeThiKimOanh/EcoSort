@@ -63,13 +63,13 @@ function switchTab(tab) {
 /* ── COLLECTORS LIST ───────────────────────────────────── */
 async function loadCollectors() {
   const tbody = document.getElementById("collectorBody");
-  tbody.innerHTML = `<tr><td colspan="7" class="text-center">Đang tải...</td></tr>`;
+  tbody.innerHTML = `<tr><td colspan="8" class="text-center">Đang tải...</td></tr>`;
   try {
     const params = `limit=${LIMIT}&offset=${collectorPage * LIMIT}&search=${encodeURIComponent(searchQuery)}`;
     const data = await API.ADMIN_REVOKE.LIST_COLLECTORS(params);
     const items = data.items || [];
     if (!items.length) {
-      tbody.innerHTML = `<tr><td colspan="7" class="text-center muted">Không có collector nào.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="text-center muted">Không có collector nào.</td></tr>`;
       renderPager(0);
       return;
     }
@@ -150,7 +150,7 @@ async function loadCollectors() {
     renderPager(data.total);
   } catch (err) {
     if (err.status === 401 || err.status === 403) return redirectLogin();
-    tbody.innerHTML = `<tr><td colspan="7" style="color:#b91c1c;" class="text-center">${esc(err.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="color:#b91c1c;" class="text-center">${esc(err.message)}</td></tr>`;
   }
 }
 
@@ -203,7 +203,13 @@ async function openCollectorDetail(
     } catch {
       /* bảng đánh giá chưa có thì vẫn mở được hồ sơ */
     }
-    renderCollectorDrawer(c, openRevokeForm, ratings);
+    renderCollectorDrawer(
+      c,
+      openRevokeForm,
+      subscriptionInfo,
+      openSubscriptionEditor,
+      ratings,
+    );
 
   } catch (err) {
     content.innerHTML = `<p style="color:#dc2626">${esc(err.message)}</p>`;
@@ -280,8 +286,6 @@ function subscriptionSection(c, info, openEditor = false) {
   `;
 }
 
-function renderCollectorDrawer(c, openRevokeForm, subscriptionInfo, openSubscriptionEditor = false) {
-
 function ratingLabel(c) {
   const count = Number(c?.rating_count || c?.count || 0);
   if (!count) return "Chưa có";
@@ -290,7 +294,18 @@ function ratingLabel(c) {
   return `${shown} · ${count} lượt`;
 }
 
-function renderCollectorDrawer(c, openRevokeForm, ratings = { items: [] }) {
+function renderCollectorDrawer(
+  c,
+  openRevokeForm,
+  subscriptionInfo,
+  openSubscriptionEditor = false,
+  ratings = null,
+) {
+  const ratingView = ratings || {
+    average: c.rating_average,
+    count: c.rating_count,
+    items: [],
+  };
 
   const content = document.getElementById("drawerContent");
   const appInfo = c.vehicle_type ? `
@@ -327,9 +342,9 @@ function renderCollectorDrawer(c, openRevokeForm, ratings = { items: [] }) {
 
     <div class="section-title"><i class="fa-solid fa-star"></i> Đánh giá dịch vụ</div>
     <div class="info-grid">
-      <div class="info-cell"><div class="lbl">Điểm trung bình</div><div class="val">${esc(ratingLabel(ratings))}</div></div>
+      <div class="info-cell"><div class="lbl">Điểm trung bình</div><div class="val">${esc(ratingLabel(ratingView))}</div></div>
     </div>
-    ${(ratings.items || []).length ? (ratings.items || []).map((item) => `
+    ${(ratingView.items || []).length ? (ratingView.items || []).map((item) => `
       <div class="info-cell" style="margin-top:8px;">
         <div class="lbl">${esc(item.residentName || "Người dân")} · đơn ${esc(item.orderCode || "")} · ${esc(String(item.stars || 0))} sao</div>
         <div class="val">${esc(item.comment || "Không viết nhận xét")}</div>
