@@ -1,3 +1,4 @@
+const fs = require("fs");
 const path = require("path");
 const multer = require("multer");
 
@@ -23,7 +24,9 @@ const publicBaseUrl = (req) => {
 
 const avatarStorage = multer.diskStorage({
   destination: (_req, _file, cb) => {
-    cb(null, path.join(__dirname, "../../uploads/avatars"));
+    const dir = path.join(__dirname, "../../uploads/avatars");
+    fs.mkdirSync(dir, { recursive: true });
+    cb(null, dir);
   },
   filename: (req, file, cb) => {
     const ext = path.extname(file.originalname || "") || ".jpg";

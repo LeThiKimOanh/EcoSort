@@ -38,10 +38,17 @@ function resolveMlBaseUrl(): string {
   if (apiUrl) {
     try {
       const u = new URL(apiUrl.replace(/\/$/, ""));
-      return `${u.protocol}//${u.hostname}:5000`;
+      const host = u.hostname.toLowerCase();
+      const isLanHost =
+        host === "localhost" ||
+        host === "127.0.0.1" ||
+        host.startsWith("192.168.") ||
+        host.startsWith("10.") ||
+        host.endsWith(".local");
+      if (isLanHost) return `${u.protocol}//${u.hostname}:5000`;
     } catch {}
   }
-  return "http://192.168.1.7:5000";
+  return "http://192.168.1.31:5000";
 }
 
 const mlBaseUrl = resolveMlBaseUrl();
@@ -50,9 +57,10 @@ const mlTimeoutMs = Math.max(
   Number(process.env.EXPO_PUBLIC_ML_TIMEOUT_MS) || 180000,
 );
 
-const mlHealthTimeoutMs = Math.min(
-  20000,
-  Number(process.env.EXPO_PUBLIC_ML_HEALTH_TIMEOUT_MS) || 12000,
+const mlHealthTimeoutMs = Math.max(
+  8000,
+  Number(process.env.EXPO_PUBLIC_ML_HEALTH_TIMEOUT_MS) ||
+    (mlBaseUrl.startsWith("https://") ? 90000 : 12000),
 );
 async function ensureMlReachable(): Promise<void> {
   try {
@@ -64,7 +72,7 @@ async function ensureMlReachable(): Promise<void> {
       const timedOut = e.code === "ECONNABORTED" || /timeout/i.test(e.message);
       throw new Error(
         timedOut
-          ? `Không thấy Flask (${mlBaseUrl}) sau ${mlHealthTimeoutMs / 1000}s.\n\n• Đã chạy: python app.py (Flask 0.0.0.0:5000)?\n• Điện thoại thật: EXPO_PUBLIC_ML_API_URL = http://<IPv4 từ ipconfig>:5000, cùng Wi‑Fi.\n• Android emulator: app dùng http://10.0.2.2:5000 (không dùng IP LAN).\n• Trên PC thử trình duyệt: http://127.0.0.1:5000/health`
+          ? `Không thấy Flask (${mlBaseUrl}) sau ${mlHealthTimeoutMs / 1000}s.\n\n• Local: đã chạy python app.py (Flask 0.0.0.0:5000)?\n• Điện thoại thật local: EXPO_PUBLIC_ML_API_URL = http://<IPv4>:5000, cùng Wi‑Fi.\n• Bản public: EXPO_PUBLIC_ML_API_URL phải là https://... của server Flask.\n• Render free có thể ngủ: mở /health trên trình duyệt, đợi khoảng 1 phút rồi thử lại.`
           : `Không kết nối Flask (${mlBaseUrl}). ${e.message}`,
       );
     }

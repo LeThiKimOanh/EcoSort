@@ -12,6 +12,8 @@ node_modules/
 *.keras
 *.pt
 *.pth
+!Model_train/best.pt
+!EcoSort-fe/Model_train/best.pt
 
 # Logs
 *.log

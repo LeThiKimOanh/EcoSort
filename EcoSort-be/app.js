@@ -35,6 +35,10 @@ app.use(
 
 app.use(express.json());
 
+app.get(["/", "/health"], (_req, res) => {
+  res.json({ status: "ok", service: "ecosort-be" });
+});
+
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 /** Giao diện HTML admin — mở: http://localhost:PORT/admin/views/portal.html */

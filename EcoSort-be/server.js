@@ -15,10 +15,11 @@ const io = new Server(server, {
   },
 });
 
+app.set("trust proxy", 1);
 app.set("io", io);
 registerChatSocket(io);
 
-server.listen(PORT, () => {
+server.listen(PORT, "0.0.0.0", () => {
   console.log(`Server running on port ${PORT}`);
   const runSubscriptionMaintenance = () =>
     processSubscriptionReminders().catch((error) => {

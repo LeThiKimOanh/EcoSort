@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "EcoSort-fe",
+    "name": "EcoSort",
     "slug": "EcoSort-fe",
     "version": "1.0.1",
     "orientation": "portrait",
@@ -9,6 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
+      "bundleIdentifier": "com.ecosort.app",
       "infoPlist": {
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
@@ -16,6 +17,7 @@
       }
     },
     "android": {
+      "package": "com.ecosort.app",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
