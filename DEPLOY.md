@@ -149,8 +149,9 @@ Dump local vẫn chắc hơn chạy tay từng file.
 | `DB_SSL` | `true` |
 | `JWT_SECRET` | chuỗi bí mật mới, dài |
 | `JWT_EXPIRES_IN` | `7d` |
-| `EMAIL_USER` | Gmail gửi OTP |
-| `EMAIL_PASS` | mật khẩu ứng dụng Gmail |
+| `EMAIL_USER` | Gmail gửi OTP, đã xác thực trong Brevo |
+| `EMAIL_PASS` | mật khẩu ứng dụng Gmail, chỉ dùng khi chạy local |
+| `BREVO_API_KEY` | API key Brevo. Bắt buộc trên Render free vì gói này chặn cổng Gmail SMTP |
 | `CLOUD_NAME` | Cloudinary |
 | `CLOUD_API_KEY` | Cloudinary |
 | `CLOUD_API_SECRET` | Cloudinary |

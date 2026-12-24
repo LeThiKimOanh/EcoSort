@@ -23,6 +23,10 @@ const register = async (data) => {
 
   const existingUser = await findUserByEmail(email);
   if (existingUser) {
+    if (!existingUser.is_verified) {
+      await resendOTP({ email });
+      return existingUser;
+    }
     throw new Error("Email đã tồn tại");
   }
 
@@ -34,7 +38,14 @@ const register = async (data) => {
 
   await verifyModel.createVerify(user.id, otp, expired);
 
-  await sendOTPEmail(email, otp);
+  try {
+    await sendOTPEmail(email, otp);
+  } catch (error) {
+    throw new Error(
+      error.message ||
+        "Đã tạo tài khoản nhưng chưa gửi được OTP. Hãy bấm gửi lại OTP.",
+    );
+  }
 
   return user;
 };
