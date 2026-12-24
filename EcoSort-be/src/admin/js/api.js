@@ -159,15 +159,25 @@ async function request(url, options = {}) {
     try {
       const isFormData = options.body instanceof FormData;
 
+      const token = getStoredAdminJwt();
+      const headers = {
+        ...(options.headers || {}),
+        ...(isFormData ? {} : { "Content-Type": "application/json" }),
+      };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
       const res = await fetchWithTimeout(url, {
         ...options,
-        headers: {
-          ...(options.headers || {}),
-          ...(isFormData ? {} : { "Content-Type": "application/json" }),
-        },
+        headers,
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.message || res.statusText || "API lỗi");
+        err.status = res.status;
+        err.data = data;
+        throw err;
+      }
       if (method !== "GET") {
         for (const key of apiGetCache.keys()) apiGetCache.delete(key);
       }
@@ -278,7 +288,7 @@ const API = {
     UPDATE_ITEM: (id, data) =>
       request(`${BASE_API}/waste/items/${id}`, {
         method: "PUT",
-        body: JSON.stringify(data),
+        body: data instanceof FormData ? data : JSON.stringify(data),
       }),
 
     DELETE_ITEM: (id) =>

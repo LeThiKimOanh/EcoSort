@@ -1,5 +1,15 @@
 const pool = require("../config/db");
 
+let wasteTypeColumnReady = false;
+
+const ensureWasteTypeTextColumn = async () => {
+  if (wasteTypeColumnReady) return;
+  await pool.query(
+    `ALTER TABLE collection_posts ALTER COLUMN waste_type TYPE text`,
+  );
+  wasteTypeColumnReady = true;
+};
+
 const normalizeImages = (images, imageUrl) => {
   let parsed = [];
 
@@ -91,6 +101,7 @@ const sqlFlowFromStatusOnly = (alias) => {
 };
 
 const createPost = async (data) => {
+  await ensureWasteTypeTextColumn();
   const {
     userId,
     scanId,
@@ -1847,6 +1858,7 @@ const restoreMyPost = async (postId, ownerId) => {
 };
 
 const updateMyPost = async (postId, ownerId, data) => {
+  await ensureWasteTypeTextColumn();
   const found = await pool.query(
     `
       SELECT id, COALESCE(collection_status, status) AS flow, deleted_at

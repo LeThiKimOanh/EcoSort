@@ -723,8 +723,8 @@ export default function MyPickupPostsScreen() {
                           onPress={() =>
                             callCollector(
                               status === "WAITING_COLLECTOR"
-                                ? item.pending_collector_phone
-                                : item.collector_phone,
+                                ? item.pending_collector_phone ?? undefined
+                                : item.collector_phone ?? undefined,
                             )
                           }
                           accessibilityLabel="Gọi điện"

@@ -68,17 +68,21 @@ type OfferDetail = {
     waste_type?: string;
     wasteType?: string;
 
-    quantity_value?: number;
+    quantity_value?: number | string;
+    quantityValue?: number | string;
 
     quantity_unit?: string;
+    quantityUnit?: string;
 
     address?: string;
 
     contact_phone?: string;
+    contactPhone?: string;
 
     payment_method?: string;
 
     image_url?: string;
+    images?: string[];
   };
 };
 
@@ -133,7 +137,9 @@ export default function OfferReviewScreen() {
       setAvatarFailed(false);
       setDetail(data);
 
-      setContactPhone(data?.post?.contact_phone || "");
+      setContactPhone(
+        data?.post?.contactPhone || data?.post?.contact_phone || "",
+      );
     } catch (err: any) {
       showAppDialog(
         "Lỗi",
@@ -155,11 +161,11 @@ export default function OfferReviewScreen() {
   }, [detail?.post?.collection_status, detail?.post?.collectionStatus]);
 
   const quantityText = useMemo(() => {
-    const v = detail?.post?.quantity_value;
+    const raw = detail?.post?.quantityValue ?? detail?.post?.quantity_value;
+    const v = Number(raw);
+    const u = detail?.post?.quantityUnit || detail?.post?.quantity_unit || "kg";
 
-    const u = detail?.post?.quantity_unit || "kg";
-
-    if (typeof v !== "number") return "-";
+    if (!Number.isFinite(v)) return "-";
 
     return `${v} ${u}`;
   }, [detail]);
@@ -380,10 +386,10 @@ export default function OfferReviewScreen() {
             <Text style={styles.sectionTitle}>Thông tin bài đăng</Text>
           </View>
 
-          {detail.post.image_url ? (
+          {detail.post.image_url || detail.post.images?.[0] ? (
             <Image
               source={{
-                uri: detail.post.image_url,
+                uri: detail.post.image_url || detail.post.images?.[0] || "",
               }}
               style={styles.postImage}
             />

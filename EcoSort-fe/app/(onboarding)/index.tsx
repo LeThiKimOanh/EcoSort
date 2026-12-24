@@ -13,6 +13,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { fetchProfile } from '@/services/profile.service';
+import { getToken, removeToken } from '@/utils/storage';
 
 const { width: W } = Dimensions.get('window');
 
@@ -51,6 +53,23 @@ export default function OnboardingScreen() {
   const scrollX = useSharedValue(0);
   const listRef = useRef<Animated.FlatList<any>>(null);
   const [pageIndex, setPageIndex] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const token = await getToken();
+      if (!token || !active) return;
+      try {
+        await fetchProfile();
+        if (active) router.replace('/(tabs)');
+      } catch {
+        await removeToken();
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (showSlides) return;

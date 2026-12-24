@@ -108,11 +108,15 @@ async function deleteUser(shortId) {
   if (!confirm("Bạn có chắc muốn xóa user này?")) return;
 
   try {
-    await API.USERS.DELETE(originalId);
+    const res = await API.USERS.DELETE(originalId);
+    if (res && res.success === false) {
+      alert(res.message || "Xóa user thất bại!");
+      return;
+    }
     loadUsers();
   } catch (err) {
     console.error("Lỗi xóa user:", err);
-    alert("Xóa user thất bại!");
+    alert(err?.message || "Xóa user thất bại!");
   }
 }
 

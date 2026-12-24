@@ -18,11 +18,13 @@ const getStats = async (userId) => {
 
       (
         SELECT COALESCE(
-          SUM(eco_points),
+          (
+            SELECT total_points
+            FROM user_points
+            WHERE user_id = $1
+          ),
           0
         )
-        FROM collection_posts
-        WHERE user_id = $1
       ) AS green_score
     `,
     [userId],

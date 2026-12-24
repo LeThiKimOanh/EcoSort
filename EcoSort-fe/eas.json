@@ -11,8 +11,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://YOUR-BACKEND.onrender.com/api",
-        "EXPO_PUBLIC_ML_API_URL": "https://YOUR-ML.onrender.com",
+        "EXPO_PUBLIC_API_URL": "https://ecosort-be.onrender.com/api",
+        "EXPO_PUBLIC_ML_API_URL": "https://ecosort-ml.onrender.com",
         "EXPO_PUBLIC_ML_TIMEOUT_MS": "180000",
         "EXPO_PUBLIC_ML_HEALTH_TIMEOUT_MS": "90000"
       }
@@ -23,8 +23,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://YOUR-BACKEND.onrender.com/api",
-        "EXPO_PUBLIC_ML_API_URL": "https://YOUR-ML.onrender.com",
+        "EXPO_PUBLIC_API_URL": "https://ecosort-be.onrender.com/api",
+        "EXPO_PUBLIC_ML_API_URL": "https://ecosort-ml.onrender.com",
         "EXPO_PUBLIC_ML_TIMEOUT_MS": "180000",
         "EXPO_PUBLIC_ML_HEALTH_TIMEOUT_MS": "90000"
       }

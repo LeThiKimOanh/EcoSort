@@ -1,10 +1,11 @@
 import axios from "axios";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useProfileContext } from "@/contexts/profile-context";
 import { getApiBaseUrl } from "@/constants/api";
 import { loginAPI } from "../../services/auth.service";
-import { saveToken } from "../../utils/storage";
+import { fetchProfile } from "@/services/profile.service";
+import { getToken, removeToken, saveToken } from "../../utils/storage";
 import {
   Dimensions,
   KeyboardAvoidingView,
@@ -250,6 +251,23 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const token = await getToken();
+      if (!token || !active) return;
+      try {
+        await fetchProfile();
+        if (active) router.replace("/(tabs)");
+      } catch {
+        await removeToken();
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleLogin = async () => {
     try {

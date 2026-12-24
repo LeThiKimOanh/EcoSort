@@ -416,6 +416,13 @@ exports.deleteWasteItem = async (req, res) => {
       [itemId],
     );
 
+    await pool.query(
+      `UPDATE scan_history
+       SET item_id = NULL
+       WHERE item_id = $1`,
+      [itemId],
+    );
+
     // Xóa item
     const deleted = await pool.query(
       `DELETE FROM waste_items
@@ -439,6 +446,94 @@ exports.deleteWasteItem = async (req, res) => {
   } catch (err) {
     console.error("DELETE WASTE ITEM ERROR:", err);
 
+    res.status(500).json({
+      success: false,
+      message: err.message,
+    });
+  }
+};
+
+exports.updateWasteCategory = async (req, res) => {
+  try {
+    const categoryId = req.params.id;
+    const { name, name_vi, description, recyclable } = req.body;
+    const existing = await pool.query(
+      `SELECT * FROM waste_categories WHERE id = $1`,
+      [categoryId],
+    );
+    if (existing.rowCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Không tìm thấy danh mục.",
+      });
+    }
+
+    const current = existing.rows[0];
+    const updated = await pool.query(
+      `UPDATE waste_categories
+       SET name = $1,
+           name_vi = $2,
+           description = $3,
+           recyclable = $4
+       WHERE id = $5
+       RETURNING *`,
+      [
+        name ?? current.name,
+        typeof name_vi === "undefined" ? current.name_vi : name_vi,
+        typeof description === "undefined" ? current.description : description,
+        typeof recyclable === "undefined"
+          ? current.recyclable
+          : recyclable === true || recyclable === "true",
+        categoryId,
+      ],
+    );
+
+    res.json({
+      success: true,
+      message: "Cập nhật danh mục thành công.",
+      data: updated.rows[0],
+    });
+  } catch (err) {
+    console.error("UPDATE WASTE CATEGORY ERROR:", err);
+    res.status(500).json({
+      success: false,
+      message: err.message,
+    });
+  }
+};
+
+exports.deleteWasteCategory = async (req, res) => {
+  try {
+    const categoryId = req.params.id;
+    const items = await pool.query(
+      `SELECT id FROM waste_items WHERE category_id = $1 LIMIT 1`,
+      [categoryId],
+    );
+    if (items.rowCount > 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Hãy xóa hết mục rác trong danh mục trước khi xóa danh mục.",
+      });
+    }
+
+    const deleted = await pool.query(
+      `DELETE FROM waste_categories WHERE id = $1 RETURNING *`,
+      [categoryId],
+    );
+    if (deleted.rowCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Không tìm thấy danh mục.",
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Xóa danh mục thành công.",
+      data: deleted.rows[0],
+    });
+  } catch (err) {
+    console.error("DELETE WASTE CATEGORY ERROR:", err);
     res.status(500).json({
       success: false,
       message: err.message,

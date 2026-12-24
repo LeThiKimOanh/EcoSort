@@ -185,6 +185,18 @@ exports.getPostById = async (req, res) => {
       });
     }
 
+    const viewerId = req.user?.id ? String(req.user.id) : "";
+    const isOwner = viewerId && String(post.user_id) === viewerId;
+    const approval = String(post.approval_status || "").toUpperCase();
+    if (
+      !isOwner &&
+      (post.deleted_at || (approval && approval !== "APPROVED"))
+    ) {
+      return res.status(404).json({
+        message: "Post not found",
+      });
+    }
+
     res.json({
       success: true,
 
@@ -816,6 +828,16 @@ exports.createOffer = async (req, res) => {
       return res
         .status(400)
         .json({ message: "Bài đăng không còn ở trạng thái chờ người nhận" });
+    }
+    if (String(post.approval_status || "").toUpperCase() !== "APPROVED") {
+      await client.query("ROLLBACK");
+      return res
+        .status(400)
+        .json({ message: "Bài đăng chưa được duyệt" });
+    }
+    if (post.deleted_at) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ message: "Bài đăng đã bị xóa" });
     }
 
     const offer = await collectionPostModel.createOffer(client, {

@@ -253,10 +253,16 @@ export default function NotificationsScreen() {
       return;
     }
 
+    if (notifType === "post_deleted") {
+      router.push("/my_collection_history");
+      return;
+    }
+
     if (
       action === "view_collection_post" ||
       notifType === "post_liked" ||
-      notifType === "post_commented"
+      notifType === "post_commented" ||
+      notifType === "post_rejected"
     ) {
       router.push({
         pathname: "/collection_post_detail",
@@ -311,6 +317,8 @@ export default function NotificationsScreen() {
       item.type === "post_approved" ||
       item.type === "post_liked" ||
       item.type === "post_commented" ||
+      item.type === "post_rejected" ||
+      item.type === "post_deleted" ||
       revokeTypes.includes(item.type as string)
     );
   };
@@ -604,7 +612,7 @@ export default function NotificationsScreen() {
           ListFooterComponent={
             loadingMore ? (
               <ActivityIndicator color="#0A704F" style={styles.moreSpinner} />
-            ) : null
+            ) : undefined
           }
           ListEmptyComponent={
             <Text style={styles.empty}>

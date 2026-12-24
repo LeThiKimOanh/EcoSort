@@ -9,6 +9,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import * as Location from "expo-location";
 
 import { createCollectionPost } from "../services/collection_post.service";
+import { postWaste } from "../services/waste_action.service";
 
 import COLORS from "../constants/colors";
 
@@ -54,9 +55,16 @@ export default function CreatePostFromScanScreen() {
 
   const params = useLocalSearchParams();
 
-  const itemData = params.itemData
-    ? JSON.parse(params.itemData as string)
-    : null;
+  const itemData = (() => {
+    const raw = params.itemData;
+    if (!raw) return null;
+    if (typeof raw === "object") return raw as Record<string, any>;
+    try {
+      return JSON.parse(String(raw));
+    } catch {
+      return null;
+    }
+  })();
 
   const imageUri = params.imageUri as string;
   const detectedMaterialId = Number(itemData?.scrapMaterialId);
@@ -245,6 +253,12 @@ ${place.city || ""}
         return;
       }
 
+      if (!(Number(quantity) > 0)) {
+        Alert.alert("Thiếu thông tin", "Vui lòng nhập khối lượng lớn hơn 0");
+
+        return;
+      }
+
       setLoading(true);
       const normalizedStartDate = startDate?.trim() ? startDate : null;
       const normalizedEndDate = endDate?.trim() ? endDate : null;
@@ -305,6 +319,14 @@ ${place.city || ""}
       console.log("CREATE POST PAYLOAD:", payload);
 
       await createCollectionPost(payload);
+      const scanId = params.scanId ? Number(params.scanId) : NaN;
+      if (Number.isFinite(scanId) && scanId > 0) {
+        try {
+          await postWaste(scanId);
+        } catch (markErr) {
+          console.log("MARK SCAN POSTED ERROR:", markErr);
+        }
+      }
 
       Alert.alert(
         "Bài đăng đã được gửi!",

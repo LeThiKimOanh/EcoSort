@@ -3,6 +3,7 @@ let wasteCategories = [];
 let wasteItems = [];
 let wasteCategoryNames = [];
 let editingItemId = null;
+let editingCategoryId = null;
 
 // ========== EVENT LISTENERS ==========
 document.addEventListener("DOMContentLoaded", () => {
@@ -374,17 +375,63 @@ function renderItemTable() {
 }
 // ===== CATEGORY =====
 function editCategory(id) {
-  alert("Chức năng chỉnh sửa nhóm rác chưa được triển khai.");
+  const category = wasteCategories.find((item) => item.id === id);
+  if (!category) {
+    alert("Không tìm thấy nhóm rác!");
+    return;
+  }
+
+  editingCategoryId = id;
+  document.getElementById("editWasteCategoryName").value = category.name || "";
+  document.getElementById("editWasteCategoryNameVi").value =
+    category.name_vi || "";
+  document.getElementById("editWasteCategoryDescription").value =
+    category.description || "";
+  document.getElementById("editWasteCategoryModal").style.display = "flex";
+}
+
+function closeEditWasteCategoryModal() {
+  const modal = document.getElementById("editWasteCategoryModal");
+  if (!modal) return;
+  modal.style.display = "none";
+  editingCategoryId = null;
+}
+
+async function handleEditWasteCategorySubmit(event) {
+  event.preventDefault();
+  if (!editingCategoryId) return;
+
+  try {
+    const res = await API.WASTE.UPDATE_CATEGORY(editingCategoryId, {
+      name: document.getElementById("editWasteCategoryName").value.trim(),
+      name_vi: document.getElementById("editWasteCategoryNameVi").value.trim(),
+      description: document
+        .getElementById("editWasteCategoryDescription")
+        .value.trim(),
+    });
+    if (res && res.success === false) {
+      alert(res.message || "Cập nhật nhóm rác thất bại!");
+      return;
+    }
+    closeEditWasteCategoryModal();
+    await fetchAllData();
+  } catch (err) {
+    alert(err?.message || "Cập nhật nhóm rác thất bại!");
+  }
 }
 
 async function deleteCategory(id) {
   if (!confirm("Bạn có chắc muốn xóa danh mục này?")) return;
 
   try {
-    await API.WASTE.DELETE_CATEGORY(id);
+    const res = await API.WASTE.DELETE_CATEGORY(id);
+    if (res && res.success === false) {
+      alert(res.message || "Xóa thất bại!");
+      return;
+    }
     fetchAllData();
   } catch (err) {
-    alert("Xóa thất bại!");
+    alert(err?.message || "Xóa thất bại!");
   }
 }
 

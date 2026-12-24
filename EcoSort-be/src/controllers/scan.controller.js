@@ -81,18 +81,52 @@ exports.scan = async (req, res) => {
       metal: "metal_can",
       plastic: "plastic_bottle",
       paper: "paper",
+      other: "trash",
     };
 
-    const mappedLabel = labelMap[label] || label;
+    const normalizedLabel = String(label).trim().toLowerCase();
+    const mappedLabel = labelMap[normalizedLabel] || normalizedLabel;
     console.log("Mapped label:", mappedLabel);
 
-    const itemResult = await pool.query(
-      `SELECT wi.*, sm.id AS scrap_material_id, sm.min_price, sm.max_price, sm.unit AS price_unit
-       FROM waste_items wi
-       LEFT JOIN scrap_materials sm ON sm.waste_item_id = wi.id AND sm.is_active = TRUE
-       WHERE wi.ai_label = $1 LIMIT 1`,
-      [mappedLabel],
-    );
+    const lookupLabels = [mappedLabel];
+    if (normalizedLabel && !lookupLabels.includes(normalizedLabel)) {
+      lookupLabels.push(normalizedLabel);
+    }
+    if (!lookupLabels.includes("trash")) {
+      lookupLabels.push("trash");
+    }
+
+    const preferredNamesByLabel = {
+      paper: ["giấy", "giay", "paper"],
+      plastic_bottle: ["chai nhựa", "chai nhua", "plastic bottle"],
+      plastic: ["cốc nhựa", "coc nhua", "plastic"],
+      metal_can: ["lon nước giải khát", "lon nuoc giai khat", "drink can"],
+      metal: ["kim loại", "kim loai", "metal"],
+      glass: ["chai thủy tinh", "chai thuy tinh", "glass bottle", "glass"],
+      cardboard: ["bìa carton", "bia carton", "cardboard"],
+      trash: ["rác hỗn hợp", "rac hon hop", "mixed trash", "trash"],
+    };
+
+    let itemResult = { rows: [] };
+    for (const candidate of lookupLabels) {
+      const preferredNames = preferredNamesByLabel[candidate] || [candidate];
+      itemResult = await pool.query(
+        `SELECT wi.*, sm.id AS scrap_material_id, sm.min_price, sm.max_price, sm.unit AS price_unit
+         FROM waste_items wi
+         LEFT JOIN scrap_materials sm ON sm.waste_item_id = wi.id AND sm.is_active = TRUE
+         WHERE wi.ai_label = $1
+         ORDER BY
+           CASE
+             WHEN LOWER(COALESCE(wi.name_vi, '')) = ANY($2::text[]) THEN 0
+             WHEN LOWER(COALESCE(wi.name, '')) = ANY($2::text[]) THEN 1
+             ELSE 2
+           END,
+           wi.id
+         LIMIT 1`,
+        [candidate, preferredNames],
+      );
+      if (itemResult.rows.length > 0) break;
+    }
 
     if (itemResult.rows.length === 0) {
       return res.status(404).json({

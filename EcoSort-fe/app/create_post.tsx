@@ -19,6 +19,7 @@ import {
   getCollectionPostById,
   updateMyCollectionPost,
 } from "../services/collection_post.service";
+import { postWaste } from "../services/waste_action.service";
 
 import COLORS from "../constants/colors";
 import { showAppDialog } from "@/components/ui/AppDialog";
@@ -59,9 +60,16 @@ export default function CreatePostScreen() {
 
   const params = useLocalSearchParams();
 
-  const itemData = params.itemData
-    ? JSON.parse(params.itemData as string)
-    : null;
+  const itemData = (() => {
+    const raw = params.itemData;
+    if (!raw) return null;
+    if (typeof raw === "object") return raw as Record<string, any>;
+    try {
+      return JSON.parse(String(raw));
+    } catch {
+      return null;
+    }
+  })();
   const isScanFlow = Boolean(itemData || params.scanId);
   const detectedMaterialId = Number(itemData?.scrapMaterialId);
   const detectedWasteItemId = Number(itemData?.wasteItemId);
@@ -203,40 +211,26 @@ export default function CreatePostScreen() {
             .map((item) => item.id)
         : [];
 
-  const categoryNameByType: Record<string, string[]> = {
-    plastic: ["plastic", "nhua"],
-    paper: ["paper", "giay", "carton", "cardboard"],
-    metal: [
-      "metal",
-      "kim loai",
-      "aluminum",
-      "aluminium",
-      "steel",
-      "iron",
-      "copper",
-    ],
-    glass: ["glass", "thuy tinh"],
-    organic: ["organic", "huu co", "food waste"],
-    hazardous: ["hazardous", "nguy hai", "electronic", "dien tu", "battery"],
-    electronic: ["electronic", "dien tu"],
-    other: ["other", "khac", "general", "mixed trash"],
-  };
   const storedTypes = storedWasteType
     .split(",")
     .map(normalizePriceText)
     .filter(Boolean);
-  const storedMaterialIds = scrapPrices
-    .filter((item) => {
-      const materialName = normalizePriceText(item.name);
-      const categoryName = normalizePriceText(item.category_name);
-      return (
-        storedTypes.includes(materialName) ||
-        storedTypes.some((type) =>
-          (categoryNameByType[type] || [type]).includes(categoryName),
-        )
-      );
-    })
-    .map((item) => item.id);
+  const storedMaterialIds = [
+    ...new Set(
+      storedTypes.flatMap((type) => {
+        const exact = scrapPrices.find((item) =>
+          [item.name, item.name_vi, item.display_name, item.ai_label].some(
+            (name) => normalizePriceText(name) === type,
+          ),
+        );
+        if (exact) return [exact.id];
+        const matched = scrapPrices.find((item) =>
+          scrapPriceMatchesWasteType(item, type),
+        );
+        return matched ? [matched.id] : [];
+      }),
+    ),
+  ];
   const defaultMaterialIds = editPostId
     ? storedMaterialIds
     : detectedMaterialIds;
@@ -246,6 +240,10 @@ export default function CreatePostScreen() {
   const selectedMaterials = scrapPrices.filter((item) =>
     activeMaterialIds.includes(item.id),
   );
+  const wasteType =
+    selectedMaterials.map((item) => item.name).join(", ") ||
+    storedWasteType ||
+    String(itemData?.name || "");
   const toggleMaterial = (id: number) => {
     const currentIds = materialSelectionTouched
       ? selectedMaterialIds
@@ -333,7 +331,7 @@ ${place.city || ""}
   /* SUBMIT */
   const handleSubmit = async () => {
     try {
-      if (selectedMaterials.length === 0) {
+      if (selectedMaterials.length === 0 && !storedWasteType.trim()) {
         showAppDialog(
           "Thiếu thông tin",
           "Vui lòng chọn ít nhất một loại vật liệu",
@@ -350,6 +348,12 @@ ${place.city || ""}
 
       if (!contactPhone.trim()) {
         showAppDialog("Thiếu thông tin", "Vui lòng nhập số điện thoại");
+
+        return;
+      }
+
+      if (!(Number(quantity) > 0)) {
+        showAppDialog("Thiếu thông tin", "Vui lòng nhập khối lượng lớn hơn 0");
 
         return;
       }
@@ -387,7 +391,9 @@ ${place.city || ""}
 
         description: normalizedDescription,
 
-        wasteType: selectedMaterials.map((item) => item.name).join(", "),
+        wasteType:
+          selectedMaterials.map((item) => item.name).join(", ") ||
+          storedWasteType.trim(),
 
         quantityValue: Number(quantity || 0),
 
@@ -421,6 +427,14 @@ ${place.city || ""}
       }
 
       await createCollectionPost(payload);
+      const scanId = params.scanId ? Number(params.scanId) : NaN;
+      if (Number.isFinite(scanId) && scanId > 0) {
+        try {
+          await postWaste(scanId);
+        } catch (markErr) {
+          console.log("MARK SCAN POSTED ERROR:", markErr);
+        }
+      }
       showAppDialog(
         "Bài đăng đã được gửi!",
         "Bài viết của bạn đã được tiếp nhận và đang chờ admin xác nhận. Sau khi duyệt, bài sẽ xuất hiện trên bảng tin thu gom của ứng dụng.",

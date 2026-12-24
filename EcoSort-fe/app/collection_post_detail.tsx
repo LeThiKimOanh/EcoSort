@@ -1803,6 +1803,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
   },
+  acceptButton: {
+    flex: 1.4,
+    backgroundColor: "#16A34A",
+    borderRadius: 24,
+    paddingVertical: 19,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
 
   ownerBottomBar: {
     paddingTop: 8,

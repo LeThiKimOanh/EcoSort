@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 
@@ -43,10 +44,9 @@ async function playPush(item: NotificationItem) {
       title: item.title || "EcoSort",
       body: item.body || "Bạn có thông báo mới.",
       sound: "default",
-      channelId: "ecosort",
       priority: Notifications.AndroidNotificationPriority.MAX,
     },
-    trigger: null,
+    trigger: Platform.OS === "android" ? { channelId: "ecosort" } : null,
   });
 }
 

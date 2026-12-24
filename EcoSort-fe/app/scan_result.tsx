@@ -136,8 +136,11 @@ export default function ScanResultScreen() {
     : Number(params.scanId);
 
   const itemData: ScanResult | null = useMemo(() => {
+    const raw = params.itemData;
+    if (!raw) return null;
+    if (typeof raw === "object" && !Array.isArray(raw)) return raw as ScanResult;
     try {
-      return params.itemData ? JSON.parse(params.itemData as string) : null;
+      return JSON.parse(String(raw));
     } catch {
       return null;
     }
@@ -192,8 +195,16 @@ export default function ScanResultScreen() {
         <Stack.Screen options={{ headerShown: false }} />
         <SafeAreaView style={[styles.container, styles.centerAll]}>
           <Text style={styles.loading}>
-            Đang phân tích dữ liệu môi trường...
+            Không đọc được kết quả quét. Hãy quét lại.
           </Text>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={{ marginTop: 16 }}
+          >
+            <Text style={{ color: COLORS.primary, fontWeight: "700" }}>
+              Quay lại
+            </Text>
+          </TouchableOpacity>
         </SafeAreaView>
       </>
     );

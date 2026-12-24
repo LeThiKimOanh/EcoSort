@@ -465,6 +465,53 @@
       </div>
     </div>
 
+    <div id="editWasteCategoryModal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>Sửa nhóm rác</h2>
+          <button class="modal-close" onclick="closeEditWasteCategoryModal()">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <form
+          id="editWasteCategoryForm"
+          onsubmit="handleEditWasteCategorySubmit(event)"
+        >
+          <div class="form-group">
+            <label for="editWasteCategoryName">Tên nhóm</label>
+            <input
+              type="text"
+              id="editWasteCategoryName"
+              name="name"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label for="editWasteCategoryNameVi">Tên nhóm (Tiếng Việt)</label>
+            <input type="text" id="editWasteCategoryNameVi" name="name_vi" />
+          </div>
+          <div class="form-group">
+            <label for="editWasteCategoryDescription">Mô tả</label>
+            <textarea
+              id="editWasteCategoryDescription"
+              name="description"
+              rows="3"
+            ></textarea>
+          </div>
+          <div class="modal-footer">
+            <button
+              type="button"
+              class="btn-cancel"
+              onclick="closeEditWasteCategoryModal()"
+            >
+              Hủy
+            </button>
+            <button type="submit" class="btn-save">Lưu thay đổi</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <div id="viewWasteCategoryModal" class="modal">
       <div class="modal-content">
         <div class="modal-header">

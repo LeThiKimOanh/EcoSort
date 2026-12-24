@@ -49,28 +49,6 @@ function formatSubscriptionDate(value: string) {
     : parsed.toLocaleDateString("vi-VN");
 }
 
-import {
-  getCollectorSubscription,
-  type CollectorSubscription,
-} from "@/services/collector_subscription.service";
-
-const SUBSCRIPTION_STATUS: Record<
-  CollectorSubscription["status"],
-  { label: string; color: string; background: string }
-> = {
-  TRIAL: { label: "Đang dùng thử", color: "#15803D", background: "#DCFCE7" },
-  ACTIVE: { label: "Đang hoạt động", color: "#15803D", background: "#DCFCE7" },
-  EXPIRED: { label: "Đã hết hạn", color: "#B91C1C", background: "#FEE2E2" },
-  CANCELLED: { label: "Đã hủy", color: "#64748B", background: "#E2E8F0" },
-};
-
-function formatSubscriptionDate(value: string) {
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime())
-    ? "—"
-    : parsed.toLocaleDateString("vi-VN");
-}
-
 type HubItem = {
   key: string;
   title: string;
